@@ -51,13 +51,19 @@ class AutomationService : Service() {
         )
         createNotificationChannel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFICATION_ID, buildNotification())
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_FIRE_DAILY_TIME) {
+            val id = intent.getStringExtra(EXTRA_AUTOMATION_ID)
+            if (id != null) triggerManager.fireDailyTimeById(id)
+        }
+        return START_STICKY
+    }
 
     override fun onBind(intent: Intent): IBinder = binder
 
@@ -69,7 +75,7 @@ class AutomationService : Service() {
 
     fun updateNotification(status: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, buildNotification(status), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            startForeground(NOTIFICATION_ID, buildNotification(status), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFICATION_ID, buildNotification(status))
         }
@@ -116,6 +122,9 @@ class AutomationService : Service() {
     }
 
     companion object {
+        const val ACTION_FIRE_DAILY_TIME = "com.gowthamg.pulse.ACTION_FIRE_DAILY_TIME"
+        const val EXTRA_AUTOMATION_ID    = "automation_id"
+
         private const val CHANNEL_ID = "pulse_automations"
         private const val NOTIFICATION_ID = 1
         private val notifyCounter = AtomicInteger(100)

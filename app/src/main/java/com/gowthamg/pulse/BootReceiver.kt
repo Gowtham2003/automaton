@@ -6,11 +6,11 @@ import android.content.Intent
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED,
-            "android.intent.action.QUICKBOOT_POWERON" -> {  // HTC/some OEM devices
-                context.startForegroundService(Intent(context, AutomationService::class.java))
-            }
+        // BOOT_COMPLETED is delivered after the user first unlocks post-boot, so
+        // credential-protected storage (DataStore) is available. LOCKED_BOOT_COMPLETED
+        // is the pre-unlock variant.
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            context.startForegroundService(Intent(context, AutomationService::class.java))
         }
     }
 }

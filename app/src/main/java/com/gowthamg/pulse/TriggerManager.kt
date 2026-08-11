@@ -1,11 +1,15 @@
 package com.gowthamg.pulse
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.BatteryManager
+import android.os.Build
 import androidx.compose.runtime.mutableStateListOf
 import androidx.javascriptengine.JavaScriptConsoleCallback
 import androidx.javascriptengine.JavaScriptSandbox
@@ -32,13 +36,15 @@ class TriggerManager(
 
     private val store = AutomationStore(context)
     private val runLogStore = RunLogStore(context)
+    private val storageStore = StorageStore(context)
 
     // Network
     private var networkCallbackRegistered = false
 
-    // Time: track automationId → last minute-timestamp fired (day-start + minute offset)
-    private val timeFiredAt = mutableMapOf<String, Long>()
-    private var timeCheckerJob: Job? = null
+    // Debounce: suppress re-fires of the same automation within this window.
+    // Prevents the network callback cascade (onAvailable + onCapabilitiesChanged firing
+    // for a single network event) from queuing duplicate script runs and toast floods.
+    private val lastFiredAt = mutableMapOf<String, Long>()
 
     // Battery: edge-detection — IDs whose condition is currently met (suppresses re-firing)
     private val batteryArmed = mutableSetOf<String>()
@@ -67,9 +73,10 @@ class TriggerManager(
     }
 
     fun remove(id: String) {
+        automations.firstOrNull { it.id == id }
+            ?.let { if (it.trigger is Trigger.DailyTime) cancelAlarm(it) }
         automations.removeIf { it.id == id }
         batteryArmed.remove(id)
-        timeFiredAt.remove(id)
         syncTriggers()
         persist()
     }
@@ -77,6 +84,10 @@ class TriggerManager(
     fun update(automation: Automation) {
         val index = automations.indexOfFirst { it.id == automation.id }
         if (index >= 0) {
+            val old = automations[index]
+            if (old.trigger is Trigger.DailyTime && automation.trigger !is Trigger.DailyTime) {
+                cancelAlarm(old)
+            }
             automations[index] = automation
             initBatteryArmedStateFor(automation)
         }
@@ -86,7 +97,6 @@ class TriggerManager(
 
     fun close() {
         if (networkCallbackRegistered) unregisterNetworkCallback()
-        timeCheckerJob?.cancel()
         batteryCheckerJob?.cancel()
         jsSandbox?.close()
         jsSandbox = null
@@ -96,7 +106,7 @@ class TriggerManager(
 
     private fun syncTriggers() {
         syncNetworkCallback()
-        syncTimeChecker()
+        syncAlarms()
         syncBatteryChecker()
     }
 
@@ -106,18 +116,68 @@ class TriggerManager(
         else if (!needed && networkCallbackRegistered) unregisterNetworkCallback()
     }
 
-    private fun syncTimeChecker() {
-        val needed = automations.any { it.enabled && it.trigger is Trigger.DailyTime }
-        if (needed && timeCheckerJob?.isActive != true) {
-            timeCheckerJob = scope.launch {
-                while (true) {
-                    delay(30_000L)
-                    checkTimeTriggers()
-                }
+    private fun syncAlarms() {
+        automations.forEach { automation ->
+            if (automation.trigger is Trigger.DailyTime) {
+                if (automation.enabled) scheduleAlarm(automation) else cancelAlarm(automation)
             }
-        } else if (!needed) {
-            timeCheckerJob?.cancel()
-            timeCheckerJob = null
+        }
+    }
+
+    private fun scheduleAlarm(automation: Automation) {
+        val trigger = automation.trigger as? Trigger.DailyTime ?: return
+        val am = context.getSystemService(AlarmManager::class.java)
+        val pi = buildAlarmPendingIntent(automation.id)
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, trigger.hour)
+            set(Calendar.MINUTE, trigger.minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+        } else {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+        }
+    }
+
+    private fun cancelAlarm(automation: Automation) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        // FLAG_NO_CREATE returns null if no matching PendingIntent exists — nothing to cancel
+        val pi = PendingIntent.getBroadcast(
+            context,
+            automation.id.hashCode(),
+            Intent(context, AlarmReceiver::class.java).apply {
+                action = AutomationService.ACTION_FIRE_DAILY_TIME
+                putExtra(AutomationService.EXTRA_AUTOMATION_ID, automation.id)
+            },
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        pi?.let { am.cancel(it) }
+    }
+
+    private fun buildAlarmPendingIntent(id: String, extraFlags: Int = 0): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            id.hashCode(),
+            Intent(context, AlarmReceiver::class.java).apply {
+                action = AutomationService.ACTION_FIRE_DAILY_TIME
+                putExtra(AutomationService.EXTRA_AUTOMATION_ID, id)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE or extraFlags
+        )
+
+    fun fireDailyTimeById(id: String) {
+        scope.launch {
+            val automation = automations.firstOrNull { it.id == id }
+                ?: store.load().firstOrNull { it.id == id }
+            if (automation == null || !automation.enabled || automation.trigger !is Trigger.DailyTime) return@launch
+            val cal = Calendar.getInstance()
+            fireAutomation(automation, JSONObject()
+                .put("hour", cal.get(Calendar.HOUR_OF_DAY))
+                .put("minute", cal.get(Calendar.MINUTE)))
+            scheduleAlarm(automation)
         }
     }
 
@@ -168,31 +228,6 @@ class TriggerManager(
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         cm.unregisterNetworkCallback(networkCallback)
         networkCallbackRegistered = false
-    }
-
-    // — Time trigger —
-
-    private fun checkTimeTriggers() {
-        val cal = Calendar.getInstance()
-        val hour = cal.get(Calendar.HOUR_OF_DAY)
-        val minute = cal.get(Calendar.MINUTE)
-
-        // Unique key per calendar day + time slot (prevents double-firing within the same minute)
-        val dayStart = (cal.clone() as Calendar).apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0);      set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val slotKey = dayStart + (hour * 60L + minute) * 60_000L
-
-        automations
-            .filter { it.enabled && it.trigger is Trigger.DailyTime }
-            .forEach { automation ->
-                val t = automation.trigger as Trigger.DailyTime
-                if (t.hour == hour && t.minute == minute && timeFiredAt[automation.id] != slotKey) {
-                    timeFiredAt[automation.id] = slotKey
-                    fireAutomation(automation, JSONObject().put("hour", hour).put("minute", minute))
-                }
-            }
     }
 
     // — Battery trigger —
@@ -252,6 +287,10 @@ class TriggerManager(
 
     /** Fire a single automation with the given payload. */
     private fun fireAutomation(automation: Automation, data: JSONObject) {
+        val now = System.currentTimeMillis()
+        if (now - (lastFiredAt[automation.id] ?: 0L) < DEBOUNCE_MS) return
+        lastFiredAt[automation.id] = now
+
         val contextJson = JSONObject()
             .put("event", automation.trigger.displayName)
             .put("data", data)
@@ -295,7 +334,7 @@ class TriggerManager(
             val sandbox = getOrCreateSandbox()
             val isolate = sandbox.createIsolate()
             isolate.use {
-                val bridge = JsBridge(context, scope, onToast, onNotify)
+                val bridge = JsBridge(context, scope, onToast, onNotify, storageStore)
 
                 if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
                     return@use errorLines("MessagePort not supported on this device")
@@ -349,6 +388,8 @@ class TriggerManager(
     private fun errorLines(msg: String) = listOf(JsBridge.OutputLine(msg, true))
 
     companion object {
+        private const val DEBOUNCE_MS = 5_000L  // min ms between two fires of the same automation
+
         val PREAMBLE_PREFIX = """
 (async () => {
     const __port = await android.getNamedPort("bridge");
@@ -375,6 +416,10 @@ class TriggerManager(
     function toast(msg)    { __port.postMessage(JSON.stringify({ id: -1, method: 'toast',   args: { msg: String(msg) } })); }
     function vibrate(ms)   { __port.postMessage(JSON.stringify({ id: -1, method: 'vibrate', args: { ms: ms || 300 } })); }
     function notify(title, body) { __port.postMessage(JSON.stringify({ id: -1, method: 'notify', args: { title: String(title), body: String(body) } })); }
+    const storage = {
+        get: async (key) => { const r = await __call('storageGet', { key }); return r.value !== undefined ? r.value : null; },
+        set: async (key, value) => __call('storageSet', { key, value: String(value) })
+    };
 
     try {
         await (async () => {
