@@ -1,0 +1,125 @@
+package com.gowthamg.pulse
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Binder
+import android.os.Build
+import android.os.IBinder
+import android.widget.Toast
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+class AutomationService : Service() {
+
+    inner class LocalBinder : Binder() {
+        val triggerManager get() = this@AutomationService.triggerManager
+    }
+
+    private val binder = LocalBinder()
+    private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    lateinit var triggerManager: TriggerManager
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        triggerManager = TriggerManager(
+            context = this,
+            scope = serviceScope,
+            isAppForeground = { isAppForeground },
+            onToast = { msg ->
+                serviceScope.launch(Dispatchers.Main) {
+                    if (isAppForeground) {
+                        Toast.makeText(this@AutomationService, msg, Toast.LENGTH_SHORT).show()
+                    } else {
+                        updateNotification(msg)
+                    }
+                }
+            },
+            onNotify = { title, body -> postNotification(title, body) },
+            onAutomationRan = { name ->
+                if (!isAppForeground) updateNotification("Ran: $name")
+            }
+        )
+        createNotificationChannel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    override fun onBind(intent: Intent): IBinder = binder
+
+    override fun onDestroy() {
+        triggerManager.close()
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    fun updateNotification(status: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, buildNotification(status), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification(status))
+        }
+    }
+
+    fun postNotification(title: String, body: String) {
+        val nm = getSystemService(NotificationManager::class.java)
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(notifyCounter.getAndIncrement(), notification)
+    }
+
+    private fun createNotificationChannel() {
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Automations",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Keeps automations running in the background"
+            setShowBadge(false)
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+
+    private fun buildNotification(status: String = "Automations are active"): Notification {
+        val openApp = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("Pulse")
+            .setContentText(status)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "pulse_automations"
+        private const val NOTIFICATION_ID = 1
+        private val notifyCounter = AtomicInteger(100)
+
+        @Volatile var isAppForeground = false
+    }
+}

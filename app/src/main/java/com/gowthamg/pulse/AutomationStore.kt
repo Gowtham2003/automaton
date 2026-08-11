@@ -1,0 +1,74 @@
+package com.gowthamg.pulse
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "automations")
+
+private val KEY_LIST = stringPreferencesKey("list")
+
+class AutomationStore(private val context: Context) {
+
+    suspend fun load(): List<Automation> {
+        val json = context.dataStore.data.first()[KEY_LIST] ?: return emptyList()
+        return try {
+            val array = JSONArray(json)
+            (0 until array.length()).mapNotNull { array.optJSONObject(it)?.toAutomation() }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun save(automations: List<Automation>) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_LIST] = JSONArray(automations.map { it.toJson() }).toString()
+        }
+    }
+
+    // — Serialization —
+
+    private fun Automation.toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("trigger", trigger.toJson())
+        .put("script", script)
+        .put("enabled", enabled)
+
+    private fun Trigger.toJson(): JSONObject = when (this) {
+        is Trigger.NetworkChange -> JSONObject().put("type", "NetworkChange")
+        is Trigger.DailyTime    -> JSONObject().put("type", "DailyTime")
+                                               .put("hour", hour)
+                                               .put("minute", minute)
+        is Trigger.BatteryLevel -> JSONObject().put("type", "BatteryLevel")
+                                               .put("threshold", threshold)
+                                               .put("condition", condition.name)
+    }
+
+    private fun JSONObject.toAutomation(): Automation? = runCatching {
+        Automation(
+            id      = getString("id"),
+            name    = getString("name"),
+            trigger = getJSONObject("trigger").toTrigger() ?: return null,
+            script  = getString("script"),
+            enabled = optBoolean("enabled", true)
+        )
+    }.getOrNull()
+
+    private fun JSONObject.toTrigger(): Trigger? = when (optString("type")) {
+        "NetworkChange" -> Trigger.NetworkChange
+        "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"))
+        "BatteryLevel"  -> Trigger.BatteryLevel(
+            threshold = getInt("threshold"),
+            condition = runCatching { BatteryCondition.valueOf(getString("condition")) }
+                            .getOrDefault(BatteryCondition.BELOW)
+        )
+        else -> null  // unknown type: skip gracefully
+    }
+}
