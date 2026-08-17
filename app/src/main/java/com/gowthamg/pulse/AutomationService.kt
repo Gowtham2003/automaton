@@ -58,9 +58,11 @@ class AutomationService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_FIRE_DAILY_TIME) {
-            val id = intent.getStringExtra(EXTRA_AUTOMATION_ID)
-            if (id != null) triggerManager.fireDailyTimeById(id)
+        when (intent?.action) {
+            ACTION_FIRE_DAILY_TIME ->
+                intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.fireDailyTimeById(it) }
+            // No-op on a freshly created service, which schedules its alarms once loaded
+            ACTION_RESYNC_ALARMS -> triggerManager.syncAlarms()
         }
         return START_STICKY
     }
@@ -123,6 +125,7 @@ class AutomationService : Service() {
 
     companion object {
         const val ACTION_FIRE_DAILY_TIME = "com.gowthamg.pulse.ACTION_FIRE_DAILY_TIME"
+        const val ACTION_RESYNC_ALARMS   = "com.gowthamg.pulse.ACTION_RESYNC_ALARMS"
         const val EXTRA_AUTOMATION_ID    = "automation_id"
 
         private const val CHANNEL_ID = "pulse_automations"

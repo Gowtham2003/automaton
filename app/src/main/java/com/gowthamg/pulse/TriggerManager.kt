@@ -2,27 +2,36 @@ package com.gowthamg.pulse
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import androidx.compose.runtime.mutableStateListOf
 import androidx.javascriptengine.JavaScriptConsoleCallback
+import androidx.javascriptengine.JavaScriptIsolate
 import androidx.javascriptengine.JavaScriptSandbox
+import androidx.javascriptengine.SandboxDeadException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.util.Calendar
 
+/** Not thread-safe: call from the main thread, and pass a main-thread [scope]. */
 class TriggerManager(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -38,28 +47,28 @@ class TriggerManager(
     private val runLogStore = RunLogStore(context)
     private val storageStore = StorageStore(context)
 
-    // Network
-    private var networkCallbackRegistered = false
+    // Network: null while the callback isn't registered
+    private var networkChanges: ChangeDetector<String>? = null
+    private var latestNetworkType = ""
+    private var networkSettleJob: Job? = null
 
-    // Debounce: suppress re-fires of the same automation within this window.
-    // Prevents the network callback cascade (onAvailable + onCapabilitiesChanged firing
-    // for a single network event) from queuing duplicate script runs and toast floods.
-    private val lastFiredAt = mutableMapOf<String, Long>()
+    private val batteryEdges = EdgeDetector()
+    private var batteryReceiverRegistered = false
 
-    // Battery: edge-detection — IDs whose condition is currently met (suppresses re-firing)
-    private val batteryArmed = mutableSetOf<String>()
-    private var batteryCheckerJob: Job? = null
-
+    // The library allows one sandbox per process, so creating it must be serialized
+    private val sandboxMutex = Mutex()
     private var jsSandbox: JavaScriptSandbox? = null
 
     init {
         scope.launch {
             store.load().also { saved ->
                 automations.addAll(saved)
-                initBatteryArmedState()
+                automations.forEach { primeBattery(it) }
                 if (saved.isNotEmpty()) syncTriggers()
             }
-            runLogs.addAll(runLogStore.load())
+            // An automation may already have run and logged while this was loading
+            val known = runLogs.map { it.id }.toSet()
+            runLogs.addAll(runLogStore.load().filter { it.id !in known })
         }
     }
 
@@ -67,7 +76,7 @@ class TriggerManager(
 
     fun add(automation: Automation) {
         automations.add(automation)
-        initBatteryArmedStateFor(automation)
+        primeBattery(automation)
         syncTriggers()
         persist()
     }
@@ -76,7 +85,7 @@ class TriggerManager(
         automations.firstOrNull { it.id == id }
             ?.let { if (it.trigger is Trigger.DailyTime) cancelAlarm(it) }
         automations.removeIf { it.id == id }
-        batteryArmed.remove(id)
+        batteryEdges.remove(id)
         syncTriggers()
         persist()
     }
@@ -89,15 +98,15 @@ class TriggerManager(
                 cancelAlarm(old)
             }
             automations[index] = automation
-            initBatteryArmedStateFor(automation)
+            primeBattery(automation)
         }
         syncTriggers()
         persist()
     }
 
     fun close() {
-        if (networkCallbackRegistered) unregisterNetworkCallback()
-        batteryCheckerJob?.cancel()
+        if (networkChanges != null) unregisterNetworkCallback()
+        if (batteryReceiverRegistered) unregisterBatteryReceiver()
         jsSandbox?.close()
         jsSandbox = null
     }
@@ -107,16 +116,17 @@ class TriggerManager(
     private fun syncTriggers() {
         syncNetworkCallback()
         syncAlarms()
-        syncBatteryChecker()
+        syncBatteryReceiver()
     }
 
     private fun syncNetworkCallback() {
         val needed = automations.any { it.enabled && it.trigger is Trigger.NetworkChange }
-        if (needed && !networkCallbackRegistered) registerNetworkCallback()
-        else if (!needed && networkCallbackRegistered) unregisterNetworkCallback()
+        if (needed && networkChanges == null) registerNetworkCallback()
+        else if (!needed && networkChanges != null) unregisterNetworkCallback()
     }
 
-    private fun syncAlarms() {
+    /** Also called when the clock, time zone or exact-alarm permission may have changed. */
+    fun syncAlarms() {
         automations.forEach { automation ->
             if (automation.trigger is Trigger.DailyTime) {
                 if (automation.enabled) scheduleAlarm(automation) else cancelAlarm(automation)
@@ -128,17 +138,11 @@ class TriggerManager(
         val trigger = automation.trigger as? Trigger.DailyTime ?: return
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = buildAlarmPendingIntent(automation.id)
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, trigger.hour)
-            set(Calendar.MINUTE, trigger.minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
-        }
+        val at = nextDailyOccurrence(trigger.hour, trigger.minute, System.currentTimeMillis())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         } else {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
 
@@ -169,10 +173,10 @@ class TriggerManager(
         )
 
     fun fireDailyTimeById(id: String) {
-        scope.launch {
+        launchAwake(LOAD_WAKE_MS) {
             val automation = automations.firstOrNull { it.id == id }
                 ?: store.load().firstOrNull { it.id == id }
-            if (automation == null || !automation.enabled || automation.trigger !is Trigger.DailyTime) return@launch
+            if (automation == null || !automation.enabled || automation.trigger !is Trigger.DailyTime) return@launchAwake
             val cal = Calendar.getInstance()
             fireAutomation(automation, JSONObject()
                 .put("hour", cal.get(Calendar.HOUR_OF_DAY))
@@ -181,87 +185,86 @@ class TriggerManager(
         }
     }
 
-    private fun syncBatteryChecker() {
+    private fun syncBatteryReceiver() {
         val needed = automations.any { it.enabled && it.trigger is Trigger.BatteryLevel }
-        if (needed && batteryCheckerJob?.isActive != true) {
-            batteryCheckerJob = scope.launch {
-                while (true) {
-                    checkBatteryTriggers()
-                    delay(60_000L)
-                }
-            }
-        } else if (!needed) {
-            batteryCheckerJob?.cancel()
-            batteryCheckerJob = null
-        }
+        if (needed && !batteryReceiverRegistered) registerBatteryReceiver()
+        else if (!needed && batteryReceiverRegistered) unregisterBatteryReceiver()
     }
 
     // — Network trigger —
 
+    // Tracks the default network. onCapabilitiesChanged always follows onAvailable, and also
+    // fires for every signal or bandwidth change, hence the comparison in onNetworkType.
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = fireNetworkChange()
-        override fun onLost(network: Network) {
-            fireAll(Trigger.NetworkChange, JSONObject().put("type", "none").put("connected", false))
-        }
+        override fun onLost(network: Network) = onNetworkType(networkTypeOf(null))
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) =
-            fireNetworkChange()
+            onNetworkType(networkTypeOf(caps))
     }
 
-    private fun fireNetworkChange() {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-        val type = when {
-            caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)     == true -> "wifi"
-            caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
-            else -> "none"
+    /** Waits for the network to settle, so a Wi-Fi to cellular handover fires once with the final type. */
+    private fun onNetworkType(type: String) {
+        if (type == latestNetworkType) return
+        latestNetworkType = type
+        networkSettleJob?.cancel()
+        networkSettleJob = launchAwake(NETWORK_SETTLE_MS + LOAD_WAKE_MS) {
+            delay(NETWORK_SETTLE_MS)
+            if (networkChanges?.update(type) == true) {
+                fireAll(Trigger.NetworkChange, JSONObject().put("type", type).put("connected", type != "none"))
+            }
         }
-        fireAll(Trigger.NetworkChange, JSONObject().put("type", type).put("connected", type != "none"))
     }
 
     private fun registerNetworkCallback() {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        cm.registerNetworkCallback(NetworkRequest.Builder().build(), networkCallback)
-        networkCallbackRegistered = true
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        // Registering reports the current network straight away; that isn't a change
+        latestNetworkType = networkTypeOf(cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
+        networkChanges = ChangeDetector(latestNetworkType)
+        cm.registerDefaultNetworkCallback(networkCallback, Handler(Looper.getMainLooper()))
     }
 
     private fun unregisterNetworkCallback() {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        cm.unregisterNetworkCallback(networkCallback)
-        networkCallbackRegistered = false
+        context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
+        networkSettleJob?.cancel()
+        networkChanges = null
     }
 
     // — Battery trigger —
 
-    private fun initBatteryArmedState() {
-        automations
-            .filter { it.enabled && it.trigger is Trigger.BatteryLevel }
-            .forEach { initBatteryArmedStateFor(it) }
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (level >= 0 && scale > 0) checkBatteryTriggers(level * 100 / scale)
+        }
     }
 
-    private fun initBatteryArmedStateFor(automation: Automation) {
+    private fun registerBatteryReceiver() {
+        context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        batteryReceiverRegistered = true
+    }
+
+    private fun unregisterBatteryReceiver() {
+        context.unregisterReceiver(batteryReceiver)
+        batteryReceiverRegistered = false
+    }
+
+    /** If the condition already holds when an automation is loaded or edited, don't fire for it. */
+    private fun primeBattery(automation: Automation) {
         val trigger = automation.trigger as? Trigger.BatteryLevel ?: return
-        val level = batteryLevel()
-        // Pre-arm without firing: if condition already met on load, don't fire on first check
-        if (conditionMet(trigger, level)) batteryArmed.add(automation.id)
-        else batteryArmed.remove(automation.id)
+        batteryEdges.prime(automation.id, trigger.isMet(batteryLevel()))
     }
 
-    private fun checkBatteryTriggers() {
-        val level = batteryLevel()
+    private fun checkBatteryTriggers(level: Int) {
         automations
             .filter { it.enabled && it.trigger is Trigger.BatteryLevel }
             .forEach { automation ->
                 val trigger = automation.trigger as Trigger.BatteryLevel
-                val met = conditionMet(trigger, level)
-                if (met && !batteryArmed.contains(automation.id)) {
-                    batteryArmed.add(automation.id)
+                if (batteryEdges.update(automation.id, trigger.isMet(level))) {
                     val data = JSONObject()
                         .put("level", level)
                         .put("threshold", trigger.threshold)
                         .put("condition", trigger.condition.label)
                     fireAutomation(automation, data)
-                } else if (!met && batteryArmed.contains(automation.id)) {
-                    batteryArmed.remove(automation.id)  // reset — fires again next time condition is met
                 }
             }
     }
@@ -271,12 +274,15 @@ class TriggerManager(
         return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
 
-    private fun conditionMet(trigger: Trigger.BatteryLevel, level: Int) = when (trigger.condition) {
-        BatteryCondition.BELOW -> level < trigger.threshold
-        BatteryCondition.ABOVE -> level > trigger.threshold
-    }
-
     // — Firing —
+
+    /** A foreground service doesn't keep the CPU on, so hold a wake lock while [block] runs. */
+    private fun launchAwake(maxMs: Long, block: suspend CoroutineScope.() -> Unit): Job {
+        val wakeLock = context.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Pulse:automation")
+            .apply { setReferenceCounted(false); acquire(maxMs) }
+        return scope.launch(block = block).apply { invokeOnCompletion { wakeLock.release() } }
+    }
 
     /** Fire all enabled automations matching a trigger type (used for network). */
     private fun fireAll(trigger: Trigger, data: JSONObject) {
@@ -287,15 +293,11 @@ class TriggerManager(
 
     /** Fire a single automation with the given payload. */
     private fun fireAutomation(automation: Automation, data: JSONObject) {
-        val now = System.currentTimeMillis()
-        if (now - (lastFiredAt[automation.id] ?: 0L) < DEBOUNCE_MS) return
-        lastFiredAt[automation.id] = now
-
         val contextJson = JSONObject()
             .put("event", automation.trigger.displayName)
             .put("data", data)
             .put("appForeground", isAppForeground())
-        scope.launch {
+        launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
             val lines = runScript(automation.script, contextJson)
             val success = lines.none { it.isError }
             val output = lines.joinToString("\n") {
@@ -309,6 +311,7 @@ class TriggerManager(
                 output         = output
             )
             runLogs.add(0, record)
+            if (runLogs.size > RunLogStore.CAPACITY) runLogs.removeAt(runLogs.lastIndex)
             scope.launch { runLogStore.append(record) }
             onAutomationRan?.invoke(automation.name)
         }
@@ -316,9 +319,29 @@ class TriggerManager(
 
     // — JS execution —
 
-    private suspend fun getOrCreateSandbox(): JavaScriptSandbox =
-        jsSandbox ?: JavaScriptSandbox.createConnectedInstanceAsync(context).await()
-            .also { jsSandbox = it }
+    /**
+     * The system can kill the sandbox process at any time, so probe it before handing out an
+     * isolate and reconnect if it's gone. Probing first means user code is never run twice.
+     */
+    private suspend fun openIsolate(): Pair<JavaScriptSandbox, JavaScriptIsolate> = sandboxMutex.withLock {
+        jsSandbox?.let { sandbox ->
+            val isolate = sandbox.createIsolate()
+            try {
+                isolate.evaluateJavaScriptAsync("0").await()
+                return@withLock sandbox to isolate
+            } catch (e: SandboxDeadException) {
+                sandbox.close()
+                jsSandbox = null
+            } catch (e: Exception) {
+                isolate.close()
+                throw e
+            }
+        }
+        check(JavaScriptSandbox.isSupported()) { "JavaScript sandbox not supported on this device" }
+        val sandbox = JavaScriptSandbox.createConnectedInstanceAsync(context).await()
+        jsSandbox = sandbox
+        sandbox to sandbox.createIsolate()
+    }
 
     suspend fun runScript(
         userCode: String,
@@ -331,8 +354,7 @@ class TriggerManager(
         val contextPrefix = "var context = $ctx;\n"
 
         return try {
-            val sandbox = getOrCreateSandbox()
-            val isolate = sandbox.createIsolate()
+            val (sandbox, isolate) = openIsolate()
             isolate.use {
                 val bridge = JsBridge(context, scope, onToast, onNotify, storageStore)
 
@@ -360,12 +382,12 @@ class TriggerManager(
                     contextPrefix + PREAMBLE_PREFIX + userCode + PREAMBLE_SUFFIX
                 )
 
-                val evalJob = scope.launch(Dispatchers.IO) {
+                val evalJob = scope.launch {
                     runCatching { evalFuture.await() }
                         .onFailure { bridge.forceComplete(it.message) }
                 }
 
-                val timedOut = withTimeoutOrNull(5 * 60_000L) { bridge.awaitDone() } == null
+                val timedOut = withTimeoutOrNull(SCRIPT_TIMEOUT_MS) { bridge.awaitDone() } == null
                 evalJob.cancel()
                 port.close()
 
@@ -374,6 +396,8 @@ class TriggerManager(
                 val lines = bridge.getLines()
                 lines.ifEmpty { listOf(JsBridge.OutputLine("(no output)", false)) }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             errorLines(e.message ?: "Unknown error")
         }
@@ -388,7 +412,9 @@ class TriggerManager(
     private fun errorLines(msg: String) = listOf(JsBridge.OutputLine(msg, true))
 
     companion object {
-        private const val DEBOUNCE_MS = 5_000L  // min ms between two fires of the same automation
+        private const val NETWORK_SETTLE_MS = 2_000L
+        private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L
+        private const val LOAD_WAKE_MS = 30_000L  // wake lock allowance for loading, sandbox startup etc.
 
         val PREAMBLE_PREFIX = """
 (async () => {

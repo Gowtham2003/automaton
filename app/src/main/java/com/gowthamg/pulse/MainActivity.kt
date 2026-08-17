@@ -1,6 +1,7 @@
 package com.gowthamg.pulse
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -85,6 +86,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private var triggerManager by mutableStateOf<TriggerManager?>(null)
+    private var canScheduleExactAlarms by mutableStateOf(true)
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -158,7 +160,12 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     when (selectedTab) {
                         0 -> EditorTab(tm, innerPadding)
-                        1 -> AutomationsTab(tm, innerPadding)
+                        1 -> AutomationsTab(
+                            triggerManager = tm,
+                            innerPadding = innerPadding,
+                            canScheduleExactAlarms = canScheduleExactAlarms,
+                            onAllowExactAlarms = ::requestExactAlarms
+                        )
                         2 -> LogsTab(tm, innerPadding)
                     }
                 }
@@ -169,6 +176,18 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AutomationService.isAppForeground = true
+        // May have changed while the user was in Settings
+        canScheduleExactAlarms = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        triggerManager?.syncAlarms()
+    }
+
+    private fun requestExactAlarms() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+            )
+        }
     }
 
     override fun onPause() {
@@ -260,9 +279,16 @@ fun EditorTab(triggerManager: TriggerManager, innerPadding: PaddingValues) {
 }
 
 @Composable
-fun AutomationsTab(triggerManager: TriggerManager, innerPadding: PaddingValues) {
+fun AutomationsTab(
+    triggerManager: TriggerManager,
+    innerPadding: PaddingValues,
+    canScheduleExactAlarms: Boolean,
+    onAllowExactAlarms: () -> Unit
+) {
     var editTarget by remember { mutableStateOf<Automation?>(null) }
     var showCreate by remember { mutableStateOf(false) }
+    val showExactAlarmHint = !canScheduleExactAlarms &&
+        triggerManager.automations.any { it.enabled && it.trigger is Trigger.DailyTime }
 
     Box(
         modifier = Modifier
@@ -286,6 +312,9 @@ fun AutomationsTab(triggerManager: TriggerManager, innerPadding: PaddingValues) 
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (showExactAlarmHint) {
+                    item(key = "exact-alarm-hint") { ExactAlarmHint(onAllowExactAlarms) }
+                }
                 items(triggerManager.automations, key = { it.id }) { automation ->
                     AutomationCard(
                         automation = automation,
@@ -321,6 +350,23 @@ fun AutomationsTab(triggerManager: TriggerManager, innerPadding: PaddingValues) 
             onDelete = { triggerManager.remove(target.id); editTarget = null },
             onDismiss = { editTarget = null }
         )
+    }
+}
+
+@Composable
+fun ExactAlarmHint(onAllow: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Daily automations may run late until you allow exact alarms.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onAllow) { Text("Allow") }
+        }
     }
 }
 

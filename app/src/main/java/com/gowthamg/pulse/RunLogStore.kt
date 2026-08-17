@@ -16,6 +16,10 @@ private val KEY_RECORDS = stringPreferencesKey("records")
 
 class RunLogStore(private val context: Context) {
 
+    companion object {
+        const val CAPACITY = 100
+    }
+
     suspend fun load(): List<RunRecord> {
         val json = context.runLogDataStore.data.first()[KEY_RECORDS] ?: return emptyList()
         return try {
@@ -26,7 +30,7 @@ class RunLogStore(private val context: Context) {
         }
     }
 
-    suspend fun append(record: RunRecord, capacity: Int = 100) {
+    suspend fun append(record: RunRecord, capacity: Int = CAPACITY) {
         context.runLogDataStore.edit { prefs ->
             val existing = try {
                 val raw = prefs[KEY_RECORDS]

@@ -140,12 +140,7 @@ class JsBridge(
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-        val network = when {
-            caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)     == true -> "wifi"
-            caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
-            else -> "none"
-        }
+        val network = networkTypeOf(cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
         return JSONObject().put("battery", battery).put("network", network)
     }
 }

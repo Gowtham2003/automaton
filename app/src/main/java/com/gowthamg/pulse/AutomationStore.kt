@@ -18,21 +18,26 @@ class AutomationStore(private val context: Context) {
 
     suspend fun load(): List<Automation> {
         val json = context.dataStore.data.first()[KEY_LIST] ?: return emptyList()
-        return try {
-            val array = JSONArray(json)
-            (0 until array.length()).mapNotNull { array.optJSONObject(it)?.toAutomation() }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        return AutomationJson.decode(json)
     }
 
     suspend fun save(automations: List<Automation>) {
-        context.dataStore.edit { prefs ->
-            prefs[KEY_LIST] = JSONArray(automations.map { it.toJson() }).toString()
-        }
+        context.dataStore.edit { prefs -> prefs[KEY_LIST] = AutomationJson.encode(automations) }
     }
+}
 
-    // — Serialization —
+object AutomationJson {
+
+    fun encode(automations: List<Automation>): String =
+        JSONArray(automations.map { it.toJson() }).toString()
+
+    /** Entries that can't be read (e.g. an unknown trigger type) are skipped. */
+    fun decode(json: String): List<Automation> = try {
+        val array = JSONArray(json)
+        (0 until array.length()).mapNotNull { array.optJSONObject(it)?.toAutomation() }
+    } catch (e: Exception) {
+        emptyList()
+    }
 
     private fun Automation.toJson(): JSONObject = JSONObject()
         .put("id", id)

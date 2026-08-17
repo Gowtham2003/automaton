@@ -1,0 +1,123 @@
+package com.gowthamg.pulse
+
+import android.os.ParcelFileDescriptor
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Changes the device's battery and network state, so run it on an emulator. */
+@RunWith(AndroidJUnit4::class)
+class TriggerManagerTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private lateinit var manager: TriggerManager
+
+    @Before
+    fun setUp() = onMain {
+        manager = TriggerManager(instrumentation.targetContext, scope)
+        delay(1_000)  // initial load
+    }
+
+    @After
+    fun tearDown() {
+        shell("dumpsys battery reset")
+        shell("cmd connectivity airplane-mode disable")
+        onMain {
+            manager.automations.map { it.id }.forEach { manager.remove(it) }
+            delay(500)  // persist
+            manager.close()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun concurrentFirstRunsShareOneSandbox() = onMain {
+        val results = (1..4).map { n -> async { manager.runScript("console.log($n)") } }.awaitAll()
+        assertEquals(listOf("1", "2", "3", "4"), results.map { it.single().text })
+    }
+
+    @Test
+    fun scriptsRunAgainAfterOneExhaustsMemory() = onMain {
+        val crashed = manager.runScript("const a = []; while (true) a.push(new Array(1e6).fill(1.5));")
+        assertTrue("expected an error, got $crashed", crashed.last().isError)
+        assertEquals("alive", manager.runScript("console.log('alive')").single().text)
+    }
+
+    @Test
+    fun scriptsRunAgainAfterSandboxProcessDies() = onMain {
+        assertEquals("before", manager.runScript("console.log('before')").single().text)
+        val pid = sandboxPid()
+        assertTrue("sandbox process not found", pid.isNotEmpty())
+
+        shell("am crash $pid")
+        delay(3_000)
+        assertTrue("sandbox process is still alive", sandboxPid() != pid)
+        assertEquals("after", manager.runScript("console.log('after')").single().text)
+    }
+
+    @Test
+    fun batteryFiresOncePerCrossing() = onMain {
+        shell("dumpsys battery unplug")
+        shell("dumpsys battery set level 50")
+        delay(2_000)
+        addAutomation(Trigger.BatteryLevel(20, BatteryCondition.BELOW), "console.log(context.data.level)")
+
+        for (level in listOf(19, 18, 30, 15)) {
+            shell("dumpsys battery set level $level")
+            delay(2_000)
+        }
+        assertEquals(listOf("19", "15"), outputs())
+    }
+
+    @Test
+    fun networkFiresOncePerChange() = onMain {
+        addAutomation(Trigger.NetworkChange, "console.log(context.data.connected)")
+        delay(5_000)
+        assertEquals("registering must not fire", emptyList<String>(), outputs())
+
+        shell("cmd connectivity airplane-mode enable")
+        delay(8_000)
+        assertEquals(listOf("false"), outputs())
+
+        shell("cmd connectivity airplane-mode disable")
+        delay(25_000)
+        assertEquals("false", outputs().first())
+        assertEquals("true", outputs().last())
+    }
+
+    private var automationId = ""
+
+    private fun addAutomation(trigger: Trigger, script: String) {
+        val automation = Automation(name = "test", trigger = trigger, script = script)
+        automationId = automation.id
+        manager.add(automation)
+    }
+
+    /** Script outputs, oldest first. */
+    private fun outputs() =
+        manager.runLogs.filter { it.automationId == automationId }.map { it.output }.reversed()
+
+    private fun onMain(block: suspend CoroutineScope.() -> Unit) =
+        runBlocking { withContext(Dispatchers.Main, block) }
+
+    private fun sandboxPid() = shell("pgrep -f ${instrumentation.targetContext.packageName}:.*js_sandbox").trim()
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .use { it.readBytes().decodeToString() }
+}
