@@ -21,6 +21,22 @@ fun nextDailyOccurrence(
     if (timeInMillis <= nowMs) add(Calendar.DAY_OF_YEAR, 1)
 }.timeInMillis
 
+/** When the next of the daily triggers is due, or null if there are none. */
+fun nextDailyAlarm(
+    triggers: List<Trigger>,
+    nowMs: Long,
+    zone: TimeZone = TimeZone.getDefault()
+): Long? = triggers.filterIsInstance<Trigger.DailyTime>()
+    .minOfOrNull { nextDailyOccurrence(it.hour, it.minute, nowMs, zone) }
+
+/** The daily trigger an alarm firing at [nowMs] was for: the one whose time passed most recently. */
+fun dueDailyTrigger(
+    triggers: List<Trigger>,
+    nowMs: Long,
+    zone: TimeZone = TimeZone.getDefault()
+): Trigger.DailyTime? = triggers.filterIsInstance<Trigger.DailyTime>()
+    .maxByOrNull { nextDailyOccurrence(it.hour, it.minute, nowMs, zone) }
+
 fun Trigger.BatteryLevel.isMet(level: Int): Boolean = when (condition) {
     BatteryCondition.BELOW -> level < threshold
     BatteryCondition.ABOVE -> level > threshold

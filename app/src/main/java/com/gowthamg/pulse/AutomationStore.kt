@@ -42,7 +42,7 @@ object AutomationJson {
     private fun Automation.toJson(): JSONObject = JSONObject()
         .put("id", id)
         .put("name", name)
-        .put("trigger", trigger.toJson())
+        .put("triggers", JSONArray(triggers.map { it.toJson() }))
         .put("script", script)
         .put("enabled", enabled)
 
@@ -58,13 +58,18 @@ object AutomationJson {
 
     private fun JSONObject.toAutomation(): Automation? = runCatching {
         Automation(
-            id      = getString("id"),
-            name    = getString("name"),
-            trigger = getJSONObject("trigger").toTrigger() ?: return null,
-            script  = getString("script"),
-            enabled = optBoolean("enabled", true)
+            id       = getString("id"),
+            name     = getString("name"),
+            triggers = triggerObjects().map { it.toTrigger() ?: return null },
+            script   = getString("script"),
+            enabled  = optBoolean("enabled", true)
         )
     }.getOrNull()
+
+    /** Automations saved before multiple triggers were supported have a single "trigger". */
+    private fun JSONObject.triggerObjects(): List<JSONObject> =
+        optJSONArray("triggers")?.let { array -> List(array.length()) { array.getJSONObject(it) } }
+            ?: listOf(getJSONObject("trigger"))
 
     private fun JSONObject.toTrigger(): Trigger? = when (optString("type")) {
         "NetworkChange" -> Trigger.NetworkChange

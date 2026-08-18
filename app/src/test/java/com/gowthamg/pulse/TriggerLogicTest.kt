@@ -36,6 +36,21 @@ class TriggerLogicTest {
     }
 
     @Test
+    fun `several daily triggers share one alarm, and the one that came due is identified`() {
+        val utc = TimeZone.getTimeZone("UTC")
+        fun at(time: String) = java.time.Instant.parse("2026-12-25T${time}Z").toEpochMilli()
+        val morning = Trigger.DailyTime(8, 0)
+        val evening = Trigger.DailyTime(20, 0)
+        val triggers = listOf(evening, Trigger.NetworkChange, morning)
+
+        assertEquals(at("08:00:00"), nextDailyAlarm(triggers, at("07:00:00"), utc))
+        assertEquals(morning, dueDailyTrigger(triggers, at("08:00:00"), utc))
+        assertEquals(at("20:00:00"), nextDailyAlarm(triggers, at("08:00:00"), utc))
+        assertEquals("a late alarm", evening, dueDailyTrigger(triggers, at("20:40:00"), utc))
+        assertEquals(null, nextDailyAlarm(listOf(Trigger.NetworkChange), at("08:00:00"), utc))
+    }
+
+    @Test
     fun `battery thresholds are exclusive`() {
         val below = Trigger.BatteryLevel(20, BatteryCondition.BELOW)
         assertTrue(below.isMet(19))

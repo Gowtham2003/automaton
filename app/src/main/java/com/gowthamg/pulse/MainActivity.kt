@@ -35,7 +35,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -64,12 +66,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +85,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.ui.theme.PulseTheme
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -288,7 +292,7 @@ fun AutomationsTab(
     var editTarget by remember { mutableStateOf<Automation?>(null) }
     var showCreate by remember { mutableStateOf(false) }
     val showExactAlarmHint = !canScheduleExactAlarms &&
-        triggerManager.automations.any { it.enabled && it.trigger is Trigger.DailyTime }
+        triggerManager.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.DailyTime } }
 
     Box(
         modifier = Modifier
@@ -394,7 +398,7 @@ fun AutomationCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    automation.trigger.displayName,
+                    automation.triggers.joinToString(" · ") { it.displayName },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -427,44 +431,10 @@ fun EditAutomationDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(automation?.name ?: "") }
     var script by rememberSaveable { mutableStateOf(automation?.script ?: DEFAULT_AUTOMATION_SCRIPT) }
-    var triggerMenuExpanded by remember { mutableStateOf(false) }
+    val triggers = remember {
+        (automation?.triggers ?: listOf(Trigger.NetworkChange)).map { TriggerDraft(it) }.toMutableStateList()
+    }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-
-    // Trigger type selection — track by typeName string so dropdown is decoupled from params
-    var selectedTypeName by rememberSaveable {
-        mutableStateOf(automation?.trigger?.typeName ?: Trigger.NetworkChange.typeName)
-    }
-
-    // DailyTime params
-    var timeHour by rememberSaveable {
-        mutableStateOf((automation?.trigger as? Trigger.DailyTime)?.hour?.toString() ?: "8")
-    }
-    var timeMinute by rememberSaveable {
-        mutableStateOf((automation?.trigger as? Trigger.DailyTime)?.minute?.toString() ?: "0")
-    }
-
-    // BatteryLevel params
-    var batteryThreshold by remember {
-        mutableFloatStateOf(
-            ((automation?.trigger as? Trigger.BatteryLevel)?.threshold ?: 20).toFloat()
-        )
-    }
-    var batteryCondition by remember {
-        mutableStateOf(
-            (automation?.trigger as? Trigger.BatteryLevel)?.condition ?: BatteryCondition.BELOW
-        )
-    }
-
-    fun buildTrigger(): Trigger = when (selectedTypeName) {
-        Trigger.DailyTime::class.java.simpleName, "Daily at Time" ->
-            Trigger.DailyTime(
-                hour   = timeHour.toIntOrNull()?.coerceIn(0, 23) ?: 8,
-                minute = timeMinute.toIntOrNull()?.coerceIn(0, 59) ?: 0
-            )
-        Trigger.BatteryLevel::class.java.simpleName, "Battery Level" ->
-            Trigger.BatteryLevel(batteryThreshold.toInt(), batteryCondition)
-        else -> Trigger.NetworkChange
-    }
 
     if (showDeleteConfirm) {
         AlertDialog(
@@ -487,7 +457,10 @@ fun EditAutomationDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (automation == null) "New Automation" else "Edit Automation") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -496,83 +469,16 @@ fun EditAutomationDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // — Trigger type picker —
-                ExposedDropdownMenuBox(
-                    expanded = triggerMenuExpanded,
-                    onExpandedChange = { triggerMenuExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedTypeName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Trigger") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(triggerMenuExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = triggerMenuExpanded,
-                        onDismissRequest = { triggerMenuExpanded = false }
-                    ) {
-                        TRIGGER_TYPES.forEach { t ->
-                            DropdownMenuItem(
-                                text = { Text(t.typeName) },
-                                onClick = { selectedTypeName = t.typeName; triggerMenuExpanded = false }
-                            )
-                        }
+                triggers.forEach { draft ->
+                    key(draft) {
+                        TriggerEditor(
+                            draft = draft,
+                            onRemove = if (triggers.size > 1) ({ triggers.remove(draft) }) else null
+                        )
                     }
                 }
-
-                // — Trigger-specific config —
-                when (selectedTypeName) {
-                    "Daily at Time" -> {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = timeHour,
-                                onValueChange = { if (it.length <= 2) timeHour = it },
-                                label = { Text("Hour (0–23)") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = timeMinute,
-                                onValueChange = { if (it.length <= 2) timeMinute = it },
-                                label = { Text("Minute (0–59)") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    "Battery Level" -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                "Threshold: ${batteryThreshold.toInt()}%",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Slider(
-                                value = batteryThreshold,
-                                onValueChange = { batteryThreshold = it },
-                                valueRange = 1f..99f,
-                                steps = 97,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = batteryCondition == BatteryCondition.BELOW,
-                                    onClick  = { batteryCondition = BatteryCondition.BELOW },
-                                    label    = { Text("Below") }
-                                )
-                                FilterChip(
-                                    selected = batteryCondition == BatteryCondition.ABOVE,
-                                    onClick  = { batteryCondition = BatteryCondition.ABOVE },
-                                    label    = { Text("Above") }
-                                )
-                            }
-                        }
-                    }
+                TextButton(onClick = { triggers.add(TriggerDraft(Trigger.DailyTime(8, 0))) }) {
+                    Text("Add trigger")
                 }
 
                 // — Script editor —
@@ -602,10 +508,10 @@ fun EditAutomationDialog(
             Button(
                 onClick = {
                     if (name.isBlank()) return@Button
-                    val trigger = buildTrigger()
+                    val chosen = triggers.map { it.trigger }.distinct()
                     onSave(
-                        (automation ?: Automation(name = name, trigger = trigger, script = script))
-                            .copy(name = name.trim(), trigger = trigger, script = script)
+                        (automation ?: Automation(name = name, triggers = chosen, script = script))
+                            .copy(name = name.trim(), triggers = chosen, script = script)
                     )
                 }
             ) { Text("Save") }
@@ -614,6 +520,112 @@ fun EditAutomationDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+/** A trigger being edited. */
+private class TriggerDraft(initial: Trigger) {
+    var trigger by mutableStateOf(initial)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ExposedDropdownMenuBox(expanded = menuExpanded, onExpandedChange = { menuExpanded = it }) {
+            OutlinedTextField(
+                value = draft.trigger.typeName,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Trigger") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuExpanded) },
+                modifier = Modifier
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth()
+            )
+            ExposedDropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                TRIGGER_TYPES.forEach { type ->
+                    DropdownMenuItem(
+                        text = { Text(type.typeName) },
+                        onClick = {
+                            if (type.typeName != draft.trigger.typeName) draft.trigger = type
+                            menuExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+
+        when (val trigger = draft.trigger) {
+            is Trigger.NetworkChange -> {}
+            is Trigger.DailyTime -> DailyTimeFields(trigger) { draft.trigger = it }
+            is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.trigger = it }
+        }
+
+        if (onRemove != null) {
+            TextButton(onClick = onRemove) { Text("Remove trigger") }
+        }
+    }
+}
+
+@Composable
+private fun DailyTimeFields(trigger: Trigger.DailyTime, onChange: (Trigger.DailyTime) -> Unit) {
+    // Kept as text so a field can be empty while typing
+    var hour by remember { mutableStateOf(trigger.hour.toString()) }
+    var minute by remember { mutableStateOf(trigger.minute.toString()) }
+
+    fun update() = onChange(
+        Trigger.DailyTime(
+            hour   = hour.toIntOrNull()?.coerceIn(0, 23) ?: 8,
+            minute = minute.toIntOrNull()?.coerceIn(0, 59) ?: 0
+        )
+    )
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = hour,
+            onValueChange = { if (it.length <= 2) { hour = it; update() } },
+            label = { Text("Hour (0–23)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f)
+        )
+        OutlinedTextField(
+            value = minute,
+            onValueChange = { if (it.length <= 2) { minute = it; update() } },
+            label = { Text("Minute (0–59)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun BatteryLevelFields(trigger: Trigger.BatteryLevel, onChange: (Trigger.BatteryLevel) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Threshold: ${trigger.threshold}%", style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = trigger.threshold.toFloat(),
+            onValueChange = { onChange(trigger.copy(threshold = it.roundToInt())) },
+            valueRange = 1f..99f,
+            steps = 97,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = trigger.condition == BatteryCondition.BELOW,
+                onClick  = { onChange(trigger.copy(condition = BatteryCondition.BELOW)) },
+                label    = { Text("Below") }
+            )
+            FilterChip(
+                selected = trigger.condition == BatteryCondition.ABOVE,
+                onClick  = { onChange(trigger.copy(condition = BatteryCondition.ABOVE)) },
+                label    = { Text("Above") }
+            )
+        }
+    }
 }
 
 @Composable

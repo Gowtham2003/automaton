@@ -1,6 +1,7 @@
 package com.gowthamg.pulse
 
 import android.os.ParcelFileDescriptor
+import androidx.datastore.preferences.core.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -71,11 +72,47 @@ class TriggerManagerTest {
     }
 
     @Test
+    fun storageIsSeparatePerOwnerAndMigratedOnce() = onMain {
+        val context = instrumentation.targetContext
+        suspend fun read(owner: String) =
+            manager.runScript("console.log(await storage.get('k'))", storageOwner = owner).single().text
+        try {
+            context.storageDataStore.edit { it[StorageStore.KEY_SHARED] = """{"k":"shared"}""" }
+            StorageStore.migrateShared(context, listOf("a", "b"))
+            manager.runScript("await storage.set('k', 'changed')", storageOwner = "a")
+            StorageStore.migrateShared(context, listOf("a", "b", "c"))
+
+            assertEquals(listOf("changed", "shared", "null"), listOf("a", "b", "c").map { read(it) })
+        } finally {
+            listOf("a", "b", "c").forEach { StorageStore(context, it).clear() }
+        }
+    }
+
+    @Test
+    fun eachBatteryTriggerOfAnAutomationFires() = onMain {
+        shell("dumpsys battery unplug")
+        shell("dumpsys battery set level 50")
+        delay(2_000)
+        addAutomation(
+            listOf(
+                Trigger.BatteryLevel(20, BatteryCondition.BELOW),
+                Trigger.BatteryLevel(80, BatteryCondition.ABOVE)
+            ),
+            "console.log(context.event)"
+        )
+        for (level in listOf(90, 10)) {
+            shell("dumpsys battery set level $level")
+            delay(2_000)
+        }
+        assertEquals(listOf("Battery above 80%", "Battery below 20%"), outputs())
+    }
+
+    @Test
     fun batteryFiresOncePerCrossing() = onMain {
         shell("dumpsys battery unplug")
         shell("dumpsys battery set level 50")
         delay(2_000)
-        addAutomation(Trigger.BatteryLevel(20, BatteryCondition.BELOW), "console.log(context.data.level)")
+        addAutomation(listOf(Trigger.BatteryLevel(20, BatteryCondition.BELOW)), "console.log(context.data.level)")
 
         for (level in listOf(19, 18, 30, 15)) {
             shell("dumpsys battery set level $level")
@@ -86,7 +123,7 @@ class TriggerManagerTest {
 
     @Test
     fun networkFiresOncePerChange() = onMain {
-        addAutomation(Trigger.NetworkChange, "console.log(context.data.connected)")
+        addAutomation(listOf(Trigger.NetworkChange), "console.log(context.data.connected)")
         delay(5_000)
         assertEquals("registering must not fire", emptyList<String>(), outputs())
 
@@ -102,8 +139,8 @@ class TriggerManagerTest {
 
     private var automationId = ""
 
-    private fun addAutomation(trigger: Trigger, script: String) {
-        val automation = Automation(name = "test", trigger = trigger, script = script)
+    private fun addAutomation(triggers: List<Trigger>, script: String) {
+        val automation = Automation(name = "test", triggers = triggers, script = script)
         automationId = automation.id
         manager.add(automation)
     }

@@ -29,7 +29,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
-import java.util.Calendar
 
 /** Not thread-safe: call from the main thread, and pass a main-thread [scope]. */
 class TriggerManager(
@@ -45,7 +44,6 @@ class TriggerManager(
 
     private val store = AutomationStore(context)
     private val runLogStore = RunLogStore(context)
-    private val storageStore = StorageStore(context)
 
     // Network: null while the callback isn't registered
     private var networkChanges: ChangeDetector<String>? = null
@@ -61,11 +59,11 @@ class TriggerManager(
 
     init {
         scope.launch {
-            store.load().also { saved ->
-                automations.addAll(saved)
-                automations.forEach { primeBattery(it) }
-                if (saved.isNotEmpty()) syncTriggers()
-            }
+            val saved = store.load()
+            StorageStore.migrateShared(context, saved.map { it.id } + StorageStore.EDITOR)
+            automations.addAll(saved)
+            automations.forEach { primeBattery(it) }
+            if (saved.isNotEmpty()) syncTriggers()
             // An automation may already have run and logged while this was loading
             val known = runLogs.map { it.id }.toSet()
             runLogs.addAll(runLogStore.load().filter { it.id !in known })
@@ -82,21 +80,19 @@ class TriggerManager(
     }
 
     fun remove(id: String) {
-        automations.firstOrNull { it.id == id }
-            ?.let { if (it.trigger is Trigger.DailyTime) cancelAlarm(it) }
-        automations.removeIf { it.id == id }
-        batteryEdges.remove(id)
+        val automation = automations.firstOrNull { it.id == id } ?: return
+        cancelAlarm(automation)
+        forgetBattery(automation)
+        automations.remove(automation)
         syncTriggers()
         persist()
+        scope.launch { StorageStore(context, id).clear() }
     }
 
     fun update(automation: Automation) {
         val index = automations.indexOfFirst { it.id == automation.id }
         if (index >= 0) {
-            val old = automations[index]
-            if (old.trigger is Trigger.DailyTime && automation.trigger !is Trigger.DailyTime) {
-                cancelAlarm(old)
-            }
+            forgetBattery(automations[index])
             automations[index] = automation
             primeBattery(automation)
         }
@@ -120,25 +116,25 @@ class TriggerManager(
     }
 
     private fun syncNetworkCallback() {
-        val needed = automations.any { it.enabled && it.trigger is Trigger.NetworkChange }
+        val needed = automations.any { it.enabled && Trigger.NetworkChange in it.triggers }
         if (needed && networkChanges == null) registerNetworkCallback()
         else if (!needed && networkChanges != null) unregisterNetworkCallback()
     }
 
     /** Also called when the clock, time zone or exact-alarm permission may have changed. */
     fun syncAlarms() {
-        automations.forEach { automation ->
-            if (automation.trigger is Trigger.DailyTime) {
-                if (automation.enabled) scheduleAlarm(automation) else cancelAlarm(automation)
-            }
-        }
+        automations.forEach { scheduleAlarm(it) }
     }
 
+    /** Each automation has at most one alarm, set for the earliest of its daily triggers. */
     private fun scheduleAlarm(automation: Automation) {
-        val trigger = automation.trigger as? Trigger.DailyTime ?: return
+        val at = nextDailyAlarm(automation.triggers, System.currentTimeMillis())
+        if (!automation.enabled || at == null) {
+            cancelAlarm(automation)
+            return
+        }
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = buildAlarmPendingIntent(automation.id)
-        val at = nextDailyOccurrence(trigger.hour, trigger.minute, System.currentTimeMillis())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         } else {
@@ -176,17 +172,17 @@ class TriggerManager(
         launchAwake(LOAD_WAKE_MS) {
             val automation = automations.firstOrNull { it.id == id }
                 ?: store.load().firstOrNull { it.id == id }
-            if (automation == null || !automation.enabled || automation.trigger !is Trigger.DailyTime) return@launchAwake
-            val cal = Calendar.getInstance()
-            fireAutomation(automation, JSONObject()
-                .put("hour", cal.get(Calendar.HOUR_OF_DAY))
-                .put("minute", cal.get(Calendar.MINUTE)))
+            if (automation == null || !automation.enabled) return@launchAwake
+            val trigger = dueDailyTrigger(automation.triggers, System.currentTimeMillis()) ?: return@launchAwake
+            fireAutomation(automation, trigger, JSONObject()
+                .put("hour", trigger.hour)
+                .put("minute", trigger.minute))
             scheduleAlarm(automation)
         }
     }
 
     private fun syncBatteryReceiver() {
-        val needed = automations.any { it.enabled && it.trigger is Trigger.BatteryLevel }
+        val needed = automations.any { a -> a.enabled && a.triggers.any { it is Trigger.BatteryLevel } }
         if (needed && !batteryReceiverRegistered) registerBatteryReceiver()
         else if (!needed && batteryReceiverRegistered) unregisterBatteryReceiver()
     }
@@ -250,23 +246,32 @@ class TriggerManager(
 
     /** If the condition already holds when an automation is loaded or edited, don't fire for it. */
     private fun primeBattery(automation: Automation) {
-        val trigger = automation.trigger as? Trigger.BatteryLevel ?: return
-        batteryEdges.prime(automation.id, trigger.isMet(batteryLevel()))
+        automation.triggers.filterIsInstance<Trigger.BatteryLevel>().forEach {
+            batteryEdges.prime(batteryKey(automation, it), it.isMet(batteryLevel()))
+        }
     }
 
+    private fun forgetBattery(automation: Automation) {
+        automation.triggers.filterIsInstance<Trigger.BatteryLevel>().forEach {
+            batteryEdges.remove(batteryKey(automation, it))
+        }
+    }
+
+    private fun batteryKey(automation: Automation, trigger: Trigger.BatteryLevel) =
+        "${automation.id}/${trigger.condition}/${trigger.threshold}"
+
     private fun checkBatteryTriggers(level: Int) {
-        automations
-            .filter { it.enabled && it.trigger is Trigger.BatteryLevel }
-            .forEach { automation ->
-                val trigger = automation.trigger as Trigger.BatteryLevel
-                if (batteryEdges.update(automation.id, trigger.isMet(level))) {
+        automations.filter { it.enabled }.forEach { automation ->
+            automation.triggers.filterIsInstance<Trigger.BatteryLevel>().forEach { trigger ->
+                if (batteryEdges.update(batteryKey(automation, trigger), trigger.isMet(level))) {
                     val data = JSONObject()
                         .put("level", level)
                         .put("threshold", trigger.threshold)
                         .put("condition", trigger.condition.label)
-                    fireAutomation(automation, data)
+                    fireAutomation(automation, trigger, data)
                 }
             }
+        }
     }
 
     private fun batteryLevel(): Int {
@@ -287,18 +292,18 @@ class TriggerManager(
     /** Fire all enabled automations matching a trigger type (used for network). */
     private fun fireAll(trigger: Trigger, data: JSONObject) {
         automations
-            .filter { it.enabled && it.trigger == trigger }
-            .forEach { fireAutomation(it, data) }
+            .filter { it.enabled && trigger in it.triggers }
+            .forEach { fireAutomation(it, trigger, data) }
     }
 
-    /** Fire a single automation with the given payload. */
-    private fun fireAutomation(automation: Automation, data: JSONObject) {
+    /** Fire a single automation because of [trigger], with the given payload. */
+    private fun fireAutomation(automation: Automation, trigger: Trigger, data: JSONObject) {
         val contextJson = JSONObject()
-            .put("event", automation.trigger.displayName)
+            .put("event", trigger.displayName)
             .put("data", data)
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            val lines = runScript(automation.script, contextJson)
+            val lines = runScript(automation.script, contextJson, storageOwner = automation.id)
             val success = lines.none { it.isError }
             val output = lines.joinToString("\n") {
                 if (it.isError) "Error: ${it.text}" else it.text
@@ -345,7 +350,8 @@ class TriggerManager(
 
     suspend fun runScript(
         userCode: String,
-        contextJson: JSONObject? = null
+        contextJson: JSONObject? = null,
+        storageOwner: String = StorageStore.EDITOR
     ): List<JsBridge.OutputLine> {
         val ctx = contextJson ?: JSONObject()
             .put("event", "manual")
@@ -356,7 +362,7 @@ class TriggerManager(
         return try {
             val (sandbox, isolate) = openIsolate()
             isolate.use {
-                val bridge = JsBridge(context, scope, onToast, onNotify, storageStore)
+                val bridge = JsBridge(context, scope, onToast, onNotify, StorageStore(context, storageOwner))
 
                 if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
                     return@use errorLines("MessagePort not supported on this device")

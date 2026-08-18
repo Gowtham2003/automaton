@@ -9,31 +9,47 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
-private val Context.storageDataStore: DataStore<Preferences> by preferencesDataStore(name = "storage")
-private val KEY_DATA = stringPreferencesKey("data")
+internal val Context.storageDataStore: DataStore<Preferences> by preferencesDataStore(name = "storage")
 
-class StorageStore(private val context: Context) {
+/** Backs the script `storage` API. Each [owner] (an automation ID, or [EDITOR]) only sees its own data. */
+class StorageStore(private val context: Context, owner: String) {
+
+    private val dataKey = keyFor(owner)
 
     suspend fun get(key: String): String? {
-        val raw = context.storageDataStore.data.first()[KEY_DATA] ?: return null
-        return try {
-            val obj = JSONObject(raw)
-            if (obj.has(key)) obj.getString(key) else null
-        } catch (e: Exception) {
-            null
-        }
+        val obj = context.storageDataStore.data.first()[dataKey].toJsonObject()
+        return if (obj.has(key)) obj.getString(key) else null
     }
 
     suspend fun set(key: String, value: String) {
         context.storageDataStore.edit { prefs ->
-            val obj = try {
-                val raw = prefs[KEY_DATA]
-                if (raw != null) JSONObject(raw) else JSONObject()
-            } catch (e: Exception) {
-                JSONObject()
-            }
-            obj.put(key, value)
-            prefs[KEY_DATA] = obj.toString()
+            prefs[dataKey] = prefs[dataKey].toJsonObject().put(key, value).toString()
         }
+    }
+
+    suspend fun clear() {
+        context.storageDataStore.edit { it.remove(dataKey) }
+    }
+
+    companion object {
+        const val EDITOR = "editor"
+
+        /** Where all scripts used to share their data. */
+        internal val KEY_SHARED = stringPreferencesKey("data")
+
+        private fun keyFor(owner: String) = stringPreferencesKey("data:$owner")
+
+        /** Gives each of [owners] a copy of the old shared data, then deletes it. Does nothing after the first time. */
+        suspend fun migrateShared(context: Context, owners: List<String>) {
+            if (KEY_SHARED !in context.storageDataStore.data.first()) return
+            context.storageDataStore.edit { prefs ->
+                val shared = prefs[KEY_SHARED] ?: return@edit
+                owners.map { keyFor(it) }.filter { it !in prefs }.forEach { prefs[it] = shared }
+                prefs.remove(KEY_SHARED)
+            }
+        }
+
+        private fun String?.toJsonObject(): JSONObject =
+            runCatching { JSONObject(this ?: "{}") }.getOrDefault(JSONObject())
     }
 }

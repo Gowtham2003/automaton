@@ -37,7 +37,8 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
 data class Automation(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val trigger: Trigger,
+    /** The script runs when any of these fires. */
+    val triggers: List<Trigger>,
     val script: String,
     val enabled: Boolean = true
 )
