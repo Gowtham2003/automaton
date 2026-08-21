@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.text.input.KeyboardType
@@ -136,6 +137,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 var selectedTab by rememberSaveable { mutableStateOf(0) }
+                val tabStates = rememberSaveableStateHolder()
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -162,15 +164,18 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { innerPadding ->
-                    when (selectedTab) {
-                        0 -> EditorTab(tm, innerPadding)
-                        1 -> AutomationsTab(
-                            triggerManager = tm,
-                            innerPadding = innerPadding,
-                            canScheduleExactAlarms = canScheduleExactAlarms,
-                            onAllowExactAlarms = ::requestExactAlarms
-                        )
-                        2 -> LogsTab(tm, innerPadding)
+                    // Keeps each tab's rememberSaveable state, such as the editor's code, while another is shown
+                    tabStates.SaveableStateProvider(selectedTab) {
+                        when (selectedTab) {
+                            0 -> EditorTab(tm, innerPadding)
+                            1 -> AutomationsTab(
+                                triggerManager = tm,
+                                innerPadding = innerPadding,
+                                canScheduleExactAlarms = canScheduleExactAlarms,
+                                onAllowExactAlarms = ::requestExactAlarms
+                            )
+                            2 -> LogsTab(tm, innerPadding)
+                        }
                     }
                 }
             }
