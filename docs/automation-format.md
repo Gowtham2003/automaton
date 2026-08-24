@@ -1,6 +1,6 @@
 # Pulse automation package
 
-**Status: draft. Multiple triggers and separate storage are in the app; the package itself, permissions and settings are not implemented yet.**
+**Status: draft. Multiple triggers, separate storage and permission checks are in the app; the package itself and settings are not implemented yet.**
 
 An automation is shared as one `.pulse` file, which is a zip archive:
 
@@ -102,9 +102,10 @@ These are defaults: the user can change times and thresholds after installing. N
 
 `toast`, `vibrate`, `sleep` and `storage` need no permission.
 
-- Hosts match exactly. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
+- Hosts match exactly, on any port. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
 - Every redirect is checked against the list too.
-- Calling something that wasn't declared fails with an error naming the missing permission.
+- Calling something that wasn't declared fails with an error naming the missing permission, and marks the run as failed.
+- `fetch` can't set the `Host` header or use URLs containing a user name or backslash.
 - Permissions are enforced in the Kotlin bridge, which is the only way out of the sandbox.
 
 Automations written in the app are not restricted. An imported automation stays restricted even after the user edits its script.

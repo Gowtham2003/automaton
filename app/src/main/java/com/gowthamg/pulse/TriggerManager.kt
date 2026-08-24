@@ -303,7 +303,7 @@ class TriggerManager(
             .put("data", data)
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            val lines = runScript(automation.script, contextJson, storageOwner = automation.id)
+            val lines = runScript(automation.script, contextJson, automation.id, automation.permissions)
             val success = lines.none { it.isError }
             val output = lines.joinToString("\n") {
                 if (it.isError) "Error: ${it.text}" else it.text
@@ -348,10 +348,12 @@ class TriggerManager(
         sandbox to sandbox.createIsolate()
     }
 
+    /** Null [permissions] leave the script unrestricted; always pass an automation's own. */
     suspend fun runScript(
         userCode: String,
         contextJson: JSONObject? = null,
-        storageOwner: String = StorageStore.EDITOR
+        storageOwner: String = StorageStore.EDITOR,
+        permissions: Permissions? = null
     ): List<JsBridge.OutputLine> {
         val ctx = contextJson ?: JSONObject()
             .put("event", "manual")
@@ -362,7 +364,7 @@ class TriggerManager(
         return try {
             val (sandbox, isolate) = openIsolate()
             isolate.use {
-                val bridge = JsBridge(context, scope, onToast, onNotify, StorageStore(context, storageOwner))
+                val bridge = JsBridge(context, scope, onToast, onNotify, StorageStore(context, storageOwner), permissions)
 
                 if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
                     return@use errorLines("MessagePort not supported on this device")

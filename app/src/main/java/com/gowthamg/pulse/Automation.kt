@@ -40,5 +40,7 @@ data class Automation(
     /** The script runs when any of these fires. */
     val triggers: List<Trigger>,
     val script: String,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    /** Null for automations written in the app, which aren't restricted. Keep it when the script is edited. */
+    val permissions: Permissions? = null
 )

@@ -45,6 +45,7 @@ object AutomationJson {
         .put("triggers", JSONArray(triggers.map { it.toJson() }))
         .put("script", script)
         .put("enabled", enabled)
+        .putOpt("permissions", permissions?.toJson())
 
     private fun Trigger.toJson(): JSONObject = when (this) {
         is Trigger.NetworkChange -> JSONObject().put("type", "NetworkChange")
@@ -62,7 +63,9 @@ object AutomationJson {
             name     = getString("name"),
             triggers = triggerObjects().map { it.toTrigger() ?: return null },
             script   = getString("script"),
-            enabled  = optBoolean("enabled", true)
+            enabled  = optBoolean("enabled", true),
+            // Unreadable permissions must drop the automation, not leave it unrestricted
+            permissions = if (has("permissions")) Permissions.fromJson(getJSONObject("permissions")) else null
         )
     }.getOrNull()
 
