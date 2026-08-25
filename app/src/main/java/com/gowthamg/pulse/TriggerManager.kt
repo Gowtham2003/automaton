@@ -21,12 +21,14 @@ import androidx.javascriptengine.JavaScriptSandbox
 import androidx.javascriptengine.SandboxDeadException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
@@ -44,6 +46,7 @@ class TriggerManager(
 
     private val store = AutomationStore(context)
     private val runLogStore = RunLogStore(context)
+    private val secrets = SecretBox()
 
     // Network: null while the callback isn't registered
     private var networkChanges: ChangeDetector<String>? = null
@@ -303,7 +306,7 @@ class TriggerManager(
             .put("data", data)
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            val lines = runScript(automation.script, contextJson, automation.id, automation.permissions)
+            val lines = runAutomation(automation, contextJson)
             val success = lines.none { it.isError }
             val output = lines.joinToString("\n") {
                 if (it.isError) "Error: ${it.text}" else it.text
@@ -320,6 +323,18 @@ class TriggerManager(
             scope.launch { runLogStore.append(record) }
             onAutomationRan?.invoke(automation.name)
         }
+    }
+
+    private suspend fun runAutomation(automation: Automation, contextJson: JSONObject): List<JsBridge.OutputLine> {
+        val values = withContext(Dispatchers.IO) { automation.effectiveSettings(secrets::decrypt) }
+        val missing = automation.settings.filter { it.key !in values }
+        if (missing.isNotEmpty()) return errorLines("Fill in these settings first: ${missing.joinToString { it.label }}")
+        return runScript(
+            automation.script,
+            contextJson.put("settings", JSONObject(values)),
+            automation.id,
+            automation.permissions?.resolve(values)
+        )
     }
 
     // — JS execution —
@@ -358,6 +373,7 @@ class TriggerManager(
         val ctx = contextJson ?: JSONObject()
             .put("event", "manual")
             .put("data", JSONObject())
+            .put("settings", JSONObject())
             .put("appForeground", isAppForeground())
         val contextPrefix = "var context = $ctx;\n"
 

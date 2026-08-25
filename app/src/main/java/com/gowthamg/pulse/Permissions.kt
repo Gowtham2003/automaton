@@ -11,11 +11,21 @@ class PermissionDeniedException(message: String) : Exception(message)
  * have no [Permissions] (null) and aren't restricted.
  */
 data class Permissions(
-    /** Lowercase hosts, `*.example.com` for subdomains, or `*` for any host. */
+    /** Lowercase hosts, `*.example.com` for subdomains, `*` for any host, or `setting:key` for the host in a setting. */
     val network: Set<String> = emptySet(),
     val notify: Boolean = false,
     val deviceInfo: Boolean = false
 ) {
+    /** Settings whose host the script may use. */
+    val settingKeys: Set<String>
+        get() = network.filter { it.startsWith(SETTING) }.map { it.removePrefix(SETTING) }.toSet()
+
+    /** Replaces `setting:key` entries with the hosts the user entered. Call before running a script. */
+    fun resolve(settings: Map<String, Any>): Permissions = copy(
+        network = network.filterNot { it.startsWith(SETTING) }.toSet() +
+            settingKeys.mapNotNull { key -> (settings[key] as? String)?.let(::hostOf) }
+    )
+
     fun requireNotify() {
         if (!notify) throw PermissionDeniedException("notify() needs the \"notify\" permission")
     }
@@ -49,7 +59,16 @@ data class Permissions(
 
     companion object {
         const val ANY_HOST = "*"
+        private const val SETTING = "setting:"
         private val HOST = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)*")
+
+        /** The host of an http or https address, or null if it isn't one. Never returns a wildcard. */
+        fun hostOf(address: String): String? {
+            val url = runCatching { URL(address) }.getOrNull() ?: return null
+            if (url.protocol != "http" && url.protocol != "https") return null
+            if (url.userInfo != null || '\\' in address) return null
+            return url.host.lowercase().takeIf { HOST.matches(it) }
+        }
 
         /** Throws, naming the problem, on anything it doesn't understand. */
         fun fromJson(json: JSONObject): Permissions {
@@ -64,7 +83,9 @@ data class Permissions(
 
         private fun hosts(array: JSONArray): Set<String> =
             (0 until array.length()).map { i ->
-                val host = array.getString(i).lowercase()
+                val entry = array.getString(i)
+                if (entry.startsWith(SETTING)) return@map entry
+                val host = entry.lowercase()
                 require(host == ANY_HOST || HOST.matches(host.removePrefix("*."))) {
                     "Invalid host in the network permission: $host"
                 }

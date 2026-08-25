@@ -1,8 +1,8 @@
 # Pulse automation package
 
-**Status: draft. Multiple triggers, separate storage and permission checks are in the app; the package itself and settings are not implemented yet.**
+**Status: draft. The app can read and check packages, and enforces their permissions and settings; installing, updating and exporting have no UI yet.**
 
-An automation is shared as one `.pulse` file, which is a zip archive:
+A *plugin* is one `.pulse` file; installing it creates an automation. Official plugins are the same kind of file, bundled with the app, and follow the same rules. The file is a zip archive:
 
 ```
 rain-alert.pulse
@@ -60,8 +60,8 @@ if (chance >= threshold) notify('Rain likely', `${chance}% chance of rain today`
 | Field | Required | Meaning |
 |---|---|---|
 | `format` | yes | Format version, currently `1` |
-| `id` | yes | Stable unique ID in reverse-domain style. Identifies updates to the same automation |
-| `name` | yes | Shown in the list |
+| `id` | yes | Stable unique ID in reverse-domain style, lowercase. Identifies updates to the same automation |
+| `name` | yes | Shown in the list, at most 60 characters |
 | `version` | yes | Whole number, increased with each release |
 | `triggers` | yes | One or more; the script runs when any of them fires |
 | `main` | no | The script to run, `main.js` by default |
@@ -96,19 +96,20 @@ These are defaults: the user can change times and thresholds after installing. N
 
 | Key | Value | Allows |
 |---|---|---|
-| `network` | list of hosts | `fetch` to those hosts |
+| `network` | list of hosts, or `"setting:<key>"` | `fetch` to those hosts |
 | `notify` | `true` | `notify()` |
 | `deviceInfo` | `true` | `getDeviceInfo()` |
 
 `toast`, `vibrate`, `sleep` and `storage` need no permission.
 
 - Hosts match exactly, on any port. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
+- `"setting:server"` allows only the host of the address the user enters in the `url` setting `server`. Use it for a user's own server, such as Home Assistant.
 - Every redirect is checked against the list too.
 - Calling something that wasn't declared fails with an error naming the missing permission, and marks the run as failed.
 - `fetch` can't set the `Host` header or use URLs containing a user name or backslash.
 - Permissions are enforced in the Kotlin bridge, which is the only way out of the sandbox.
 
-Automations written in the app are not restricted. An imported automation stays restricted even after the user edits its script.
+Automations written in the app are not restricted. An installed plugin's script can't be edited in place, because an update would overwrite the changes. "Duplicate and edit" makes a separate copy that no longer updates and stays restricted.
 
 ## Settings
 
@@ -118,15 +119,17 @@ Settings let people use an automation without editing code. Pulse shows them as 
 |---|---|
 | `text` | Text field |
 | `number` | Number field |
-| `boolean` | Switch |
+| `boolean` | Switch, off by default |
 | `choice` | List, from `options` |
+| `url` | Address starting with `http://` or `https://` |
 | `secret` | Hidden text, such as an API key. Stored encrypted and never exported |
 
-Each has a `key`, a `label` and an optional `default`. A setting without a default must be filled in before the automation can be enabled.
+Each has a `key`, a `label` and an optional `default`. A setting without a default must be filled in before the automation can run; give an optional text setting the default `""`. A `secret` can't have a default, and has to be entered again after moving to another phone.
 
 ## Installing, updating and exporting
 
 - **Install:** from a file or a link. Pulse shows the description, triggers, permissions and script first, and adds the automation turned off.
+- **One copy:** a plugin can be installed once, since updates are matched by `id`.
 - **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger changes and storage. If it asks for new permissions, Pulse shows them and turns the automation off until they are accepted.
 - **Impersonation:** an `id` proves nothing about who made a package, so Pulse always asks before replacing an installed automation and shows the script changes.
 - **Export:** writes the same format, leaving out setting values.

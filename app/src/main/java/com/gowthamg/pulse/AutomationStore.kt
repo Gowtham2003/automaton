@@ -46,6 +46,18 @@ object AutomationJson {
         .put("script", script)
         .put("enabled", enabled)
         .putOpt("permissions", permissions?.toJson())
+        .put("settings", JSONArray(settings.map { it.toJson() }))
+        .put("settingValues", JSONObject(settingValues))
+        .putOpt("plugin", plugin?.toJson())
+
+    private fun PluginInfo.toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("version", version)
+        .put("description", description)
+        .put("author", author)
+        .put("license", license)
+        .put("homepage", homepage)
+        .put("official", official)
 
     private fun Trigger.toJson(): JSONObject = when (this) {
         is Trigger.NetworkChange -> JSONObject().put("type", "NetworkChange")
@@ -65,9 +77,26 @@ object AutomationJson {
             script   = getString("script"),
             enabled  = optBoolean("enabled", true),
             // Unreadable permissions must drop the automation, not leave it unrestricted
-            permissions = if (has("permissions")) Permissions.fromJson(getJSONObject("permissions")) else null
+            permissions = if (has("permissions")) Permissions.fromJson(getJSONObject("permissions")) else null,
+            settings = optJSONArray("settings")?.let { Setting.listFromJson(it) } ?: emptyList(),
+            settingValues = optJSONObject("settingValues")?.let { values ->
+                values.keys().asSequence().associateWith { key ->
+                    values.get(key).let { if (it is Number) it.toDouble() else it }
+                }
+            } ?: emptyMap(),
+            plugin = if (has("plugin")) getJSONObject("plugin").toPluginInfo() else null
         )
     }.getOrNull()
+
+    private fun JSONObject.toPluginInfo() = PluginInfo(
+        id          = getString("id"),
+        version     = getInt("version"),
+        description = optString("description"),
+        author      = optString("author"),
+        license     = optString("license"),
+        homepage    = optString("homepage"),
+        official    = optBoolean("official")
+    )
 
     /** Automations saved before multiple triggers were supported have a single "trigger". */
     private fun JSONObject.triggerObjects(): List<JSONObject> =

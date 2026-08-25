@@ -42,5 +42,14 @@ data class Automation(
     val script: String,
     val enabled: Boolean = true,
     /** Null for automations written in the app, which aren't restricted. Keep it when the script is edited. */
-    val permissions: Permissions? = null
-)
+    val permissions: Permissions? = null,
+    val settings: List<Setting> = emptyList(),
+    /** What the user entered, by setting key. Secrets are encrypted with [SecretBox]. */
+    val settingValues: Map<String, Any> = emptyMap(),
+    /** Null for automations written in the app and for edited copies of a plugin. */
+    val plugin: PluginInfo? = null
+) {
+    init {
+        require(plugin == null || permissions != null) { "A plugin must have permissions" }
+    }
+}
