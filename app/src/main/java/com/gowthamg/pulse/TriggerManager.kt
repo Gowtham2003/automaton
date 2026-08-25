@@ -14,7 +14,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.javascriptengine.JavaScriptConsoleCallback
 import androidx.javascriptengine.JavaScriptIsolate
 import androidx.javascriptengine.JavaScriptSandbox
@@ -43,6 +46,12 @@ class TriggerManager(
 ) {
     val automations = mutableStateListOf<Automation>()
     val runLogs = mutableStateListOf<RunRecord>()
+
+    // Kept here so that a run and its output survive leaving the Playground
+    var playgroundOutput by mutableStateOf(emptyList<JsBridge.OutputLine>())
+        private set
+    var isPlaygroundRunning by mutableStateOf(false)
+        private set
 
     private val store = AutomationStore(context)
     private val runLogStore = RunLogStore(context)
@@ -101,6 +110,18 @@ class TriggerManager(
         }
         syncTriggers()
         persist()
+    }
+
+    fun runInPlayground(code: String) {
+        if (isPlaygroundRunning) return
+        isPlaygroundRunning = true
+        launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
+            try {
+                playgroundOutput = runScript(code)
+            } finally {
+                isPlaygroundRunning = false
+            }
+        }
     }
 
     fun close() {

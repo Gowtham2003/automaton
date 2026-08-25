@@ -11,7 +11,10 @@ class PermissionDeniedException(message: String) : Exception(message)
  * have no [Permissions] (null) and aren't restricted.
  */
 data class Permissions(
-    /** Lowercase hosts, `*.example.com` for subdomains, `*` for any host, or `setting:key` for the host in a setting. */
+    /**
+     * Lowercase hosts, `*.example.com` for subdomains, `*` for any host, or `setting:key` for the
+     * host in a setting. Hosts are https only unless they start with `http://`, which allows both.
+     */
     val network: Set<String> = emptySet(),
     val notify: Boolean = false,
     val deviceInfo: Boolean = false
@@ -20,10 +23,16 @@ data class Permissions(
     val settingKeys: Set<String>
         get() = network.filter { it.startsWith(SETTING) }.map { it.removePrefix(SETTING) }.toSet()
 
-    /** Replaces `setting:key` entries with the hosts the user entered. Call before running a script. */
+    /**
+     * Replaces `setting:key` entries with the hosts the user entered, allowing plain http only if
+     * the address uses it. Call before running a script.
+     */
     fun resolve(settings: Map<String, Any>): Permissions = copy(
         network = network.filterNot { it.startsWith(SETTING) }.toSet() +
-            settingKeys.mapNotNull { key -> (settings[key] as? String)?.let(::hostOf) }
+            settingKeys.mapNotNull { key ->
+                val address = settings[key] as? String ?: return@mapNotNull null
+                hostOf(address)?.let { if (address.startsWith(HTTP, ignoreCase = true)) HTTP + it else it }
+            }
     )
 
     fun requireNotify() {
@@ -41,15 +50,18 @@ data class Permissions(
             throw PermissionDeniedException("URLs with a user name or backslash aren't allowed")
         }
         val host = url.host.lowercase()
-        if (!allowsHost(host)) {
-            throw PermissionDeniedException("fetch() to $host needs the \"network\" permission for that host")
+        val secure = url.protocol == "https"
+        val allowed = network.filter { secure || it.startsWith(HTTP) }.map { it.removePrefix(HTTP) }
+        if (!matches(host, allowed)) {
+            val entry = if (secure) host else HTTP + host
+            throw PermissionDeniedException("fetch() to $entry needs \"$entry\" in the \"network\" permission")
         }
     }
 
-    private fun allowsHost(host: String): Boolean {
-        if (ANY_HOST in network) return true
+    private fun matches(host: String, allowed: List<String>): Boolean {
+        if (ANY_HOST in allowed) return true
         if (!HOST.matches(host)) return false
-        return host in network || network.any { it.startsWith("*.") && host.endsWith(it.drop(1)) }
+        return host in allowed || allowed.any { it.startsWith("*.") && host.endsWith(it.drop(1)) }
     }
 
     fun toJson(): JSONObject = JSONObject()
@@ -60,6 +72,7 @@ data class Permissions(
     companion object {
         const val ANY_HOST = "*"
         private const val SETTING = "setting:"
+        private const val HTTP = "http://"
         private val HOST = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)*")
 
         /** The host of an http or https address, or null if it isn't one. Never returns a wildcard. */
@@ -85,11 +98,12 @@ data class Permissions(
             (0 until array.length()).map { i ->
                 val entry = array.getString(i)
                 if (entry.startsWith(SETTING)) return@map entry
-                val host = entry.lowercase()
+                val lowercase = entry.lowercase()
+                val host = lowercase.removePrefix(HTTP)
                 require(host == ANY_HOST || HOST.matches(host.removePrefix("*."))) {
-                    "Invalid host in the network permission: $host"
+                    "Invalid host in the network permission: $entry"
                 }
-                host
+                lowercase
             }.toSet()
     }
 }

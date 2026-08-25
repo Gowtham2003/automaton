@@ -31,7 +31,22 @@ class PermissionsTest {
         assertTrue(allows("*.example.com", "https://a.b.example.com"))
         assertTrue(!allows("*.example.com", "https://example.com"))
         assertTrue(!allows("*.example.com", "https://evilexample.com"))
-        assertTrue(allows("*", "http://[::1]/"))
+        assertTrue(allows("*", "https://[::1]/"))
+    }
+
+    @Test
+    fun `plain http must be declared`() {
+        assertTrue(!allows("example.com", "http://example.com"))
+        assertTrue(!allows("*", "http://example.com"))
+        assertTrue(allows("http://example.com", "http://example.com"))
+        assertTrue(allows("http://example.com", "https://example.com"))
+        assertTrue(!allows("http://example.com", "http://evil.test"))
+        assertTrue(allows("http://*.example.com", "http://a.example.com"))
+        assertTrue(allows("http://*", "http://evil.test"))
+        assertEquals(
+            setOf("http://192.168.1.5"),
+            Permissions.fromJson(JSONObject("""{"network":["HTTP://192.168.1.5"]}""")).network
+        )
     }
 
     @Test
@@ -88,7 +103,7 @@ class PermissionsTest {
         }
     }
 
-    private val loopback = Permissions(network = setOf("127.0.0.1"))
+    private val loopback = Permissions(network = setOf("http://127.0.0.1"))
     private val post = JSONObject("""{"method":"POST","body":"data","headers":{"Authorization":"secret"}}""")
 
     @Test

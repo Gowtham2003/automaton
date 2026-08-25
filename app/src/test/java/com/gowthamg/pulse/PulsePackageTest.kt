@@ -173,7 +173,11 @@ class PulsePackageTest {
             setOf("api.example.com", "home.local"),
             permissions.resolve(mapOf("server" to "https://Home.local:8123/api")).network
         )
-        listOf("https://*/", "https://*.com/", "https://a@b.test/", "ftp://b.test/", "b.test").forEach {
+        assertEquals(
+            setOf("api.example.com", "http://192.168.1.5"),
+            permissions.resolve(mapOf("server" to "HTTP://192.168.1.5:8123")).network
+        )
+        listOf("https://*/", "http://*/", "https://*.com/", "https://a@b.test/", "ftp://b.test/", "b.test").forEach {
             assertEquals(it, setOf("api.example.com"), permissions.resolve(mapOf("server" to it)).network)
         }
         assertEquals(setOf("api.example.com"), permissions.resolve(emptyMap()).network)
