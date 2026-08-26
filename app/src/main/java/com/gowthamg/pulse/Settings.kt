@@ -2,6 +2,7 @@ package com.gowthamg.pulse
 
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 enum class SettingType(val key: String) {
     TEXT("text"),
@@ -35,6 +36,28 @@ data class Setting(
         SettingType.URL ->
             if (value is String && Permissions.hostOf(value) != null) null
             else "Must be an address starting with http:// or https://"
+    }
+
+    /** The value for what was typed in the form, or null to use the default. May still have a [problemWith]. */
+    fun valueOf(input: String): Any? = when (type) {
+        SettingType.TEXT -> input.takeUnless { it.isBlank() && default == null }
+        SettingType.BOOLEAN -> input.toBoolean()
+        SettingType.NUMBER -> input.trim().ifEmpty { null }?.let { it.toDoubleOrNull() ?: it }
+        SettingType.URL -> input.trim().ifEmpty { null }
+        SettingType.CHOICE, SettingType.SECRET -> input.ifEmpty { null }
+    }
+
+    /** What to show below the field, or null if [input] can be saved. */
+    fun problemWithInput(input: String): String? {
+        val value = valueOf(input) ?: return if (default == null) "Must be filled in" else null
+        return problemWith(value)
+    }
+
+    /** How a saved value or default is shown in the form. */
+    fun inputFor(value: Any?): String = when (value) {
+        null -> ""
+        is Double -> if (value % 1 == 0.0 && abs(value) < 1e15) value.toLong().toString() else value.toString()
+        else -> value.toString()
     }
 
     fun toJson(): JSONObject = JSONObject()
@@ -96,6 +119,12 @@ fun Automation.effectiveSettings(decrypt: (String) -> String?): Map<String, Any>
         val usable = value?.takeIf { setting.problemWith(it) == null } ?: setting.default
         if (usable != null) put(setting.key, usable)
     }
+}
+
+/** Settings the user still has to fill in before the automation can run. */
+fun Automation.missingSettings(): List<Setting> {
+    val filledIn = effectiveSettings(decrypt = { it }).keys  // whether a secret can be read is only checked in a run
+    return settings.filter { it.key !in filledIn }
 }
 
 /** Android's getString turns other types into text; this doesn't. */

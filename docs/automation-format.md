@@ -90,6 +90,8 @@ A package can come from anyone, so Pulse:
 | `dailyTime` | `hour`, `minute` | `hour`, `minute` |
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
 
+With "Run now", `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
+
 These are defaults: the user can change times and thresholds after installing. New trigger types are added to this table.
 
 ## Permissions

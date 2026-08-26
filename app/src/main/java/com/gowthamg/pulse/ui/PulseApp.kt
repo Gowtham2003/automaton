@@ -29,7 +29,10 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.TriggerManager
+import com.gowthamg.pulse.missingSettings
+import java.util.UUID
 
 private class Tab(val route: NavKey, val label: String, val icon: ImageVector)
 
@@ -48,6 +51,15 @@ fun PulseApp(
     val navigator = rememberNavigator(TABS.map { it.route })
     // Kept here because the Playground's own state is lost when it is closed
     var playgroundCode by rememberSaveable { mutableStateOf(TriggerManager.DEFAULT_EDITOR_CODE) }
+    var activityFilterId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun toggle(automation: Automation) {
+        if (!automation.enabled && automation.missingSettings().isNotEmpty()) {
+            navigator.open(EditAutomationRoute(automation.id))
+        } else {
+            triggerManager.update(automation.copy(enabled = !automation.enabled))
+        }
+    }
 
     Scaffold(
         // Each screen has its own Scaffold, which handles the insets
@@ -74,11 +86,62 @@ fun PulseApp(
                         triggerManager = triggerManager,
                         canScheduleExactAlarms = canScheduleExactAlarms,
                         onAllowExactAlarms = onAllowExactAlarms,
+                        onToggle = ::toggle,
+                        onOpen = { navigator.open(AutomationRoute(it.id)) },
+                        onNewAutomation = { navigator.open(EditAutomationRoute(null)) },
                         onOpenPlayground = { navigator.open(PlaygroundRoute) }
                     )
                 }
                 entry<ExploreRoute> { ExploreScreen() }
-                entry<ActivityRoute> { ActivityScreen(triggerManager.runLogs) }
+                entry<ActivityRoute> {
+                    ActivityScreen(
+                        runs = triggerManager.runLogs,
+                        automationId = activityFilterId,
+                        onSelectAutomation = { activityFilterId = it }
+                    )
+                }
+                entry<AutomationRoute> { route ->
+                    // Missing while saved automations are loading, and while the screen closes after a delete
+                    val automation = triggerManager.automations.firstOrNull { it.id == route.id } ?: return@entry
+                    AutomationScreen(
+                        automation = automation,
+                        runs = triggerManager.runLogs.filter { it.automationId == route.id },
+                        isRunning = route.id in triggerManager.runningIds,
+                        onToggle = { toggle(automation) },
+                        onRunNow = { triggerManager.runNow(automation) },
+                        onEdit = { navigator.open(EditAutomationRoute(route.id)) },
+                        onDuplicate = {
+                            // Keeps the permissions, so the copy stays restricted
+                            val copy = automation.copy(
+                                id = UUID.randomUUID().toString(),
+                                name = "${automation.name} (copy)",
+                                enabled = false,
+                                plugin = null
+                            )
+                            triggerManager.add(copy)
+                            navigator.goBack()
+                            navigator.open(EditAutomationRoute(copy.id))
+                        },
+                        onDelete = {
+                            triggerManager.remove(route.id)
+                            navigator.goBack()
+                        },
+                        onShowAllRuns = {
+                            activityFilterId = route.id
+                            navigator.selectTab(ActivityRoute)
+                        },
+                        onBack = navigator::goBack
+                    )
+                }
+                entry<EditAutomationRoute> { route ->
+                    val automation = triggerManager.automations.firstOrNull { it.id == route.id }
+                    if (route.id != null && automation == null) return@entry  // still loading
+                    EditAutomationScreen(
+                        automation = automation,
+                        onSave = triggerManager::save,
+                        onBack = navigator::goBack
+                    )
+                }
                 entry<PlaygroundRoute> {
                     PlaygroundScreen(
                         code = playgroundCode,

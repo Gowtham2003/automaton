@@ -39,6 +39,11 @@ object AutomationJson {
         emptyList()
     }
 
+    fun encodeTriggers(triggers: List<Trigger>): String = JSONArray(triggers.map { it.toJson() }).toString()
+
+    fun decodeTriggers(json: String): List<Trigger> =
+        JSONArray(json).let { array -> List(array.length()) { array.getJSONObject(it).toTrigger() } }.filterNotNull()
+
     private fun Automation.toJson(): JSONObject = JSONObject()
         .put("id", id)
         .put("name", name)

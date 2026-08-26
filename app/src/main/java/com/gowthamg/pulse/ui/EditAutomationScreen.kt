@@ -1,0 +1,327 @@
+package com.gowthamg.pulse.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import com.gowthamg.pulse.Automation
+import com.gowthamg.pulse.AutomationJson
+import com.gowthamg.pulse.BatteryCondition
+import com.gowthamg.pulse.SettingType
+import com.gowthamg.pulse.TRIGGER_TYPES
+import com.gowthamg.pulse.Trigger
+import kotlin.math.roundToInt
+
+private const val DEFAULT_AUTOMATION_SCRIPT =
+    "// context.event  — trigger name\n// context.data   — trigger payload\ntoast('Network: ' + context.data.type);"
+
+/** The form for a new automation (null) or an existing one. A plugin's script can't be edited. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditAutomationScreen(
+    automation: Automation?,
+    onSave: (Automation, secrets: Map<String, String>) -> Unit,
+    onBack: () -> Unit
+) {
+    val settings = automation?.settings.orEmpty()
+    val initialTriggers = remember { automation?.triggers ?: listOf(Trigger.NetworkChange) }
+    val initialInputs = remember {
+        settings.filter { it.type != SettingType.SECRET }
+            .associate { it.key to it.inputFor(automation?.settingValues?.get(it.key) ?: it.default) }
+    }
+
+    var name by rememberSaveable { mutableStateOf(automation?.name.orEmpty()) }
+    var script by rememberSaveable { mutableStateOf(automation?.script ?: DEFAULT_AUTOMATION_SCRIPT) }
+    val triggers = rememberSaveable(saver = TriggerDraftsSaver) {
+        initialTriggers.map { TriggerDraft(it) }.toMutableStateList()
+    }
+    val inputs = rememberSaveable(saver = InputsSaver) {
+        mutableStateMapOf<String, String>().apply { putAll(initialInputs) }
+    }
+    // Not saveable: saved state is handed to the system unencrypted
+    val secrets = remember { mutableStateMapOf<String, String>() }
+    var showProblems by rememberSaveable { mutableStateOf(false) }
+    var showDiscard by remember { mutableStateOf(false) }
+
+    val chosenTriggers = triggers.map { it.trigger }.distinct()
+    val isChanged = name != automation?.name.orEmpty() ||
+        script != (automation?.script ?: DEFAULT_AUTOMATION_SCRIPT) ||
+        chosenTriggers != initialTriggers || inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
+
+    val problems = settings.mapNotNull { setting ->
+        val problem = when {
+            setting.type != SettingType.SECRET -> setting.problemWithInput(inputs[setting.key].orEmpty())
+            // An empty field keeps the saved secret
+            secrets[setting.key].isNullOrEmpty() && automation?.settingValues?.containsKey(setting.key) == true -> null
+            else -> setting.problemWithInput(secrets[setting.key].orEmpty())
+        }
+        problem?.let { setting.key to it }
+    }.toMap()
+
+    fun save() {
+        if (name.isBlank() || problems.isNotEmpty()) {
+            showProblems = true
+            return
+        }
+        val values = settings.filter { it.type != SettingType.SECRET }
+            .mapNotNull { setting -> setting.valueOf(inputs[setting.key].orEmpty())?.let { setting.key to it } }.toMap()
+        val savedSecrets = automation?.settingValues.orEmpty().filterKeys { key ->
+            settings.any { it.key == key && it.type == SettingType.SECRET }
+        }
+        onSave(
+            (automation ?: Automation(name = name, triggers = chosenTriggers, script = script)).copy(
+                name = name.trim(),
+                triggers = chosenTriggers,
+                script = script,
+                settingValues = values + savedSecrets
+            ),
+            secrets.filterValues { it.isNotEmpty() }
+        )
+        onBack()
+    }
+
+    fun leave() {
+        if (isChanged) showDiscard = true else onBack()
+    }
+
+    BackHandler(enabled = isChanged) { showDiscard = true }
+    if (showDiscard) {
+        AlertDialog(
+            onDismissRequest = { showDiscard = false },
+            title = { Text("Discard changes?") },
+            confirmButton = { TextButton(onClick = { showDiscard = false; onBack() }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { showDiscard = false }) { Text("Keep editing") } }
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (automation == null) "New automation" else "Edit automation") },
+                navigationIcon = {
+                    IconButton(onClick = ::leave) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = { TextButton(onClick = ::save) { Text("Save") } }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val nameMissing = showProblems && name.isBlank()
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Name") },
+                singleLine = true,
+                isError = nameMissing,
+                supportingText = if (nameMissing) ({ Text("Must be filled in") }) else null,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (settings.isNotEmpty()) {
+                SectionTitle("Settings")
+                settings.forEach { setting ->
+                    val values = if (setting.type == SettingType.SECRET) secrets else inputs
+                    SettingField(
+                        setting = setting,
+                        input = values[setting.key].orEmpty(),
+                        onInput = { values[setting.key] = it },
+                        problem = problems[setting.key].takeIf { showProblems },
+                        hasSavedSecret = automation?.settingValues?.containsKey(setting.key) == true
+                    )
+                }
+            }
+
+            SectionTitle("Runs when")
+            triggers.forEach { draft ->
+                key(draft) {
+                    TriggerEditor(
+                        draft = draft,
+                        onRemove = if (triggers.size > 1) ({ triggers.remove(draft) }) else null
+                    )
+                }
+            }
+            TextButton(onClick = { triggers.add(TriggerDraft(Trigger.DailyTime(8, 0))) }) { Text("Add trigger") }
+
+            if (automation?.plugin == null) {
+                SectionTitle("Script")
+                OutlinedTextField(
+                    value = script,
+                    onValueChange = { script = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 240.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                )
+            }
+        }
+    }
+}
+
+/** A trigger being edited. */
+private class TriggerDraft(initial: Trigger) {
+    var trigger by mutableStateOf(initial)
+}
+
+private val TriggerDraftsSaver = Saver<SnapshotStateList<TriggerDraft>, String>(
+    save = { drafts -> AutomationJson.encodeTriggers(drafts.map { it.trigger }) },
+    restore = { json -> AutomationJson.decodeTriggers(json).map { TriggerDraft(it) }.toMutableStateList() }
+)
+
+private val InputsSaver = Saver<SnapshotStateMap<String, String>, HashMap<String, String>>(
+    save = { HashMap(it) },
+    restore = { saved -> mutableStateMapOf<String, String>().apply { putAll(saved) } }
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExposedDropdownMenuBox(
+                    expanded = menuExpanded,
+                    onExpandedChange = { menuExpanded = it },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    OutlinedTextField(
+                        value = draft.trigger.typeName,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuExpanded) },
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        TRIGGER_TYPES.forEach { type ->
+                            DropdownMenuItem(
+                                text = { Text(type.typeName) },
+                                onClick = {
+                                    if (type.typeName != draft.trigger.typeName) draft.trigger = type
+                                    menuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                if (onRemove != null) {
+                    IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, contentDescription = "Remove trigger") }
+                }
+            }
+
+            when (val trigger = draft.trigger) {
+                is Trigger.NetworkChange -> {}
+                is Trigger.DailyTime -> DailyTimeField(trigger) { draft.trigger = it }
+                is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.trigger = it }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DailyTimeField(trigger: Trigger.DailyTime, onChange: (Trigger.DailyTime) -> Unit) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    OutlinedButton(onClick = { showPicker = true }) {
+        Text("%02d:%02d".format(trigger.hour, trigger.minute), style = MaterialTheme.typography.titleMedium)
+    }
+    if (showPicker) {
+        val state = rememberTimePickerState(trigger.hour, trigger.minute)
+        AlertDialog(
+            onDismissRequest = { showPicker = false },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = { onChange(Trigger.DailyTime(state.hour, state.minute)); showPicker = false }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun BatteryLevelFields(trigger: Trigger.BatteryLevel, onChange: (Trigger.BatteryLevel) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = trigger.condition == BatteryCondition.BELOW,
+                onClick  = { onChange(trigger.copy(condition = BatteryCondition.BELOW)) },
+                label    = { Text("Below") }
+            )
+            FilterChip(
+                selected = trigger.condition == BatteryCondition.ABOVE,
+                onClick  = { onChange(trigger.copy(condition = BatteryCondition.ABOVE)) },
+                label    = { Text("Above") }
+            )
+            Text("${trigger.threshold}%", style = MaterialTheme.typography.titleMedium)
+        }
+        Slider(
+            value = trigger.threshold.toFloat(),
+            onValueChange = { onChange(trigger.copy(threshold = it.roundToInt())) },
+            valueRange = 1f..99f,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}

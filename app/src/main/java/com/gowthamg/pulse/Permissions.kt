@@ -6,6 +6,9 @@ import java.net.URL
 
 class PermissionDeniedException(message: String) : Exception(message)
 
+/** A permission in plain words. */
+data class PermissionSummary(val text: String, val isWarning: Boolean = false)
+
 /**
  * What an imported script may use; see docs/automation-format.md. Scripts written in the app
  * have no [Permissions] (null) and aren't restricted.
@@ -34,6 +37,28 @@ data class Permissions(
                 hostOf(address)?.let { if (address.startsWith(HTTP, ignoreCase = true)) HTTP + it else it }
             }
     )
+
+    fun summarize(settings: List<Setting>): List<PermissionSummary> = buildList {
+        network.forEach { entry ->
+            val host = entry.removePrefix(HTTP)
+            val target = when {
+                entry.startsWith(SETTING) -> {
+                    val key = entry.removePrefix(SETTING)
+                    "the address in \"${settings.firstOrNull { it.key == key }?.label ?: key}\""
+                }
+                host == ANY_HOST -> "any website or server"
+                host.startsWith("*.") -> "any site under ${host.drop(2)}"
+                else -> host
+            }
+            val plain = entry.startsWith(HTTP)
+            add(PermissionSummary(
+                "Connect to $target" + if (plain) ", without encryption" else "",
+                isWarning = plain || host == ANY_HOST
+            ))
+        }
+        if (notify) add(PermissionSummary("Show notifications"))
+        if (deviceInfo) add(PermissionSummary("Read the battery level and network type"))
+    }
 
     fun requireNotify() {
         if (!notify) throw PermissionDeniedException("notify() needs the \"notify\" permission")

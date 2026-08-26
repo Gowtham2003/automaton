@@ -41,6 +41,7 @@ import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.RunRecord
 import com.gowthamg.pulse.Trigger
 import com.gowthamg.pulse.TriggerManager
+import com.gowthamg.pulse.missingSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,18 +49,17 @@ fun AutomationsScreen(
     triggerManager: TriggerManager,
     canScheduleExactAlarms: Boolean,
     onAllowExactAlarms: () -> Unit,
+    onToggle: (Automation) -> Unit,
+    onOpen: (Automation) -> Unit,
+    onNewAutomation: () -> Unit,
     onOpenPlayground: () -> Unit
 ) {
-    var editTarget by remember { mutableStateOf<Automation?>(null) }
-    var showCreate by remember { mutableStateOf(false) }
     val showExactAlarmHint = !canScheduleExactAlarms &&
         triggerManager.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.DailyTime } }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Automations") }) },
-        floatingActionButton = {
-            AddButton(onNewAutomation = { showCreate = true }, onOpenPlayground = onOpenPlayground)
-        }
+        floatingActionButton = { AddButton(onNewAutomation, onOpenPlayground) }
     ) { innerPadding ->
         if (triggerManager.automations.isEmpty()) {
             EmptyMessage("No automations yet", "Tap + to create one", Modifier.padding(innerPadding))
@@ -79,31 +79,14 @@ fun AutomationsScreen(
                     AutomationCard(
                         automation = automation,
                         lastRun = triggerManager.runLogs.firstOrNull { it.automationId == automation.id },
-                        onToggle = { triggerManager.update(automation.copy(enabled = !automation.enabled)) },
-                        onEdit = { editTarget = automation }
+                        onToggle = { onToggle(automation) },
+                        onOpen = { onOpen(automation) }
                     )
                 }
             }
         }
     }
 
-    if (showCreate) {
-        EditAutomationDialog(
-            automation = null,
-            onSave = { triggerManager.add(it); showCreate = false },
-            onDelete = null,
-            onDismiss = { showCreate = false }
-        )
-    }
-
-    editTarget?.let { target ->
-        EditAutomationDialog(
-            automation = target,
-            onSave = { triggerManager.update(it); editTarget = null },
-            onDelete = { triggerManager.remove(target.id); editTarget = null },
-            onDismiss = { editTarget = null }
-        )
-    }
 }
 
 @Composable
@@ -148,13 +131,13 @@ private fun AutomationCard(
     automation: Automation,
     lastRun: RunRecord?,
     onToggle: () -> Unit,
-    onEdit: () -> Unit
+    onOpen: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onEdit() }
+                .clickable { onOpen() }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -171,7 +154,14 @@ private fun AutomationCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
-                if (lastRun != null) {
+                if (automation.missingSettings().isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Needs setup",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                } else if (lastRun != null) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "${if (lastRun.success) "Ran" else "Failed"} ${timeAgo(lastRun.triggeredAt)}",

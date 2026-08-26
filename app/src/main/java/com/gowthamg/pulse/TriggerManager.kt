@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.security.GeneralSecurityException
 
 /** Not thread-safe: call from the main thread, and pass a main-thread [scope]. */
 class TriggerManager(
@@ -47,6 +48,9 @@ class TriggerManager(
     val automations = mutableStateListOf<Automation>()
     val runLogs = mutableStateListOf<RunRecord>()
 
+    /** Holds an automation's id once for each of its runs in progress. */
+    val runningIds = mutableStateListOf<String>()
+
     // Kept here so that a run and its output survive leaving the Playground
     var playgroundOutput by mutableStateOf(emptyList<JsBridge.OutputLine>())
         private set
@@ -55,7 +59,7 @@ class TriggerManager(
 
     private val store = AutomationStore(context)
     private val runLogStore = RunLogStore(context)
-    private val secrets = SecretBox()
+    private val secretBox = SecretBox()
 
     // Network: null while the callback isn't registered
     private var networkChanges: ChangeDetector<String>? = null
@@ -111,6 +115,27 @@ class TriggerManager(
         syncTriggers()
         persist()
     }
+
+    /**
+     * Adds or updates an automation, adding [secrets] (unencrypted, by setting key) to its settings.
+     */
+    fun save(automation: Automation, secrets: Map<String, String> = emptyMap()) {
+        fun apply(updated: Automation) =
+            if (automations.any { it.id == updated.id }) update(updated) else add(updated)
+
+        if (secrets.isEmpty()) return apply(automation)
+        scope.launch {
+            try {
+                val encrypted = withContext(Dispatchers.IO) { secrets.mapValues { secretBox.encrypt(it.value) } }
+                apply(automation.copy(settingValues = automation.settingValues + encrypted))
+            } catch (e: GeneralSecurityException) {
+                onToast?.invoke("Couldn't save: ${e.message}")
+            }
+        }
+    }
+
+    /** Works for disabled automations too. */
+    fun runNow(automation: Automation) = fireAutomation(automation, EVENT_MANUAL, JSONObject())
 
     fun runInPlayground(code: String) {
         if (isPlaygroundRunning) return
@@ -198,7 +223,7 @@ class TriggerManager(
                 ?: store.load().firstOrNull { it.id == id }
             if (automation == null || !automation.enabled) return@launchAwake
             val trigger = dueDailyTrigger(automation.triggers, System.currentTimeMillis()) ?: return@launchAwake
-            fireAutomation(automation, trigger, JSONObject()
+            fireAutomation(automation, trigger.displayName, JSONObject()
                 .put("hour", trigger.hour)
                 .put("minute", trigger.minute))
             scheduleAlarm(automation)
@@ -292,7 +317,7 @@ class TriggerManager(
                         .put("level", level)
                         .put("threshold", trigger.threshold)
                         .put("condition", trigger.condition.label)
-                    fireAutomation(automation, trigger, data)
+                    fireAutomation(automation, trigger.displayName, data)
                 }
             }
         }
@@ -317,17 +342,22 @@ class TriggerManager(
     private fun fireAll(trigger: Trigger, data: JSONObject) {
         automations
             .filter { it.enabled && trigger in it.triggers }
-            .forEach { fireAutomation(it, trigger, data) }
+            .forEach { fireAutomation(it, trigger.displayName, data) }
     }
 
-    /** Fire a single automation because of [trigger], with the given payload. */
-    private fun fireAutomation(automation: Automation, trigger: Trigger, data: JSONObject) {
+    /** Run a single automation because of [event], with the given payload, and record the run. */
+    private fun fireAutomation(automation: Automation, event: String, data: JSONObject) {
         val contextJson = JSONObject()
-            .put("event", trigger.displayName)
+            .put("event", event)
             .put("data", data)
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            val lines = runAutomation(automation, contextJson)
+            runningIds.add(automation.id)
+            val lines = try {
+                runAutomation(automation, contextJson)
+            } finally {
+                runningIds.remove(automation.id)
+            }
             val success = lines.none { it.isError }
             val output = lines.joinToString("\n") {
                 if (it.isError) "Error: ${it.text}" else it.text
@@ -347,7 +377,7 @@ class TriggerManager(
     }
 
     private suspend fun runAutomation(automation: Automation, contextJson: JSONObject): List<JsBridge.OutputLine> {
-        val values = withContext(Dispatchers.IO) { automation.effectiveSettings(secrets::decrypt) }
+        val values = withContext(Dispatchers.IO) { automation.effectiveSettings(secretBox::decrypt) }
         val missing = automation.settings.filter { it.key !in values }
         if (missing.isNotEmpty()) return errorLines("Fill in these settings first: ${missing.joinToString { it.label }}")
         return runScript(
@@ -392,7 +422,7 @@ class TriggerManager(
         permissions: Permissions? = null
     ): List<JsBridge.OutputLine> {
         val ctx = contextJson ?: JSONObject()
-            .put("event", "manual")
+            .put("event", EVENT_MANUAL)
             .put("data", JSONObject())
             .put("settings", JSONObject())
             .put("appForeground", isAppForeground())
@@ -457,6 +487,7 @@ class TriggerManager(
     private fun errorLines(msg: String) = listOf(JsBridge.OutputLine(msg, true))
 
     companion object {
+        private const val EVENT_MANUAL = "manual"
         private const val NETWORK_SETTLE_MS = 2_000L
         private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L
         private const val LOAD_WAKE_MS = 30_000L  // wake lock allowance for loading, sandbox startup etc.

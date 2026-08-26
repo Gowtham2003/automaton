@@ -28,6 +28,13 @@ data object ActivityRoute : NavKey
 @Serializable
 data object PlaygroundRoute : NavKey
 
+@Serializable
+data class AutomationRoute(val id: String) : NavKey
+
+/** A null [id] creates a new automation. */
+@Serializable
+data class EditAutomationRoute(val id: String?) : NavKey
+
 /**
  * Each tab has its own back stack, which it keeps while another tab is shown. Going back from a
  * tab's first screen leads to [startTab], and from there out of the app.
