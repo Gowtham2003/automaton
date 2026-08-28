@@ -52,17 +52,18 @@ fun AutomationsScreen(
     onToggle: (Automation) -> Unit,
     onOpen: (Automation) -> Unit,
     onNewAutomation: () -> Unit,
-    onOpenPlayground: () -> Unit
+    onOpenPlayground: () -> Unit,
+    onBrowsePlugins: () -> Unit
 ) {
     val showExactAlarmHint = !canScheduleExactAlarms &&
         triggerManager.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.DailyTime } }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Automations") }) },
-        floatingActionButton = { AddButton(onNewAutomation, onOpenPlayground) }
+        floatingActionButton = { AddButton(onBrowsePlugins, onNewAutomation, onOpenPlayground) }
     ) { innerPadding ->
         if (triggerManager.automations.isEmpty()) {
-            EmptyMessage("No automations yet", "Tap + to create one", Modifier.padding(innerPadding))
+            EmptyMessage("No automations yet", "Install one from Explore, or tap + to write your own", Modifier.padding(innerPadding))
         } else {
             LazyColumn(
                 modifier = Modifier
@@ -90,7 +91,7 @@ fun AutomationsScreen(
 }
 
 @Composable
-private fun AddButton(onNewAutomation: () -> Unit, onOpenPlayground: () -> Unit) {
+private fun AddButton(onBrowsePlugins: () -> Unit, onNewAutomation: () -> Unit, onOpenPlayground: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         FloatingActionButton(onClick = { expanded = true }) {
@@ -98,7 +99,11 @@ private fun AddButton(onNewAutomation: () -> Unit, onOpenPlayground: () -> Unit)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text("New automation") },
+                text = { Text("Browse plugins") },
+                onClick = { expanded = false; onBrowsePlugins() }
+            )
+            DropdownMenuItem(
+                text = { Text("Write an automation") },
                 onClick = { expanded = false; onNewAutomation() }
             )
             DropdownMenuItem(

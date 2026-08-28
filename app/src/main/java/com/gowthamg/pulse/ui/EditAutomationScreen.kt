@@ -62,11 +62,15 @@ import kotlin.math.roundToInt
 private const val DEFAULT_AUTOMATION_SCRIPT =
     "// context.event  — trigger name\n// context.data   — trigger payload\ntoast('Network: ' + context.data.type);"
 
-/** The form for a new automation (null) or an existing one. A plugin's script can't be edited. */
+/**
+ * The form for a new automation (null) or an existing one. A plugin's script can't be edited.
+ * [isSetup] is for one that was just installed: saving also turns it on.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditAutomationScreen(
     automation: Automation?,
+    isSetup: Boolean,
     onSave: (Automation, secrets: Map<String, String>) -> Unit,
     onBack: () -> Unit
 ) {
@@ -120,6 +124,7 @@ fun EditAutomationScreen(
                 name = name.trim(),
                 triggers = chosenTriggers,
                 script = script,
+                enabled = isSetup || automation?.enabled ?: true,
                 settingValues = values + savedSecrets
             ),
             secrets.filterValues { it.isNotEmpty() }
@@ -144,13 +149,15 @@ fun EditAutomationScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (automation == null) "New automation" else "Edit automation") },
+                title = {
+                    Text(if (automation == null) "New automation" else if (isSetup) "Set up" else "Edit automation")
+                },
                 navigationIcon = {
                     IconButton(onClick = ::leave) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = { TextButton(onClick = ::save) { Text("Save") } }
+                actions = { TextButton(onClick = ::save) { Text(if (isSetup) "Turn on" else "Save") } }
             )
         }
     ) { innerPadding ->

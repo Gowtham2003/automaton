@@ -49,7 +49,7 @@ class AutomationService : Service() {
                 if (!isAppForeground) updateNotification("Ran: $name")
             }
         )
-        createNotificationChannel()
+        createNotificationChannels()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -85,40 +85,48 @@ class AutomationService : Service() {
 
     fun postNotification(title: String, body: String) {
         val nm = getSystemService(NotificationManager::class.java)
-        val notification = Notification.Builder(this, CHANNEL_ID)
+        val notification = Notification.Builder(this, ALERTS_CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
             .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentIntent(openAppIntent())
             .setAutoCancel(true)
             .build()
         nm.notify(notifyCounter.getAndIncrement(), notification)
     }
 
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
+    private fun createNotificationChannels() {
+        val alerts = NotificationChannel(
+            ALERTS_CHANNEL_ID,
+            "From your automations",
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        val background = NotificationChannel(
             CHANNEL_ID,
-            "Automations",
+            "Running in the background",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "Keeps automations running in the background"
             setShowBadge(false)
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(alerts, background))
     }
 
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        this, 0,
+        Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+        },
+        PendingIntent.FLAG_IMMUTABLE
+    )
+
     private fun buildNotification(status: String = "Automations are active"): Notification {
-        val openApp = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            },
-            PendingIntent.FLAG_IMMUTABLE
-        )
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Pulse")
             .setContentText(status)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentIntent(openApp)
+            .setContentIntent(openAppIntent())
             .setOngoing(true)
             .build()
     }
@@ -129,6 +137,7 @@ class AutomationService : Service() {
         const val EXTRA_AUTOMATION_ID    = "automation_id"
 
         private const val CHANNEL_ID = "pulse_automations"
+        private const val ALERTS_CHANNEL_ID = "alerts"
         private const val NOTIFICATION_ID = 1
         private val notifyCounter = AtomicInteger(100)
 

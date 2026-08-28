@@ -47,6 +47,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.Automation
+import com.gowthamg.pulse.Permissions
+import com.gowthamg.pulse.PluginInfo
 import com.gowthamg.pulse.RunRecord
 import com.gowthamg.pulse.Setting
 import com.gowthamg.pulse.SettingType
@@ -129,18 +131,7 @@ fun AutomationScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            automation.plugin?.let { plugin ->
-                if (plugin.description.isNotEmpty()) Text(plugin.description)
-                Text(
-                    listOfNotNull(
-                        "Official".takeIf { plugin.official },
-                        plugin.author.ifEmpty { null },
-                        "Version ${plugin.version}"
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            automation.plugin?.let { PluginDetails(it) }
 
             Card(Modifier.fillMaxWidth()) {
                 Row(
@@ -193,18 +184,7 @@ fun AutomationScreen(
                 }
             }
 
-            SectionTitle("Allowed to")
-            val permissions = automation.permissions?.summarize(automation.settings)
-            when {
-                permissions == null -> SecondaryText("Written in the app, so it isn't restricted")
-                permissions.isEmpty() -> SecondaryText("Nothing that needs permission")
-                else -> permissions.forEach {
-                    Text(
-                        it.text,
-                        color = if (it.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
+            PermissionList(automation.permissions, automation.settings)
 
             SectionTitle("Recent runs")
             if (runs.isEmpty()) {
@@ -220,16 +200,7 @@ fun AutomationScreen(
                 }
             }
 
-            var showScript by rememberSaveable { mutableStateOf(false) }
-            TextButton(onClick = { showScript = !showScript }) { Text(if (showScript) "Hide script" else "Show script") }
-            if (showScript) {
-                SelectionContainer {
-                    Text(
-                        automation.script,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
-                    )
-                }
-            }
+            ScriptSection(automation.script)
         }
     }
 }
@@ -241,6 +212,46 @@ private fun Automation.shownValue(setting: Setting): String {
         setting.type == SettingType.SECRET -> "Saved"
         value is Boolean -> if (value) "On" else "Off"
         else -> setting.inputFor(value).ifEmpty { "Empty" }
+    }
+}
+
+@Composable
+internal fun PluginDetails(plugin: PluginInfo) {
+    if (plugin.description.isNotEmpty()) Text(plugin.description)
+    SecondaryText(
+        listOfNotNull(
+            "Official".takeIf { plugin.official },
+            plugin.author.takeIf { it.isNotEmpty() && !plugin.official },
+            "Version ${plugin.version}"
+        ).joinToString(" · ")
+    )
+}
+
+/** Null [permissions] mean the script isn't restricted. */
+@Composable
+internal fun PermissionList(permissions: Permissions?, settings: List<Setting>) {
+    SectionTitle("Allowed to")
+    val summary = permissions?.summarize(settings)
+    when {
+        summary == null -> SecondaryText("Written in the app, so it isn't restricted")
+        summary.isEmpty() -> SecondaryText("Nothing that needs permission")
+        else -> summary.forEach {
+            Text(
+                it.text,
+                color = if (it.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ScriptSection(script: String) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide script" else "Show script") }
+    if (expanded) {
+        SelectionContainer {
+            Text(script, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+        }
     }
 }
 
@@ -257,6 +268,6 @@ internal fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun SecondaryText(text: String) {
+internal fun SecondaryText(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

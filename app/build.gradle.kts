@@ -38,6 +38,46 @@ android {
     }
 }
 
+/** Zips each folder in plugins/ into a .pulse file, bundled in the app's assets as an official plugin. */
+abstract class PackPlugins : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val target = output.get().asFile.resolve("plugins")
+        target.deleteRecursively()
+        target.mkdirs()
+        source.get().asFile.listFiles { file -> file.isDirectory }!!.forEach { plugin ->
+            ZipOutputStream(target.resolve("${plugin.name}.pulse").outputStream()).use { zip ->
+                plugin.listFiles { file -> file.isFile }!!.sortedBy { it.name }.forEach { file ->
+                    // A fixed time keeps builds reproducible
+                    zip.putNextEntry(ZipEntry(file.name).apply { time = 0 })
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+}
+
+val packPlugins = tasks.register<PackPlugins>("packPlugins") {
+    source = rootProject.layout.projectDirectory.dir("plugins")
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(packPlugins, PackPlugins::output)
+}
+
+// OfficialPluginsTest reads them
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.layout.projectDirectory.dir("plugins")).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -51,8 +91,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.compose.material.icons.core)
-    implementation(libs.androidx.navigation3.runtime)
-    implementation(libs.androidx.navigation3.ui)
     testImplementation(libs.junit)
     testImplementation(libs.json)  // android.jar only has throwing stubs for org.json
     androidTestImplementation(platform(libs.androidx.compose.bom))

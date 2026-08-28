@@ -19,17 +19,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.gowthamg.pulse.Automation
+import com.gowthamg.pulse.OfficialPlugins
+import com.gowthamg.pulse.PulsePackage
 import com.gowthamg.pulse.TriggerManager
 import com.gowthamg.pulse.missingSettings
 import java.util.UUID
@@ -52,6 +56,8 @@ fun PulseApp(
     // Kept here because the Playground's own state is lost when it is closed
     var playgroundCode by rememberSaveable { mutableStateOf(TriggerManager.DEFAULT_EDITOR_CODE) }
     var activityFilterId by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val officialPlugins by produceState(emptyList<PulsePackage>()) { value = OfficialPlugins.load(context) }
 
     fun toggle(automation: Automation) {
         if (!automation.enabled && automation.missingSettings().isNotEmpty()) {
@@ -89,10 +95,39 @@ fun PulseApp(
                         onToggle = ::toggle,
                         onOpen = { navigator.open(AutomationRoute(it.id)) },
                         onNewAutomation = { navigator.open(EditAutomationRoute(null)) },
-                        onOpenPlayground = { navigator.open(PlaygroundRoute) }
+                        onOpenPlayground = { navigator.open(PlaygroundRoute) },
+                        onBrowsePlugins = { navigator.openInTab(ExploreRoute) }
                     )
                 }
-                entry<ExploreRoute> { ExploreScreen() }
+                entry<ExploreRoute> {
+                    ExploreScreen(
+                        officialPlugins = officialPlugins,
+                        installedPluginIds = triggerManager.automations.mapNotNull { it.plugin?.id }.toSet(),
+                        onOpen = { navigator.open(PluginRoute(it.info.id)) }
+                    )
+                }
+                entry<PluginRoute> { route ->
+                    val plugin = officialPlugins.firstOrNull { it.info.id == route.pluginId } ?: return@entry
+                    val installed = triggerManager.automations.firstOrNull { it.plugin?.id == route.pluginId }
+                    PluginScreen(
+                        plugin = plugin,
+                        isOfficial = true,
+                        isInstalled = installed != null,
+                        onInstall = {
+                            val automation = plugin.toAutomation(official = true)
+                            triggerManager.add(automation)
+                            navigator.openInTab(
+                                AutomationsRoute,
+                                AutomationRoute(automation.id),
+                                EditAutomationRoute(automation.id, isSetup = true)
+                            )
+                        },
+                        onOpenInstalled = {
+                            installed?.let { navigator.openInTab(AutomationsRoute, AutomationRoute(it.id)) }
+                        },
+                        onBack = navigator::goBack
+                    )
+                }
                 entry<ActivityRoute> {
                     ActivityScreen(
                         runs = triggerManager.runLogs,
@@ -138,6 +173,7 @@ fun PulseApp(
                     if (route.id != null && automation == null) return@entry  // still loading
                     EditAutomationScreen(
                         automation = automation,
+                        isSetup = route.isSetup,
                         onSave = triggerManager::save,
                         onBack = navigator::goBack
                     )

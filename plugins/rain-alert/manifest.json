@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.pulse.rain-alert",
+  "name": "Rain alert",
+  "description": "Tells you in the morning if rain is likely today. Sends the city you enter to the weather service Open-Meteo.",
+  "version": 1,
+  "author": "Pulse",
+  "triggers": [
+    { "type": "dailyTime", "hour": 7, "minute": 0 }
+  ],
+  "permissions": {
+    "network": ["geocoding-api.open-meteo.com", "api.open-meteo.com"],
+    "notify": true
+  },
+  "settings": [
+    { "key": "city", "type": "text", "label": "City" },
+    { "key": "threshold", "type": "number", "label": "Notify from this chance of rain (%)", "default": 50 }
+  ]
+}

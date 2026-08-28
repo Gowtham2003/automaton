@@ -31,9 +31,13 @@ data object PlaygroundRoute : NavKey
 @Serializable
 data class AutomationRoute(val id: String) : NavKey
 
-/** A null [id] creates a new automation. */
+/** A null [id] creates a new automation. [isSetup] is for a plugin that was just installed. */
 @Serializable
-data class EditAutomationRoute(val id: String?) : NavKey
+data class EditAutomationRoute(val id: String?, val isSetup: Boolean = false) : NavKey
+
+/** An official plugin, by its manifest id. */
+@Serializable
+data class PluginRoute(val pluginId: String) : NavKey
 
 /**
  * Each tab has its own back stack, which it keeps while another tab is shown. Going back from a
@@ -62,6 +66,14 @@ class Navigator(
     fun open(route: NavKey) {
         // A quick double tap must not open the screen twice
         if (route != currentRoute) stacks.getValue(currentTab).add(route)
+    }
+
+    /** Switches to [tab] with [routes] opened from its first screen. */
+    fun openInTab(tab: NavKey, vararg routes: NavKey) {
+        val stack = stacks.getValue(tab)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        stack.addAll(routes)
+        currentTab = tab
     }
 
     fun goBack() {

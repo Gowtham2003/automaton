@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.pulse.battery-alert",
+  "name": "Battery alert",
+  "description": "Tells you when the battery is getting low, and when it is charged enough to unplug.",
+  "version": 1,
+  "author": "Pulse",
+  "triggers": [
+    { "type": "battery", "condition": "below", "threshold": 20 },
+    { "type": "battery", "condition": "above", "threshold": 80 }
+  ],
+  "permissions": { "notify": true }
+}
