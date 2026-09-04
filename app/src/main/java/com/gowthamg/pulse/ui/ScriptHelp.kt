@@ -1,0 +1,176 @@
+package com.gowthamg.pulse.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+
+class ScriptExample(val title: String, val description: String, val code: String)
+
+/** The first one is what the Playground starts with. */
+val SCRIPT_EXAMPLES = listOf(
+    ScriptExample(
+        "Battery and network",
+        "Reads the phone's status and prints it.",
+        """
+        const info = await getDeviceInfo();
+        console.log('Battery: ' + info.battery + '%');
+        console.log('Network: ' + info.network);
+        """.trimIndent()
+    ),
+    ScriptExample(
+        "Get data from the internet",
+        "Asks a web service where a city is, and checks for errors.",
+        """
+        const url = 'https://geocoding-api.open-meteo.com/v1/search?count=1&name=';
+        const response = await fetch(url + encodeURIComponent('London'));
+        if (response.error) throw new Error(response.error);
+        if (!response.ok) throw new Error('The service answered ' + response.status);
+
+        const place = JSON.parse(response.body).results[0];
+        console.log(place.name + ', ' + place.country);
+        console.log(place.latitude + ', ' + place.longitude);
+        """.trimIndent()
+    ),
+    ScriptExample(
+        "Remember something",
+        "Counts its own runs with storage.",
+        """
+        const runs = Number(await storage.get('runs') || 0) + 1;
+        await storage.set('runs', runs);
+        console.log('Runs so far: ' + runs);
+        """.trimIndent()
+    ),
+    ScriptExample(
+        "Show a notification",
+        "Waits three seconds, then notifies you.",
+        """
+        await sleep(3000);
+        notify('Hello from Pulse', 'This was sent by a script');
+        """.trimIndent()
+    ),
+    ScriptExample(
+        "React to the trigger",
+        "Does something different for each kind of trigger. Save it as an automation to see it work.",
+        """
+        const { event, data } = context;
+        if (event === 'manual') {
+            console.log('Started by hand, so there is no trigger data');
+        } else if ('type' in data) {
+            notify('Network changed', 'Now on: ' + data.type);
+        } else if ('level' in data) {
+            notify('Battery', data.level + '% is ' + data.condition + ' ' + data.threshold + '%');
+        } else {
+            notify('Daily run', event);
+        }
+        """.trimIndent()
+    )
+)
+
+private class HelpEntry(val code: String, val description: String)
+
+private val FUNCTIONS = listOf(
+    HelpEntry("console.log(text)", "Adds a line to the output. Use JSON.stringify(value) to print an object."),
+    HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
+    HelpEntry("toast(text)", "Shows a short message on screen while Pulse is open."),
+    HelpEntry("notify(title, text)", "Shows a notification."),
+    HelpEntry("vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time."),
+    HelpEntry("await sleep(ms)", "Waits. A script can run for 5 minutes in total."),
+    HelpEntry("await getDeviceInfo()", "Returns battery (0 to 100) and network: \"wifi\", \"cellular\", \"other\" or \"none\"."),
+    HelpEntry(
+        "await fetch(url, options)",
+        "Sends a web request. Returns status, ok (true for 200 to 299) and body, which is always text: " +
+            "use JSON.parse(response.body) for JSON. If the request itself failed, it returns only error.\n" +
+            "The options are method, headers and body, and can be left out."
+    ),
+    HelpEntry("await storage.get(key)", "Returns the saved text, or null if there is none."),
+    HelpEntry(
+        "await storage.set(key, value)",
+        "Saves a value as text until the automation is deleted. Each automation has its own storage, and so does the Playground."
+    )
+)
+
+private val CONTEXT_VALUES = listOf(
+    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now and in the Playground."),
+    HelpEntry(
+        "context.data",
+        "Details from the trigger, empty for \"manual\":\n" +
+            "• Network: type, connected\n" +
+            "• Daily time: hour, minute\n" +
+            "• Battery: level, threshold, condition (\"below\" or \"above\")"
+    ),
+    HelpEntry("context.settings", "The values you filled in, for plugins and copies of them."),
+    HelpEntry("context.appForeground", "true if Pulse was open when the script started.")
+)
+
+/** Describes the script API. Keep it in step with the preamble in TriggerManager. */
+@Composable
+fun ScriptHelpSheet(onDismiss: () -> Unit) {
+    ScriptSheet("Script help", onDismiss) {
+        SecondaryText("Scripts are written in JavaScript. Functions shown with await take time; without it, the script carries on before they finish.")
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle("Functions")
+                FUNCTIONS.forEach { HelpEntryText(it) }
+                SectionTitle("About this run")
+                CONTEXT_VALUES.forEach { HelpEntryText(it) }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScriptExamplesSheet(onSelect: (ScriptExample) -> Unit, onDismiss: () -> Unit) {
+    ScriptSheet("Examples", onDismiss) {
+        SCRIPT_EXAMPLES.forEach { example ->
+            Card(onClick = { onSelect(example) }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(example.title, style = MaterialTheme.typography.titleMedium)
+                    Text(example.description, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScriptSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    // With a half-open state, Back would shrink the sheet before closing it
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            content()
+        }
+    }
+}
+
+@Composable
+private fun HelpEntryText(entry: HelpEntry) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(entry.code, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
+        SecondaryText(entry.description)
+    }
+}

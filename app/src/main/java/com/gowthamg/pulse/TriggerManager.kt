@@ -535,11 +535,5 @@ class TriggerManager(
         __port.postMessage(JSON.stringify({ id: -1, method: '__done', args: {} }));
     }
 })();""".trimIndent()
-
-        const val DEFAULT_EDITOR_CODE = """async function main() {
-    var info = await getDeviceInfo();
-    console.log('Battery:', info.battery + '%', '| Network:', info.network);
-}
-await main();"""
     }
 }

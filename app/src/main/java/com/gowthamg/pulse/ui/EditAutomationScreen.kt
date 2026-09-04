@@ -59,17 +59,19 @@ import com.gowthamg.pulse.TRIGGER_TYPES
 import com.gowthamg.pulse.Trigger
 import kotlin.math.roundToInt
 
-private const val DEFAULT_AUTOMATION_SCRIPT =
+const val DEFAULT_AUTOMATION_SCRIPT =
     "// context.event  — trigger name\n// context.data   — trigger payload\ntoast('Network: ' + context.data.type);"
 
 /**
- * The form for a new automation (null) or an existing one. A plugin's script can't be edited.
- * [isSetup] is for one that was just installed: saving also turns it on.
+ * The form for a new automation (null), which starts with [newScript], or an existing one.
+ * A plugin's script can't be edited. [isSetup] is for one that was just installed: saving also
+ * turns it on. [onSave] must also close the screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditAutomationScreen(
     automation: Automation?,
+    newScript: String,
     isSetup: Boolean,
     onSave: (Automation, secrets: Map<String, String>) -> Unit,
     onBack: () -> Unit
@@ -82,7 +84,7 @@ fun EditAutomationScreen(
     }
 
     var name by rememberSaveable { mutableStateOf(automation?.name.orEmpty()) }
-    var script by rememberSaveable { mutableStateOf(automation?.script ?: DEFAULT_AUTOMATION_SCRIPT) }
+    var script by rememberSaveable { mutableStateOf(automation?.script ?: newScript) }
     val triggers = rememberSaveable(saver = TriggerDraftsSaver) {
         initialTriggers.map { TriggerDraft(it) }.toMutableStateList()
     }
@@ -93,10 +95,11 @@ fun EditAutomationScreen(
     val secrets = remember { mutableStateMapOf<String, String>() }
     var showProblems by rememberSaveable { mutableStateOf(false) }
     var showDiscard by remember { mutableStateOf(false) }
+    var showHelp by rememberSaveable { mutableStateOf(false) }
 
     val chosenTriggers = triggers.map { it.trigger }.distinct()
     val isChanged = name != automation?.name.orEmpty() ||
-        script != (automation?.script ?: DEFAULT_AUTOMATION_SCRIPT) ||
+        script != (automation?.script ?: newScript) ||
         chosenTriggers != initialTriggers || inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
 
     val problems = settings.mapNotNull { setting ->
@@ -129,13 +132,13 @@ fun EditAutomationScreen(
             ),
             secrets.filterValues { it.isNotEmpty() }
         )
-        onBack()
     }
 
     fun leave() {
         if (isChanged) showDiscard = true else onBack()
     }
 
+    if (showHelp) ScriptHelpSheet(onDismiss = { showHelp = false })
     BackHandler(enabled = isChanged) { showDiscard = true }
     if (showDiscard) {
         AlertDialog(
@@ -208,7 +211,14 @@ fun EditAutomationScreen(
             TextButton(onClick = { triggers.add(TriggerDraft(Trigger.DailyTime(8, 0))) }) { Text("Add trigger") }
 
             if (automation?.plugin == null) {
-                SectionTitle("Script")
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SectionTitle("Script")
+                    TextButton(onClick = { showHelp = true }) { Text("Script help") }
+                }
                 OutlinedTextField(
                     value = script,
                     onValueChange = { script = it },

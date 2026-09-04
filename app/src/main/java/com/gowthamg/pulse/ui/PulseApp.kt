@@ -54,7 +54,7 @@ fun PulseApp(
 ) {
     val navigator = rememberNavigator(TABS.map { it.route })
     // Kept here because the Playground's own state is lost when it is closed
-    var playgroundCode by rememberSaveable { mutableStateOf(TriggerManager.DEFAULT_EDITOR_CODE) }
+    var playgroundCode by rememberSaveable { mutableStateOf(SCRIPT_EXAMPLES.first().code) }
     var activityFilterId by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val officialPlugins by produceState(emptyList<PulsePackage>()) { value = OfficialPlugins.load(context) }
@@ -173,8 +173,16 @@ fun PulseApp(
                     if (route.id != null && automation == null) return@entry  // still loading
                     EditAutomationScreen(
                         automation = automation,
+                        newScript = if (route.fromPlayground) playgroundCode else DEFAULT_AUTOMATION_SCRIPT,
                         isSetup = route.isSetup,
-                        onSave = triggerManager::save,
+                        onSave = { saved, secrets ->
+                            triggerManager.save(saved, secrets)
+                            if (route.fromPlayground) {
+                                navigator.openInTab(AutomationsRoute, AutomationRoute(saved.id))
+                            } else {
+                                navigator.goBack()
+                            }
+                        },
                         onBack = navigator::goBack
                     )
                 }
@@ -185,6 +193,7 @@ fun PulseApp(
                         output = triggerManager.playgroundOutput,
                         isRunning = triggerManager.isPlaygroundRunning,
                         onRun = { triggerManager.runInPlayground(playgroundCode) },
+                        onSaveAsAutomation = { navigator.open(EditAutomationRoute(null, fromPlayground = true)) },
                         onBack = navigator::goBack
                     )
                 }

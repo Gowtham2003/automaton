@@ -1,6 +1,6 @@
 # Pulse automation package
 
-**Status: draft. The app can read and check packages, and enforces their permissions and settings; installing, updating and exporting have no UI yet.**
+**Status: draft. The bundled official plugins can be installed; installing from a file or link, updating and exporting are not built yet.**
 
 A *plugin* is one `.pulse` file; installing it creates an automation. Official plugins are the same kind of file, bundled with the app, and follow the same rules. The file is a zip archive:
 

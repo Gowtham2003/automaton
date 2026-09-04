@@ -31,9 +31,16 @@ data object PlaygroundRoute : NavKey
 @Serializable
 data class AutomationRoute(val id: String) : NavKey
 
-/** A null [id] creates a new automation. [isSetup] is for a plugin that was just installed. */
+/**
+ * A null [id] creates a new automation, with the Playground's code if [fromPlayground].
+ * [isSetup] is for a plugin that was just installed.
+ */
 @Serializable
-data class EditAutomationRoute(val id: String?, val isSetup: Boolean = false) : NavKey
+data class EditAutomationRoute(
+    val id: String?,
+    val isSetup: Boolean = false,
+    val fromPlayground: Boolean = false
+) : NavKey
 
 /** An official plugin, by its manifest id. */
 @Serializable
