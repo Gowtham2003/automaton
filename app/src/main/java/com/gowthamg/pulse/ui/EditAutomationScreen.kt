@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -213,7 +215,7 @@ fun EditAutomationScreen(
             if (automation?.plugin == null) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Bottom,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     SectionTitle("Script")
@@ -252,9 +254,14 @@ private val InputsSaver = Saver<SnapshotStateMap<String, String>, HashMap<String
 private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Card(Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TriggerTile(draft.trigger)
                 ExposedDropdownMenuBox(
                     expanded = menuExpanded,
                     onExpandedChange = { menuExpanded = it },
@@ -301,7 +308,7 @@ private fun DailyTimeField(trigger: Trigger.DailyTime, onChange: (Trigger.DailyT
     var showPicker by remember { mutableStateOf(false) }
 
     OutlinedButton(onClick = { showPicker = true }) {
-        Text("%02d:%02d".format(trigger.hour, trigger.minute), style = MaterialTheme.typography.titleMedium)
+        Text(timeOfDay(trigger.hour, trigger.minute), style = MaterialTheme.typography.titleMedium)
     }
     if (showPicker) {
         val state = rememberTimePickerState(trigger.hour, trigger.minute)

@@ -1,11 +1,98 @@
 package com.gowthamg.pulse.ui.theme
 
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+private val Marigold = Color(0xFFFFC24A)
+private val OnMarigold = Color(0xFF2A1B00)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+internal val LightColors = lightColorScheme(
+    primary = Color(0xFF00594C),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFBFE9DC),
+    onPrimaryContainer = Color(0xFF00201A),
+    secondary = Color(0xFF4A635B),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCFE5DC),
+    onSecondaryContainer = Color(0xFF0B1F19),
+    tertiary = Color(0xFF7A5600),
+    onTertiary = Color.White,
+    tertiaryContainer = Marigold,
+    onTertiaryContainer = OnMarigold,
+    error = Color(0xFFA8261B),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFDAD4),
+    onErrorContainer = Color(0xFF410001),
+    background = Color(0xFFF1F5F2),
+    onBackground = Color(0xFF17201C),
+    surface = Color(0xFFF1F5F2),
+    onSurface = Color(0xFF17201C),
+    surfaceVariant = Color(0xFFDCE5E0),
+    onSurfaceVariant = Color(0xFF434F49),
+    outline = Color(0xFF6F7C75),
+    outlineVariant = Color(0xFFC3CEC8),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFAFCFA),
+    surfaceContainer = Color(0xFFE8EEEA),
+    surfaceContainerHigh = Color(0xFFE3EAE6),
+    surfaceContainerHighest = Color(0xFFDDE6E1)
+)
+
+internal val DarkColors = darkColorScheme(
+    primary = Color(0xFF86D6C1),
+    onPrimary = Color(0xFF00382E),
+    primaryContainer = Color(0xFF00473B),
+    onPrimaryContainer = Color(0xFFBFE9DC),
+    secondary = Color(0xFFB1CCC2),
+    onSecondary = Color(0xFF1D352D),
+    secondaryContainer = Color(0xFF334B43),
+    onSecondaryContainer = Color(0xFFCFE5DC),
+    tertiary = Marigold,
+    onTertiary = OnMarigold,
+    tertiaryContainer = Marigold,
+    onTertiaryContainer = OnMarigold,
+    error = Color(0xFFFFB4A8),
+    onError = Color(0xFF690003),
+    errorContainer = Color(0xFF8C1D13),
+    onErrorContainer = Color(0xFFFFDAD4),
+    background = Color(0xFF0F1A17),
+    onBackground = Color(0xFFDEE5E0),
+    surface = Color(0xFF0F1A17),
+    onSurface = Color(0xFFDEE5E0),
+    surfaceVariant = Color(0xFF3A4641),
+    onSurfaceVariant = Color(0xFFB9C5BF),
+    outline = Color(0xFF84908A),
+    outlineVariant = Color(0xFF3A4641),
+    surfaceContainerLowest = Color(0xFF0A1411),
+    surfaceContainerLow = Color(0xFF15211D),
+    surfaceContainer = Color(0xFF1A2723),
+    surfaceContainerHigh = Color(0xFF22302B),
+    surfaceContainerHighest = Color(0xFF2B3A35)
+)
+
+/** The dark green panel behind the day trace and script output. The same in light and dark themes. */
+object PanelColors {
+    val background = Color(0xFF00473B)
+    val content = Color.White
+    val secondary = Color(0xFFBFE9DC)
+    val faint = Color(0xFF3E7A6E)
+    val signal = Marigold
+    val failure = Color(0xFFFFA494)
+}
+
+class TriggerColors(val container: Color, val content: Color)
+
+internal class TriggerPalette(val time: TriggerColors, val network: TriggerColors, val battery: TriggerColors)
+
+internal val LightTriggers = TriggerPalette(
+    time = TriggerColors(Color(0xFFFFDF9E), Color(0xFF4D3500)),
+    network = TriggerColors(Color(0xFFC9E2FF), Color(0xFF0B3560)),
+    battery = TriggerColors(Color(0xFFCBEBB4), Color(0xFF1E4708))
+)
+
+internal val DarkTriggers = TriggerPalette(
+    time = TriggerColors(Color(0xFF5A4200), Color(0xFFFFDF9E)),
+    network = TriggerColors(Color(0xFF1D4470), Color(0xFFCFE4FF)),
+    battery = TriggerColors(Color(0xFF2C5714), Color(0xFFCBEBB4))
+)

@@ -1,26 +1,30 @@
 package com.gowthamg.pulse.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -55,7 +59,7 @@ fun ActivityScreen(
         if (runs.isEmpty()) {
             EmptyMessage(
                 "No runs yet",
-                "Automations will appear here after they run",
+                "Each time an automation runs, you can see here what it did.",
                 Modifier.padding(innerPadding)
             )
         } else {
@@ -72,16 +76,28 @@ fun ActivityScreen(
                     )
                 }
                 if (shown.isEmpty()) {
-                    EmptyMessage("No matching runs", "Change the filters to see more")
+                    EmptyMessage("No matching runs", "Change the filters to see more.")
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(shown, key = { it.id }) { run ->
-                            val expanded = expandedId == run.id
-                            RunCard(run, expanded, onClick = { expandedId = if (expanded) null else run.id })
+                    val days = shown.groupBy { dayBounds(it.triggeredAt).first }
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                        days.forEach { (day, dayRuns) ->
+                            item(key = day) {
+                                Text(
+                                    dayName(day),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(dayRuns, key = { it.id }) { run ->
+                                val expanded = expandedId == run.id
+                                RunRow(
+                                    run = run,
+                                    time = timeOfDay(run.triggeredAt),
+                                    expanded = expanded,
+                                    onClick = { expandedId = if (expanded) null else run.id },
+                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -123,56 +139,62 @@ private fun AutomationFilter(
     }
 }
 
+/** One run, with its output; [expanded] shows all of it. */
 @Composable
-internal fun RunCard(run: RunRecord, expanded: Boolean, showName: Boolean = true, onClick: () -> Unit) {
-    val outputStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
-
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    if (showName) {
-                        Text(
-                            run.automationName,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                    }
-                    Text(
-                        timeAgo(run.triggeredAt),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
+internal fun RunRow(
+    run: RunRecord,
+    time: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showName: Boolean = true
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .then(modifier)
+            .padding(vertical = 10.dp)
+            .height(IntrinsicSize.Min)
+            .animateContentSize(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            Modifier
+                .width(4.dp)
+                .fillMaxHeight()
+                .background(if (run.success) colors.primary else colors.error, CircleShape)
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val result = if (run.success) "Ran" else "Failed"
                 Text(
-                    text = if (run.success) "OK" else "Failed",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (run.success) MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.error
-                )
-            }
-            if (expanded) {
-                Spacer(Modifier.height(8.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = run.output.ifBlank { "(no output)" },
-                    style = outputStyle,
-                    color = if (run.success) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
-                )
-            } else if (run.output.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = run.output,
-                    style = outputStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (showName) run.automationName else result,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (showName || run.success) colors.onSurface else colors.error,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (showName && !run.success) {
+                    Text(result, style = MaterialTheme.typography.labelLarge, color = colors.error)
+                }
+                Text(
+                    time,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.widthIn(min = 40.dp)
                 )
             }
+            Text(
+                // Cutting off the other lines with maxLines would also cut the end of the first one
+                text = run.output.ifBlank { "(no output)" }.let { if (expanded) it else it.trimStart().lineSequence().first() },
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                color = colors.onSurfaceVariant,
+                maxLines = if (expanded) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

@@ -3,22 +3,23 @@ package com.gowthamg.pulse
 import java.util.UUID
 
 sealed class Trigger {
+    /** The script's `context.event`, so changing it can break scripts. */
     abstract val displayName: String
     abstract val typeName: String
 
     object NetworkChange : Trigger() {
         override val displayName = "Network Change"
-        override val typeName    = "Network Change"
+        override val typeName    = "Network change"
     }
 
     data class DailyTime(val hour: Int, val minute: Int) : Trigger() {
         override val displayName = "%02d:%02d daily".format(hour, minute)
-        override val typeName    = "Daily at Time"
+        override val typeName    = "Time of day"
     }
 
     data class BatteryLevel(val threshold: Int, val condition: BatteryCondition) : Trigger() {
         override val displayName = "Battery ${condition.label} $threshold%"
-        override val typeName    = "Battery Level"
+        override val typeName    = "Battery level"
     }
 }
 
@@ -47,7 +48,9 @@ data class Automation(
     /** What the user entered, by setting key. Secrets are encrypted with [SecretBox]. */
     val settingValues: Map<String, Any> = emptyMap(),
     /** Null for automations written in the app and for edited copies of a plugin. */
-    val plugin: PluginInfo? = null
+    val plugin: PluginInfo? = null,
+    /** How the user last exported this automation, so that the next version gets the same ID. */
+    val exportedAs: PluginInfo? = null
 ) {
     init {
         require(plugin == null || permissions != null) { "A plugin must have permissions" }

@@ -1,6 +1,6 @@
 # Pulse automation package
 
-**Status: draft. The bundled official plugins can be installed; installing from a file or link, updating and exporting are not built yet.**
+**Status: draft. Pulse can install, update and export these packages, but the format may still change.**
 
 A *plugin* is one `.pulse` file; installing it creates an automation. Official plugins are the same kind of file, bundled with the app, and follow the same rules. The file is a zip archive:
 
@@ -131,8 +131,8 @@ Each has a `key`, a `label` and an optional `default`. A setting without a defau
 
 ## Installing, updating and exporting
 
-- **Install:** from a file or a link. Pulse shows the description, triggers, permissions and script first, and adds the automation turned off.
+- **Install:** from a file or an `https` link. Pulse shows the description, triggers, permissions and script first, and adds the automation turned off.
 - **One copy:** a plugin can be installed once, since updates are matched by `id`.
-- **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger changes and storage. If it asks for new permissions, Pulse shows them and turns the automation off until they are accepted.
-- **Impersonation:** an `id` proves nothing about who made a package, so Pulse always asks before replacing an installed automation and shows the script changes.
-- **Export:** writes the same format, leaving out setting values.
+- **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger changes and storage. If it asks for new permissions, Pulse shows them and turns the automation off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
+- **Impersonation:** an `id` proves nothing about who made a package, so Pulse always asks before replacing an installed automation and shows the script changes. A package from a file or link can't use the `id` of an official plugin.
+- **Export:** automations written in the app, and copies of plugins, can be saved as a package. Setting values are left out. Pulse suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.

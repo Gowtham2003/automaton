@@ -6,28 +6,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Card
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.Automation
@@ -43,7 +42,6 @@ import com.gowthamg.pulse.Trigger
 import com.gowthamg.pulse.TriggerManager
 import com.gowthamg.pulse.missingSettings
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AutomationsScreen(
     triggerManager: TriggerManager,
@@ -55,29 +53,35 @@ fun AutomationsScreen(
     onOpenPlayground: () -> Unit,
     onBrowsePlugins: () -> Unit
 ) {
+    val automations = triggerManager.automations
     val showExactAlarmHint = !canScheduleExactAlarms &&
-        triggerManager.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.DailyTime } }
+        automations.any { a -> a.enabled && a.triggers.any { it is Trigger.DailyTime } }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Automations") }) },
+        topBar = { TodayPanel(automations, triggerManager.runLogs) },
         floatingActionButton = { AddButton(onBrowsePlugins, onNewAutomation, onOpenPlayground) }
     ) { innerPadding ->
-        if (triggerManager.automations.isEmpty()) {
-            EmptyMessage("No automations yet", "Install one from Explore, or tap + to write your own", Modifier.padding(innerPadding))
+        if (automations.isEmpty()) {
+            EmptyMessage(
+                "No automations yet",
+                "Install a ready-made one, or tap Add to write your own.",
+                Modifier.padding(innerPadding)
+            ) {
+                Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
+            }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                // Leaves room to scroll the last switch out from under the + button
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                // Leaves room to scroll the last switch out from under the Add button
+                contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp)
             ) {
                 if (showExactAlarmHint) {
                     item(key = "exact-alarm-hint") { ExactAlarmHint(onAllowExactAlarms) }
                 }
-                items(triggerManager.automations, key = { it.id }) { automation ->
-                    AutomationCard(
+                items(automations, key = { it.id }) { automation ->
+                    AutomationRow(
                         automation = automation,
                         lastRun = triggerManager.runLogs.firstOrNull { it.automationId == automation.id },
                         onToggle = { onToggle(automation) },
@@ -87,27 +91,33 @@ fun AutomationsScreen(
             }
         }
     }
-
 }
 
 @Composable
 private fun AddButton(onBrowsePlugins: () -> Unit, onNewAutomation: () -> Unit, onOpenPlayground: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        FloatingActionButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.Add, contentDescription = "Add")
-        }
+        ExtendedFloatingActionButton(
+            onClick = { expanded = true },
+            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            text = { Text("Add", style = MaterialTheme.typography.titleMedium) },
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text("Browse plugins") },
+                leadingIcon = { Icon(PulseIcons.Plugin, contentDescription = null) },
                 onClick = { expanded = false; onBrowsePlugins() }
             )
             DropdownMenuItem(
                 text = { Text("Write an automation") },
+                leadingIcon = { Icon(PulseIcons.Bolt, contentDescription = null) },
                 onClick = { expanded = false; onNewAutomation() }
             )
             DropdownMenuItem(
                 text = { Text("Try a script in the Playground") },
+                leadingIcon = { Icon(PulseIcons.Pulse, contentDescription = null) },
                 onClick = { expanded = false; onOpenPlayground() }
             )
         }
@@ -116,14 +126,20 @@ private fun AddButton(onBrowsePlugins: () -> Unit, onNewAutomation: () -> Unit, 
 
 @Composable
 private fun ExactAlarmHint(onAllow: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+    ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 "Daily automations may run late until you allow exact alarms.",
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onAllow) { Text("Allow") }
@@ -132,52 +148,44 @@ private fun ExactAlarmHint(onAllow: () -> Unit) {
 }
 
 @Composable
-private fun AutomationCard(
+private fun AutomationRow(
     automation: Automation,
     lastRun: RunRecord?,
     onToggle: () -> Unit,
     onOpen: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpen() }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpen() }
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TriggerTile(automation.triggers.first(), active = automation.enabled)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                automation.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(automation.triggers.sentence(), style = MaterialTheme.typography.bodyMedium, color = quiet)
+            if (automation.missingSettings().isNotEmpty()) {
+                Text("Needs setup", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            } else if (lastRun != null) {
                 Text(
-                    automation.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = "${if (lastRun.success) "Ran" else "Failed"} ${timeAgo(lastRun.triggeredAt)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (lastRun.success) quiet else MaterialTheme.colorScheme.error
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    automation.triggers.joinToString(" · ") { it.displayName },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                if (automation.missingSettings().isNotEmpty()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "Needs setup",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                } else if (lastRun != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "${if (lastRun.success) "Ran" else "Failed"} ${timeAgo(lastRun.triggeredAt)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (lastRun.success) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.error
-                    )
-                }
             }
-            Spacer(Modifier.width(8.dp))
-            Switch(checked = automation.enabled, onCheckedChange = { onToggle() })
         }
+        Switch(
+            checked = automation.enabled,
+            onCheckedChange = { onToggle() },
+            modifier = Modifier.semantics { contentDescription = automation.name }
+        )
     }
 }

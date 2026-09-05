@@ -1,5 +1,6 @@
 package com.gowthamg.pulse.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -16,11 +18,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.JsBridge
+import com.gowthamg.pulse.ui.theme.PanelColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +120,7 @@ fun PlaygroundScreen(
             Button(onClick = onRun, enabled = !isRunning, modifier = Modifier.fillMaxWidth()) {
                 Text(if (isRunning) "Running…" else "Run")
             }
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = onSaveAsAutomation,
                 enabled = code.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
@@ -126,17 +129,22 @@ fun PlaygroundScreen(
             }
             if (isRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (output.isNotEmpty()) {
-                Text("Output", style = MaterialTheme.typography.labelLarge)
-                val errorColor = MaterialTheme.colorScheme.error
-                SelectionContainer {
+                SectionTitle("Output")
+                SelectionContainer(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(PanelColors.background, RoundedCornerShape(20.dp))
+                        .padding(16.dp)
+                ) {
                     Text(
                         text = buildAnnotatedString {
                             output.forEachIndexed { i, line ->
                                 if (i > 0) append('\n')
-                                if (line.isError) withStyle(SpanStyle(color = errorColor)) { append(line.text) }
+                                if (line.isError) withStyle(SpanStyle(color = PanelColors.failure)) { append(line.text) }
                                 else append(line.text)
                             }
                         },
+                        color = PanelColors.content,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
                     )
                 }

@@ -54,6 +54,7 @@ object AutomationJson {
         .put("settings", JSONArray(settings.map { it.toJson() }))
         .put("settingValues", JSONObject(settingValues))
         .putOpt("plugin", plugin?.toJson())
+        .putOpt("exportedAs", exportedAs?.toJson())
 
     private fun PluginInfo.toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -89,7 +90,8 @@ object AutomationJson {
                     values.get(key).let { if (it is Number) it.toDouble() else it }
                 }
             } ?: emptyMap(),
-            plugin = if (has("plugin")) getJSONObject("plugin").toPluginInfo() else null
+            plugin = if (has("plugin")) getJSONObject("plugin").toPluginInfo() else null,
+            exportedAs = optJSONObject("exportedAs")?.toPluginInfo()
         )
     }.getOrNull()
 

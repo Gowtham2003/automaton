@@ -46,6 +46,14 @@ data class EditAutomationRoute(
 @Serializable
 data class PluginRoute(val pluginId: String) : NavKey
 
+/** The plugin last read by PluginImport. [importedAt] tells one import from the next. */
+@Serializable
+data class ImportRoute(val importedAt: Long) : NavKey
+
+/** Exports the automation with this [id] as a plugin. */
+@Serializable
+data class ExportRoute(val id: String) : NavKey
+
 /**
  * Each tab has its own back stack, which it keeps while another tab is shown. Going back from a
  * tab's first screen leads to [startTab], and from there out of the app.

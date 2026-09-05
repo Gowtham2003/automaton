@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -44,14 +47,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.Automation
+import com.gowthamg.pulse.PermissionSummary
 import com.gowthamg.pulse.Permissions
 import com.gowthamg.pulse.PluginInfo
 import com.gowthamg.pulse.RunRecord
 import com.gowthamg.pulse.Setting
 import com.gowthamg.pulse.SettingType
+import com.gowthamg.pulse.Trigger
 import com.gowthamg.pulse.missingSettings
 import com.gowthamg.pulse.nextDailyAlarm
 import java.text.SimpleDateFormat
@@ -69,6 +73,7 @@ fun AutomationScreen(
     onRunNow: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
+    onExport: () -> Unit,
     onDelete: () -> Unit,
     onShowAllRuns: () -> Unit,
     onBack: () -> Unit
@@ -94,7 +99,7 @@ fun AutomationScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(automation.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {},
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -112,6 +117,11 @@ fun AutomationScreen(
                                     text = { Text("Duplicate and edit") },
                                     onClick = { menuExpanded = false; onDuplicate() }
                                 )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text("Export as plugin") },
+                                    onClick = { menuExpanded = false; onExport() }
+                                )
                             }
                             DropdownMenuItem(
                                 text = { Text("Delete") },
@@ -128,23 +138,38 @@ fun AutomationScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            AutomationHeader(automation.name, automation.triggers.first(), active = automation.enabled)
             automation.plugin?.let { PluginDetails(it) }
 
-            Card(Modifier.fillMaxWidth()) {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.run {
+                        if (automation.enabled) primaryContainer else surfaceContainerHighest
+                    }
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     modifier = Modifier
                         .toggleable(automation.enabled, role = Role.Switch) { onToggle() }
-                        .padding(16.dp),
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        if (automation.enabled) "On" else "Off",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (automation.enabled) "On" else "Off",
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        if (automation.enabled) {
+                            nextDailyAlarm(automation.triggers, System.currentTimeMillis())?.let {
+                                Text("Next daily run: ${weekday(it)} at ${timeOfDay(it)}")
+                            }
+                        }
+                    }
                     Switch(checked = automation.enabled, onCheckedChange = null)
                 }
             }
@@ -167,12 +192,7 @@ fun AutomationScreen(
             }
 
             SectionTitle("Runs when")
-            automation.triggers.forEach { Text(it.displayName) }
-            if (automation.enabled) {
-                nextDailyAlarm(automation.triggers, System.currentTimeMillis())?.let {
-                    SecondaryText("Next daily run: ${SimpleDateFormat("EEEE HH:mm", LocalConfiguration.current.locales[0]).format(Date(it))}")
-                }
-            }
+            automation.triggers.forEach { TriggerRow(it) }
 
             if (automation.settings.isNotEmpty()) {
                 SectionTitle("Settings")
@@ -191,9 +211,16 @@ fun AutomationScreen(
                 SecondaryText("None yet")
             } else {
                 var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+                RunStrip(runs)
                 runs.take(RECENT_RUNS).forEach { run ->
                     val expanded = expandedId == run.id
-                    RunCard(run, expanded, showName = false, onClick = { expandedId = if (expanded) null else run.id })
+                    RunRow(
+                        run = run,
+                        time = timeAgo(run.triggeredAt),
+                        expanded = expanded,
+                        onClick = { expandedId = if (expanded) null else run.id },
+                        showName = false
+                    )
                 }
                 if (runs.size > RECENT_RUNS) {
                     TextButton(onClick = onShowAllRuns) { Text("Show all ${runs.size}") }
@@ -202,6 +229,19 @@ fun AutomationScreen(
 
             ScriptSection(automation.script)
         }
+    }
+}
+
+@Composable
+private fun weekday(epochMs: Long): String =
+    SimpleDateFormat("EEEE", LocalConfiguration.current.locales[0]).format(Date(epochMs))
+
+/** The name and what kind of trigger starts it, at the top of an automation's or plugin's page. */
+@Composable
+internal fun AutomationHeader(name: String, trigger: Trigger, active: Boolean = true) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        TriggerTile(trigger, size = 64.dp, active = active)
+        Text(name, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
     }
 }
 
@@ -218,13 +258,12 @@ private fun Automation.shownValue(setting: Setting): String {
 @Composable
 internal fun PluginDetails(plugin: PluginInfo) {
     if (plugin.description.isNotEmpty()) Text(plugin.description)
-    SecondaryText(
-        listOfNotNull(
-            "Official".takeIf { plugin.official },
-            plugin.author.takeIf { it.isNotEmpty() && !plugin.official },
-            "Version ${plugin.version}"
-        ).joinToString(" · ")
-    )
+    val source = when {
+        plugin.official -> "Official plugin"
+        plugin.author.isNotEmpty() -> "Plugin by ${plugin.author}"
+        else -> "Plugin"
+    }
+    SecondaryText("$source, version ${plugin.version}")
 }
 
 /** Null [permissions] mean the script isn't restricted. */
@@ -235,12 +274,20 @@ internal fun PermissionList(permissions: Permissions?, settings: List<Setting>) 
     when {
         summary == null -> SecondaryText("Written in the app, so it isn't restricted")
         summary.isEmpty() -> SecondaryText("Nothing that needs permission")
-        else -> summary.forEach {
-            Text(
-                it.text,
-                color = if (it.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-            )
-        }
+        else -> summary.forEach { PermissionRow(it) }
+    }
+}
+
+@Composable
+internal fun PermissionRow(permission: PermissionSummary) {
+    val color = MaterialTheme.colorScheme.run { if (permission.isWarning) error else onSurface }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(
+            if (permission.isWarning) Icons.Filled.Warning else Icons.Filled.Check,
+            contentDescription = if (permission.isWarning) "Warning" else null,
+            tint = MaterialTheme.colorScheme.run { if (permission.isWarning) error else primary }
+        )
+        Text(permission.text, color = color)
     }
 }
 
@@ -259,10 +306,9 @@ internal fun ScriptSection(script: String) {
 internal fun SectionTitle(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleMedium,
         modifier = Modifier
-            .padding(top = 8.dp)
+            .padding(top = 16.dp)
             .semantics { heading() }
     )
 }

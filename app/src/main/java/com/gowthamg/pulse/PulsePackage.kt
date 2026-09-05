@@ -1,12 +1,15 @@
 package com.gowthamg.pulse
 
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** The message can be shown to the user. */
 class InvalidPackageException(message: String) : Exception(message)
@@ -63,7 +66,7 @@ class PulsePackage(
 
         /** Reads in memory and never uses names from the archive as paths. Doesn't close [input]. */
         fun read(input: InputStream): PulsePackage = try {
-            val files = unzip(input.readLimited())
+            val files = unzip(readLimited(input))
             val manifest = files[MANIFEST] ?: throw InvalidPackageException(
                 if (files.keys.any { it.endsWith("/$MANIFEST") }) "$MANIFEST must be at the top level, not in a folder"
                 else "Not a Pulse package: it has no $MANIFEST"
@@ -78,11 +81,42 @@ class PulsePackage(
             throw InvalidPackageException("Invalid $MANIFEST: nested too deeply")
         }
 
-        private fun InputStream.readLimited(): ByteArray {
+        /**
+         * A package of [automation] to share, described by [info]. Leaves out the user's setting
+         * values. Throws [InvalidPackageException] if it couldn't be installed again.
+         */
+        fun write(automation: Automation, info: PluginInfo, permissions: Permissions): ByteArray {
+            val manifest = JSONObject()
+                .put("format", FORMAT)
+                .put("id", info.id)
+                .put("name", automation.name)
+                .put("version", info.version)
+                .put("triggers", JSONArray(automation.triggers.map { triggerJson(it) }))
+                .put("permissions", permissions.toJson())
+                .put("settings", JSONArray(automation.settings.map { it.toJson() }))
+            mapOf(
+                "description" to info.description,
+                "author" to info.author,
+                "license" to info.license,
+                "homepage" to info.homepage
+            ).forEach { (field, value) -> if (value.isNotEmpty()) manifest.put(field, value) }
+
+            val out = ByteArrayOutputStream()
+            ZipOutputStream(out).use { zip ->
+                listOf(MANIFEST to manifest.toString(2), "main.js" to automation.script).forEach { (name, text) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(text.toByteArray())
+                    zip.closeEntry()
+                }
+            }
+            return out.toByteArray().also { read(it.inputStream()) }
+        }
+
+        fun readLimited(input: InputStream): ByteArray {
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             while (true) {
-                val count = read(buffer)
+                val count = input.read(buffer)
                 if (count < 0) return out.toByteArray()
                 out.write(buffer, 0, count)
                 if (out.size() > MAX_BYTES) throw InvalidPackageException("The package is larger than 1 MB")
@@ -97,7 +131,7 @@ class PulsePackage(
                     while (true) {
                         val entry = zip.nextEntry ?: break
                         if (entry.isDirectory) continue
-                        val content = zip.readLimited()
+                        val content = readLimited(zip)
                         total += content.size
                         if (total > MAX_BYTES) throw InvalidPackageException("The package is larger than 1 MB when unpacked")
                         if (files.put(entry.name, content) != null) {
@@ -171,6 +205,15 @@ class PulsePackage(
                 warnings = json.keys().asSequence().filter { it !in FIELDS }.map { "Unknown manifest field: $it" }.toList() +
                     files.keys.filter { it !in knownFiles }.map { "Unused file: $it" }
             )
+        }
+
+        private fun triggerJson(trigger: Trigger): JSONObject = when (trigger) {
+            is Trigger.NetworkChange -> JSONObject().put("type", "network")
+            is Trigger.DailyTime ->
+                JSONObject().put("type", "dailyTime").put("hour", trigger.hour).put("minute", trigger.minute)
+            is Trigger.BatteryLevel -> JSONObject().put("type", "battery")
+                .put("condition", trigger.condition.label)
+                .put("threshold", trigger.threshold)
         }
 
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {

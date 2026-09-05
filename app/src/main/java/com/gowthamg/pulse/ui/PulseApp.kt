@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -33,17 +29,19 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.OfficialPlugins
+import com.gowthamg.pulse.PluginImport
 import com.gowthamg.pulse.PulsePackage
 import com.gowthamg.pulse.TriggerManager
 import com.gowthamg.pulse.missingSettings
+import com.gowthamg.pulse.updatedTo
 import java.util.UUID
 
 private class Tab(val route: NavKey, val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
-    Tab(AutomationsRoute, "Automations", Icons.Filled.Home),
-    Tab(ExploreRoute, "Explore", Icons.Filled.Search),
-    Tab(ActivityRoute, "Activity", Icons.AutoMirrored.Filled.List)
+    Tab(AutomationsRoute, "Automations", PulseIcons.Bolt),
+    Tab(ExploreRoute, "Explore", PulseIcons.Plugin),
+    Tab(ActivityRoute, "Activity", PulseIcons.Pulse)
 )
 
 @Composable
@@ -102,28 +100,36 @@ fun PulseApp(
                 entry<ExploreRoute> {
                     ExploreScreen(
                         officialPlugins = officialPlugins,
-                        installedPluginIds = triggerManager.automations.mapNotNull { it.plugin?.id }.toSet(),
-                        onOpen = { navigator.open(PluginRoute(it.info.id)) }
+                        installedVersions = triggerManager.automations.mapNotNull { it.plugin }
+                            .associate { it.id to it.version },
+                        onOpen = { navigator.open(PluginRoute(it.info.id)) },
+                        onImported = { navigator.open(ImportRoute(System.currentTimeMillis())) }
                     )
                 }
                 entry<PluginRoute> { route ->
                     val plugin = officialPlugins.firstOrNull { it.info.id == route.pluginId } ?: return@entry
-                    val installed = triggerManager.automations.firstOrNull { it.plugin?.id == route.pluginId }
-                    PluginScreen(
-                        plugin = plugin,
-                        isOfficial = true,
-                        isInstalled = installed != null,
-                        onInstall = {
-                            val automation = plugin.toAutomation(official = true)
-                            triggerManager.add(automation)
-                            navigator.openInTab(
-                                AutomationsRoute,
-                                AutomationRoute(automation.id),
-                                EditAutomationRoute(automation.id, isSetup = true)
-                            )
-                        },
-                        onOpenInstalled = {
-                            installed?.let { navigator.openInTab(AutomationsRoute, AutomationRoute(it.id)) }
+                    PluginPage(plugin, isOfficial = true, problem = null, triggerManager, navigator)
+                }
+                entry<ImportRoute> { route ->
+                    val imported by produceState<PulsePackage?>(null, route) { value = PluginImport.pending(context) }
+                    val plugin = imported ?: return@entry
+                    PluginPage(
+                        plugin,
+                        isOfficial = false,
+                        // Otherwise it would pass for the official one in Explore, or replace it
+                        problem = "This can't be installed: it uses the ID of an official plugin."
+                            .takeIf { officialPlugins.any { it.info.id == plugin.info.id } },
+                        triggerManager,
+                        navigator
+                    )
+                }
+                entry<ExportRoute> { route ->
+                    val automation = triggerManager.automations.firstOrNull { it.id == route.id } ?: return@entry
+                    ExportScreen(
+                        automation = automation,
+                        onExported = { info ->
+                            triggerManager.update(automation.copy(exportedAs = info))
+                            navigator.goBack()
                         },
                         onBack = navigator::goBack
                     )
@@ -157,6 +163,7 @@ fun PulseApp(
                             navigator.goBack()
                             navigator.open(EditAutomationRoute(copy.id))
                         },
+                        onExport = { navigator.open(ExportRoute(route.id)) },
                         onDelete = {
                             triggerManager.remove(route.id)
                             navigator.goBack()
@@ -207,20 +214,63 @@ fun PulseApp(
 }
 
 @Composable
-internal fun EmptyMessage(title: String, message: String, modifier: Modifier = Modifier) {
+private fun PluginPage(
+    plugin: PulsePackage,
+    isOfficial: Boolean,
+    problem: String?,
+    triggerManager: TriggerManager,
+    navigator: Navigator
+) {
+    val installed = triggerManager.automations.firstOrNull { it.plugin?.id == plugin.info.id }
+
+    fun openAutomation(id: String, vararg then: NavKey) {
+        // An imported file is done with; an official plugin's page stays open in Explore
+        if (!isOfficial) navigator.goBack()
+        navigator.openInTab(AutomationsRoute, AutomationRoute(id), *then)
+    }
+
+    PluginScreen(
+        plugin = plugin,
+        isOfficial = isOfficial,
+        installed = installed,
+        problem = problem,
+        onInstall = {
+            val automation = plugin.toAutomation(isOfficial)
+            triggerManager.add(automation)
+            openAutomation(automation.id, EditAutomationRoute(automation.id, isSetup = true))
+        },
+        onUpdate = {
+            installed?.let {
+                triggerManager.update(it.updatedTo(plugin))
+                openAutomation(it.id)
+            }
+        },
+        onOpenInstalled = { installed?.let { openAutomation(it.id) } },
+        onBack = navigator::goBack
+    )
+}
+
+@Composable
+internal fun EmptyMessage(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    action: @Composable () -> Unit = {}
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(
             message,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+        action()
     }
 }
