@@ -36,17 +36,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gowthamg.pulse.Access
 import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.RunRecord
-import com.gowthamg.pulse.Trigger
 import com.gowthamg.pulse.TriggerManager
 import com.gowthamg.pulse.missingSettings
+import com.gowthamg.pulse.neededAccess
 
 @Composable
 fun AutomationsScreen(
     triggerManager: TriggerManager,
-    canScheduleExactAlarms: Boolean,
-    onAllowExactAlarms: () -> Unit,
+    missingAccess: Set<Access>,
+    onAllow: (Access) -> Unit,
     onToggle: (Automation) -> Unit,
     onOpen: (Automation) -> Unit,
     onNewAutomation: () -> Unit,
@@ -54,8 +55,7 @@ fun AutomationsScreen(
     onBrowsePlugins: () -> Unit
 ) {
     val automations = triggerManager.automations
-    val showExactAlarmHint = !canScheduleExactAlarms &&
-        automations.any { a -> a.enabled && a.triggers.any { it is Trigger.DailyTime } }
+    val neededAccess = automations.neededAccess(missingAccess)
 
     Scaffold(
         topBar = { TodayPanel(automations, triggerManager.runLogs) },
@@ -77,8 +77,8 @@ fun AutomationsScreen(
                 // Leaves room to scroll the last switch out from under the Add button
                 contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp)
             ) {
-                if (showExactAlarmHint) {
-                    item(key = "exact-alarm-hint") { ExactAlarmHint(onAllowExactAlarms) }
+                if (neededAccess != null) {
+                    item(key = "access-hint") { AccessHint(neededAccess, onAllow = { onAllow(neededAccess) }) }
                 }
                 items(automations, key = { it.id }) { automation ->
                     AutomationRow(
@@ -125,7 +125,7 @@ private fun AddButton(onBrowsePlugins: () -> Unit, onNewAutomation: () -> Unit, 
 }
 
 @Composable
-private fun ExactAlarmHint(onAllow: () -> Unit) {
+private fun AccessHint(access: Access, onAllow: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         shape = RoundedCornerShape(16.dp),
@@ -138,7 +138,11 @@ private fun ExactAlarmHint(onAllow: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "Daily automations may run late until you allow exact alarms.",
+                when (access) {
+                    Access.BACKGROUND -> "Android may stop your automations until you let Pulse run in the background."
+                    Access.EXACT_ALARMS -> "Daily automations may run late until you allow exact alarms."
+                    Access.NOTIFICATIONS -> "Your automations can't show notifications until you allow them."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )

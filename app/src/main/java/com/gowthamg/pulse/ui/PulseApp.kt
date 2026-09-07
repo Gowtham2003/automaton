@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.gowthamg.pulse.Access
 import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.OfficialPlugins
 import com.gowthamg.pulse.PluginImport
@@ -47,8 +48,8 @@ private val TABS = listOf(
 @Composable
 fun PulseApp(
     triggerManager: TriggerManager,
-    canScheduleExactAlarms: Boolean,
-    onAllowExactAlarms: () -> Unit
+    missingAccess: Set<Access>,
+    onAllow: (Access) -> Unit
 ) {
     val navigator = rememberNavigator(TABS.map { it.route })
     // Kept here because the Playground's own state is lost when it is closed
@@ -88,8 +89,8 @@ fun PulseApp(
                 entry<AutomationsRoute> {
                     AutomationsScreen(
                         triggerManager = triggerManager,
-                        canScheduleExactAlarms = canScheduleExactAlarms,
-                        onAllowExactAlarms = onAllowExactAlarms,
+                        missingAccess = missingAccess,
+                        onAllow = onAllow,
                         onToggle = ::toggle,
                         onOpen = { navigator.open(AutomationRoute(it.id)) },
                         onNewAutomation = { navigator.open(EditAutomationRoute(null)) },

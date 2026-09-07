@@ -1,0 +1,35 @@
+package com.gowthamg.pulse
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class AccessTest {
+    private val all = Access.entries.toSet()
+    private val network = Automation(name = "Log", triggers = listOf(Trigger.NetworkChange), script = "console.log(1)")
+    private val daily = network.copy(triggers = listOf(Trigger.DailyTime(7, 0)))
+    private val notifying = network.copy(script = "notify('a', 'b')")
+
+    @Test fun nothingIsNeededWhileEverythingIsOff() {
+        assertNull(emptyList<Automation>().neededAccess(all))
+        assertNull(listOf(daily.copy(enabled = false)).neededAccess(all))
+    }
+
+    @Test fun runningInTheBackgroundComesFirst() {
+        assertEquals(Access.BACKGROUND, listOf(daily).neededAccess(all))
+    }
+
+    @Test fun exactAlarmsAreOnlyNeededForDailyTimes() {
+        val missing = setOf(Access.EXACT_ALARMS)
+        assertEquals(Access.EXACT_ALARMS, listOf(network, daily).neededAccess(missing))
+        assertNull(listOf(network).neededAccess(missing))
+    }
+
+    @Test fun notificationsAreOnlyNeededByAutomationsThatShowThem() {
+        val missing = setOf(Access.NOTIFICATIONS)
+        assertEquals(Access.NOTIFICATIONS, listOf(notifying).neededAccess(missing))
+        assertNull(listOf(network).neededAccess(missing))
+        // A restricted script can't show them, whatever it contains
+        assertNull(listOf(notifying.copy(permissions = Permissions())).neededAccess(missing))
+    }
+}

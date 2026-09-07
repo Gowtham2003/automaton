@@ -250,7 +250,7 @@ internal fun dayName(epochMs: Long): String {
 
 /** White status bar icons while a dark panel is behind them. */
 @Composable
-private fun LightStatusBarIcons() {
+internal fun LightStatusBarIcons() {
     val view = LocalView.current
     val isDark = isSystemInDarkTheme()
     DisposableEffect(isDark) {

@@ -22,6 +22,9 @@ class AutomationService : Service() {
 
     inner class LocalBinder : Binder() {
         val triggerManager get() = this@AutomationService.triggerManager
+
+        /** Android drops the service's notification if it was posted before the user allowed notifications. */
+        fun showNotification() = updateNotification()
     }
 
     private val binder = LocalBinder()
@@ -50,11 +53,7 @@ class AutomationService : Service() {
             }
         )
         createNotificationChannels()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, buildNotification())
-        }
+        updateNotification()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -75,7 +74,7 @@ class AutomationService : Service() {
         super.onDestroy()
     }
 
-    fun updateNotification(status: String) {
+    fun updateNotification(status: String = "Automations are active") {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, buildNotification(status), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -122,7 +121,7 @@ class AutomationService : Service() {
         PendingIntent.FLAG_IMMUTABLE
     )
 
-    private fun buildNotification(status: String = "Automations are active"): Notification {
+    private fun buildNotification(status: String): Notification {
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Pulse")
             .setContentText(status)
