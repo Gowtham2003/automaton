@@ -214,6 +214,7 @@ class PulsePackage(
             is Trigger.BatteryLevel -> JSONObject().put("type", "battery")
                 .put("condition", trigger.condition.label)
                 .put("threshold", trigger.threshold)
+            is Trigger.Charger -> JSONObject().put("type", "charger").put("connected", trigger.connected)
         }
 
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
@@ -225,6 +226,9 @@ class PulsePackage(
                 requireNotNull(condition) { "Unknown battery condition: $label" }
                 Trigger.BatteryLevel(json.requireInt("threshold", 1..99), condition)
             }
+            "charger" -> Trigger.Charger(
+                requireNotNull(json.opt("connected") as? Boolean) { "\"connected\" must be true or false" }
+            )
             else -> throw IllegalArgumentException("Unknown trigger type: $type")
         }
 

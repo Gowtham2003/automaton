@@ -122,6 +122,29 @@ class TriggerManagerTest {
     }
 
     @Test
+    fun chargerFiresOncePerSettledChange() = onMain {
+        shell("dumpsys battery unplug")
+        delay(2_000)
+        addAutomation(
+            listOf(Trigger.Charger(connected = true), Trigger.Charger(connected = false)),
+            "console.log(context.event)"
+        )
+        delay(4_000)
+        assertEquals("registering must not fire", emptyList<String>(), outputs())
+
+        shell("dumpsys battery set ac 1")
+        delay(5_000)
+        // A brief drop isn't a change
+        shell("dumpsys battery unplug")
+        delay(500)
+        shell("dumpsys battery set ac 1")
+        delay(5_000)
+        shell("dumpsys battery unplug")
+        delay(5_000)
+        assertEquals(listOf("Charger connected", "Charger disconnected"), outputs())
+    }
+
+    @Test
     fun networkFiresOncePerChange() = onMain {
         addAutomation(listOf(Trigger.NetworkChange), "console.log(context.data.connected)")
         delay(5_000)

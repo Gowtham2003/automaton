@@ -69,6 +69,11 @@ class TriggerManager(
     private val batteryEdges = EdgeDetector()
     private var batteryReceiverRegistered = false
 
+    // Charger: null while no enabled automation needs it
+    private var chargerChanges: ChangeDetector<Boolean>? = null
+    private var latestPluggedIn = false
+    private var chargerSettleJob: Job? = null
+
     // The library allows one sandbox per process, so creating it must be serialized
     private val sandboxMutex = Mutex()
     private var jsSandbox: JavaScriptSandbox? = null
@@ -152,6 +157,7 @@ class TriggerManager(
     fun close() {
         if (networkChanges != null) unregisterNetworkCallback()
         if (batteryReceiverRegistered) unregisterBatteryReceiver()
+        chargerSettleJob?.cancel()
         jsSandbox?.close()
         jsSandbox = null
     }
@@ -161,6 +167,7 @@ class TriggerManager(
     private fun syncTriggers() {
         syncNetworkCallback()
         syncAlarms()
+        syncCharger()
         syncBatteryReceiver()
     }
 
@@ -230,8 +237,22 @@ class TriggerManager(
         }
     }
 
+    private fun syncCharger() {
+        val needed = automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Charger } }
+        if (needed && chargerChanges == null) {
+            // Registering the receiver reports the current state straight away; that isn't a change
+            latestPluggedIn = isPluggedIn()
+            chargerChanges = ChangeDetector(latestPluggedIn)
+        } else if (!needed) {
+            chargerSettleJob?.cancel()
+            chargerChanges = null
+        }
+    }
+
+    /** The charger trigger uses the same broadcast. */
     private fun syncBatteryReceiver() {
-        val needed = automations.any { a -> a.enabled && a.triggers.any { it is Trigger.BatteryLevel } }
+        val needed = chargerChanges != null ||
+            automations.any { a -> a.enabled && a.triggers.any { it is Trigger.BatteryLevel } }
         if (needed && !batteryReceiverRegistered) registerBatteryReceiver()
         else if (!needed && batteryReceiverRegistered) unregisterBatteryReceiver()
     }
@@ -273,13 +294,14 @@ class TriggerManager(
         networkChanges = null
     }
 
-    // — Battery trigger —
+    // — Battery and charger triggers —
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
             if (level >= 0 && scale > 0) checkBatteryTriggers(level * 100 / scale)
+            if (chargerChanges != null) onPluggedIn(intent.isPluggedIn())
         }
     }
 
@@ -328,6 +350,28 @@ class TriggerManager(
         return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
 
+    /** Waits for the connection to settle, since a loose plug or fast charging can drop it briefly. */
+    private fun onPluggedIn(pluggedIn: Boolean) {
+        if (pluggedIn == latestPluggedIn) return
+        latestPluggedIn = pluggedIn
+        chargerSettleJob?.cancel()
+        chargerSettleJob = launchAwake(CHARGER_SETTLE_MS + LOAD_WAKE_MS) {
+            delay(CHARGER_SETTLE_MS)
+            if (chargerChanges?.update(pluggedIn) == true) {
+                fireAll(
+                    Trigger.Charger(pluggedIn),
+                    JSONObject().put("connected", pluggedIn).put("level", batteryLevel())
+                )
+            }
+        }
+    }
+
+    private fun isPluggedIn(): Boolean =
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.isPluggedIn() == true
+
+    /** Any power source counts, even if the battery is full and not charging. */
+    private fun Intent.isPluggedIn() = getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+
     // — Firing —
 
     /** A foreground service doesn't keep the CPU on, so hold a wake lock while [block] runs. */
@@ -338,7 +382,7 @@ class TriggerManager(
         return scope.launch(block = block).apply { invokeOnCompletion { wakeLock.release() } }
     }
 
-    /** Fire all enabled automations matching a trigger type (used for network). */
+    /** Fire all enabled automations that have exactly this [trigger] (used for network and charger). */
     private fun fireAll(trigger: Trigger, data: JSONObject) {
         automations
             .filter { it.enabled && trigger in it.triggers }
@@ -489,6 +533,7 @@ class TriggerManager(
     companion object {
         private const val EVENT_MANUAL = "manual"
         private const val NETWORK_SETTLE_MS = 2_000L
+        private const val CHARGER_SETTLE_MS = 2_000L
         private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L
         private const val LOAD_WAKE_MS = 30_000L  // wake lock allowance for loading, sandbox startup etc.
 

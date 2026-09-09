@@ -62,7 +62,7 @@ import com.gowthamg.pulse.Trigger
 import kotlin.math.roundToInt
 
 const val DEFAULT_AUTOMATION_SCRIPT =
-    "// context.event  — trigger name\n// context.data   — trigger payload\ntoast('Network: ' + context.data.type);"
+    "// context.event  — trigger name\n// context.data   — trigger payload\ntoast(context.event);"
 
 /**
  * The form for a new automation (null), which starts with [newScript], or an existing one.
@@ -297,6 +297,7 @@ private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
                 is Trigger.NetworkChange -> {}
                 is Trigger.DailyTime -> DailyTimeField(trigger) { draft.trigger = it }
                 is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.trigger = it }
+                is Trigger.Charger -> ChargerField(trigger) { draft.trigger = it }
             }
         }
     }
@@ -321,6 +322,22 @@ private fun DailyTimeField(trigger: Trigger.DailyTime, onChange: (Trigger.DailyT
                 }
             },
             dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun ChargerField(trigger: Trigger.Charger, onChange: (Trigger.Charger) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = trigger.connected,
+            onClick  = { onChange(Trigger.Charger(connected = true)) },
+            label    = { Text("Connected") }
+        )
+        FilterChip(
+            selected = !trigger.connected,
+            onClick  = { onChange(Trigger.Charger(connected = false)) },
+            label    = { Text("Disconnected") }
         )
     }
 }

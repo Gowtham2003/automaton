@@ -89,6 +89,7 @@ A package can come from anyone, so Pulse:
 | `network` | none | `type`, `connected` |
 | `dailyTime` | `hour`, `minute` | `hour`, `minute` |
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
+| `charger` | `connected` (`true` when plugged in, `false` when unplugged) | `connected`, `level` |
 
 With "Run now", `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
 

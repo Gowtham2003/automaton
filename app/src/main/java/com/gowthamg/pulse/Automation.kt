@@ -21,6 +21,11 @@ sealed class Trigger {
         override val displayName = "Battery ${condition.label} $threshold%"
         override val typeName    = "Battery level"
     }
+
+    data class Charger(val connected: Boolean) : Trigger() {
+        override val displayName = if (connected) "Charger connected" else "Charger disconnected"
+        override val typeName    = "Charger"
+    }
 }
 
 enum class BatteryCondition(val label: String) {
@@ -32,7 +37,8 @@ enum class BatteryCondition(val label: String) {
 val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.NetworkChange,
     Trigger.DailyTime(8, 0),
-    Trigger.BatteryLevel(20, BatteryCondition.BELOW)
+    Trigger.BatteryLevel(20, BatteryCondition.BELOW),
+    Trigger.Charger(connected = true)
 )
 
 data class Automation(

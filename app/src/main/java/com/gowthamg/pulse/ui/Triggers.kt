@@ -27,6 +27,7 @@ private val Trigger.icon: ImageVector
         is Trigger.NetworkChange -> PulseIcons.Wifi
         is Trigger.DailyTime -> PulseIcons.Clock
         is Trigger.BatteryLevel -> PulseIcons.Battery
+        is Trigger.Charger -> PulseIcons.Plug
     }
 
 internal val Trigger.colors: TriggerColors
@@ -35,6 +36,7 @@ internal val Trigger.colors: TriggerColors
             is Trigger.NetworkChange -> it.network
             is Trigger.DailyTime -> it.time
             is Trigger.BatteryLevel -> it.battery
+            is Trigger.Charger -> it.charger
         }
     }
 
@@ -79,6 +81,7 @@ internal fun Trigger.sentence(): String = when (this) {
     is Trigger.NetworkChange -> "When the network changes"
     is Trigger.DailyTime -> "Every day at ${timeOfDay(hour, minute)}"
     is Trigger.BatteryLevel -> "When the battery is ${condition.label} $threshold%"
+    is Trigger.Charger -> if (connected) "When the charger is connected" else "When the charger is disconnected"
 }
 
 @Composable

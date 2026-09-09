@@ -150,6 +150,22 @@ class PulsePackageTest {
     }
 
     @Test
+    fun `every trigger type survives being exported`() {
+        val triggers = TRIGGER_TYPES + Trigger.Charger(connected = false)
+        val exported = PulsePackage.write(
+            Automation(name = "All", triggers = triggers, script = ""), PluginInfo("a.b", 1), Permissions()
+        )
+        assertEquals(triggers, read(exported).triggers)
+    }
+
+    @Test
+    fun `a charger trigger must say which change it is for`() {
+        listOf("""[{"type":"charger"}]""", """[{"type":"charger","connected":"yes"}]""").forEach {
+            assertMentions("\"connected\"", errorOf { put("triggers", JSONArray(it)) })
+        }
+    }
+
+    @Test
     fun `bad settings are refused`() {
         fun setting(json: String) = errorOf { put("settings", JSONArray("[$json]")); remove("permissions") }
         assertMentions("password", setting("""{"key":"a","type":"password","label":"A"}"""))

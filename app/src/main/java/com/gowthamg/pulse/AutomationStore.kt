@@ -73,6 +73,8 @@ object AutomationJson {
         is Trigger.BatteryLevel -> JSONObject().put("type", "BatteryLevel")
                                                .put("threshold", threshold)
                                                .put("condition", condition.name)
+        is Trigger.Charger      -> JSONObject().put("type", "Charger")
+                                               .put("connected", connected)
     }
 
     private fun JSONObject.toAutomation(): Automation? = runCatching {
@@ -118,6 +120,7 @@ object AutomationJson {
             condition = runCatching { BatteryCondition.valueOf(getString("condition")) }
                             .getOrDefault(BatteryCondition.BELOW)
         )
+        "Charger"       -> Trigger.Charger(getBoolean("connected"))
         else -> null  // unknown type: skip gracefully
     }
 }

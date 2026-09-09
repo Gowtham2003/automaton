@@ -74,8 +74,10 @@ val SCRIPT_EXAMPLES = listOf(
             console.log('Started by hand, so there is no trigger data');
         } else if ('type' in data) {
             notify('Network changed', 'Now on: ' + data.type);
-        } else if ('level' in data) {
+        } else if ('threshold' in data) {
             notify('Battery', data.level + '% is ' + data.condition + ' ' + data.threshold + '%');
+        } else if ('level' in data) {
+            notify(event, 'The battery is at ' + data.level + '%');
         } else {
             notify('Daily run', event);
         }
@@ -113,7 +115,8 @@ private val CONTEXT_VALUES = listOf(
         "Details from the trigger, empty for \"manual\":\n" +
             "• Network: type, connected\n" +
             "• Daily time: hour, minute\n" +
-            "• Battery: level, threshold, condition (\"below\" or \"above\")"
+            "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +
+            "• Charger: connected, level"
     ),
     HelpEntry("context.settings", "The values you filled in, for plugins and copies of them."),
     HelpEntry("context.appForeground", "true if Pulse was open when the script started.")
