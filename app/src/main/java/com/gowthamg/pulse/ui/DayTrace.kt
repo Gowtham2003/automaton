@@ -42,7 +42,7 @@ import androidx.core.view.WindowCompat
 import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.RunRecord
 import com.gowthamg.pulse.Trigger
-import com.gowthamg.pulse.nextDailyAlarm
+import com.gowthamg.pulse.nextAlarm
 import com.gowthamg.pulse.nextDailyOccurrence
 import com.gowthamg.pulse.ui.theme.PanelColors
 import kotlinx.coroutines.delay
@@ -101,6 +101,7 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>) {
     val day = dayBounds(shownNow)
     val today = runs.filter { it.triggeredAt >= day.first && it.triggeredAt < day.last }
     val enabled = automations.filter { it.enabled }
+    // Repeats are left out: they would cover the line in rings
     val upcoming = enabled.flatMap { it.triggers }.filterIsInstance<Trigger.DailyTime>()
         .map { nextDailyOccurrence(it.hour, it.minute, shownNow) }.filter { it < day.last }
     val hasRoom = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } > 500.dp
@@ -155,7 +156,7 @@ private fun todaySummary(today: List<RunRecord>): String {
 
 @Composable
 private fun nextSummary(enabled: List<Automation>, now: Long, day: LongRange): String? {
-    val (automation, at) = enabled.mapNotNull { a -> nextDailyAlarm(a.triggers, now)?.let { a to it } }
+    val (automation, at) = enabled.mapNotNull { a -> nextAlarm(a.triggers, now)?.let { a to it } }
         .minByOrNull { it.second }
         ?: return if (enabled.isEmpty()) null else "Waiting for something to happen"
     return "${automation.name} runs ${if (at < day.last) "at" else "tomorrow at"} ${timeOfDay(at)}"

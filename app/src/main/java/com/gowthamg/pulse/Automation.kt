@@ -17,6 +17,20 @@ sealed class Trigger {
         override val typeName    = "Time of day"
     }
 
+    /** Runs at fixed clock times counted from midnight, such as :00 and :30, not from when it was turned on. */
+    data class Interval(val minutes: Int) : Trigger() {
+        init {
+            require(minutes in INTERVALS) { "\"minutes\" must be one of ${INTERVALS.joinToString()}" }
+        }
+
+        override val displayName = when {
+            minutes < 60 -> "Every $minutes minutes"
+            minutes == 60 -> "Every hour"
+            else -> "Every ${minutes / 60} hours"
+        }
+        override val typeName    = "Repeat"
+    }
+
     data class BatteryLevel(val threshold: Int, val condition: BatteryCondition) : Trigger() {
         override val displayName = "Battery ${condition.label} $threshold%"
         override val typeName    = "Battery level"
@@ -33,10 +47,14 @@ enum class BatteryCondition(val label: String) {
     ABOVE("above")
 }
 
+/** In minutes. Each divides a day evenly, so the clock times are the same every day. Declare before [TRIGGER_TYPES]. */
+val INTERVALS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720)
+
 /** Display-ordered list of one representative per trigger type, used by the type picker. */
 val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.NetworkChange,
     Trigger.DailyTime(8, 0),
+    Trigger.Interval(60),
     Trigger.BatteryLevel(20, BatteryCondition.BELOW),
     Trigger.Charger(connected = true)
 )

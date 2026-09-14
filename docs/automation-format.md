@@ -88,6 +88,7 @@ A package can come from anyone, so Pulse:
 |---|---|---|
 | `network` | none | `type`, `connected` |
 | `dailyTime` | `hour`, `minute` | `hour`, `minute` |
+| `interval` | `minutes`: 15, 30, 60, 120, 180, 240, 360, 480 or 720. Counted from midnight, so 30 runs at :00 and :30 | `minutes` |
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
 | `charger` | `connected` (`true` when plugged in, `false` when unplugged) | `connected`, `level` |
 

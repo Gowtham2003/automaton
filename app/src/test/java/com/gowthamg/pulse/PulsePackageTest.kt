@@ -166,6 +166,13 @@ class PulsePackageTest {
     }
 
     @Test
+    fun `a repeat must use one of the offered intervals`() {
+        listOf(0, 1, 45).forEach {
+            assertMentions("15, 30", errorOf { put("triggers", JSONArray("""[{"type":"interval","minutes":$it}]""")) })
+        }
+    }
+
+    @Test
     fun `bad settings are refused`() {
         fun setting(json: String) = errorOf { put("settings", JSONArray("[$json]")); remove("permissions") }
         assertMentions("password", setting("""{"key":"a","type":"password","label":"A"}"""))

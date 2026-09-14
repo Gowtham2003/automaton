@@ -211,6 +211,7 @@ class PulsePackage(
             is Trigger.NetworkChange -> JSONObject().put("type", "network")
             is Trigger.DailyTime ->
                 JSONObject().put("type", "dailyTime").put("hour", trigger.hour).put("minute", trigger.minute)
+            is Trigger.Interval -> JSONObject().put("type", "interval").put("minutes", trigger.minutes)
             is Trigger.BatteryLevel -> JSONObject().put("type", "battery")
                 .put("condition", trigger.condition.label)
                 .put("threshold", trigger.threshold)
@@ -220,6 +221,7 @@ class PulsePackage(
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
             "network" -> Trigger.NetworkChange
             "dailyTime" -> Trigger.DailyTime(json.requireInt("hour", 0..23), json.requireInt("minute", 0..59))
+            "interval" -> Trigger.Interval(json.requireInt("minutes"))
             "battery" -> {
                 val label = json.requireString("condition")
                 val condition = BatteryCondition.entries.firstOrNull { it.label == label }

@@ -70,6 +70,8 @@ object AutomationJson {
         is Trigger.DailyTime    -> JSONObject().put("type", "DailyTime")
                                                .put("hour", hour)
                                                .put("minute", minute)
+        is Trigger.Interval     -> JSONObject().put("type", "Interval")
+                                               .put("minutes", minutes)
         is Trigger.BatteryLevel -> JSONObject().put("type", "BatteryLevel")
                                                .put("threshold", threshold)
                                                .put("condition", condition.name)
@@ -115,6 +117,7 @@ object AutomationJson {
     private fun JSONObject.toTrigger(): Trigger? = when (optString("type")) {
         "NetworkChange" -> Trigger.NetworkChange
         "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"))
+        "Interval"      -> Trigger.Interval(getInt("minutes"))
         "BatteryLevel"  -> Trigger.BatteryLevel(
             threshold = getInt("threshold"),
             condition = runCatching { BatteryCondition.valueOf(getString("condition")) }

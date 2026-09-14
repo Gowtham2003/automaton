@@ -182,9 +182,9 @@ class TriggerManager(
         automations.forEach { scheduleAlarm(it) }
     }
 
-    /** Each automation has at most one alarm, set for the earliest of its daily triggers. */
+    /** Each automation has at most one alarm, set for the earliest of its daily and repeat triggers. */
     private fun scheduleAlarm(automation: Automation) {
-        val at = nextDailyAlarm(automation.triggers, System.currentTimeMillis())
+        val at = nextAlarm(automation.triggers, System.currentTimeMillis())
         if (!automation.enabled || at == null) {
             cancelAlarm(automation)
             return
@@ -224,15 +224,19 @@ class TriggerManager(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE or extraFlags
         )
 
-    fun fireDailyTimeById(id: String) {
+    fun fireAlarmById(id: String) {
         launchAwake(LOAD_WAKE_MS) {
             val automation = automations.firstOrNull { it.id == id }
                 ?: store.load().firstOrNull { it.id == id }
             if (automation == null || !automation.enabled) return@launchAwake
-            val trigger = dueDailyTrigger(automation.triggers, System.currentTimeMillis()) ?: return@launchAwake
-            fireAutomation(automation, trigger.displayName, JSONObject()
-                .put("hour", trigger.hour)
-                .put("minute", trigger.minute))
+            val trigger = dueTrigger(automation.triggers, System.currentTimeMillis()) ?: return@launchAwake
+            val data = JSONObject()
+            when (trigger) {
+                is Trigger.DailyTime -> data.put("hour", trigger.hour).put("minute", trigger.minute)
+                is Trigger.Interval -> data.put("minutes", trigger.minutes)
+                else -> {}
+            }
+            fireAutomation(automation, trigger.displayName, data)
             scheduleAlarm(automation)
         }
     }

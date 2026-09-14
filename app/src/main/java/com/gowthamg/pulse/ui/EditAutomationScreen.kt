@@ -3,6 +3,7 @@ package com.gowthamg.pulse.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,9 +57,11 @@ import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.AutomationJson
 import com.gowthamg.pulse.BatteryCondition
+import com.gowthamg.pulse.INTERVALS
 import com.gowthamg.pulse.SettingType
 import com.gowthamg.pulse.TRIGGER_TYPES
 import com.gowthamg.pulse.Trigger
+import com.gowthamg.pulse.nextIntervalOccurrence
 import kotlin.math.roundToInt
 
 const val DEFAULT_AUTOMATION_SCRIPT =
@@ -296,6 +299,7 @@ private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
             when (val trigger = draft.trigger) {
                 is Trigger.NetworkChange -> {}
                 is Trigger.DailyTime -> DailyTimeField(trigger) { draft.trigger = it }
+                is Trigger.Interval -> IntervalField(trigger) { draft.trigger = it }
                 is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.trigger = it }
                 is Trigger.Charger -> ChargerField(trigger) { draft.trigger = it }
             }
@@ -324,6 +328,34 @@ private fun DailyTimeField(trigger: Trigger.DailyTime, onChange: (Trigger.DailyT
             dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Cancel") } }
         )
     }
+}
+
+@Composable
+private fun IntervalField(trigger: Trigger.Interval, onChange: (Trigger.Interval) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        INTERVALS.forEach { minutes ->
+            FilterChip(
+                selected = trigger.minutes == minutes,
+                onClick  = { onChange(Trigger.Interval(minutes)) },
+                label    = {
+                    Text(
+                        when {
+                            minutes < 60 -> "$minutes min"
+                            minutes == 60 -> "1 hour"
+                            else -> "${minutes / 60} hours"
+                        }
+                    )
+                }
+            )
+        }
+    }
+    // Shows that it follows the clock rather than starting from now
+    val next = nextIntervalOccurrence(trigger.minutes, System.currentTimeMillis())
+    Text(
+        "Next run at ${timeOfDay(next)}",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable

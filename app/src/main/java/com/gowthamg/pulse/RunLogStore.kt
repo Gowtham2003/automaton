@@ -17,7 +17,8 @@ private val KEY_RECORDS = stringPreferencesKey("records")
 class RunLogStore(private val context: Context) {
 
     companion object {
-        const val CAPACITY = 100
+        /** About three days of an automation that repeats every 15 minutes. */
+        const val CAPACITY = 300
     }
 
     suspend fun load(): List<RunRecord> {

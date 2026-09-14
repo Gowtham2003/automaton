@@ -21,21 +21,56 @@ fun nextDailyOccurrence(
     if (timeInMillis <= nowMs) add(Calendar.DAY_OF_YEAR, 1)
 }.timeInMillis
 
-/** When the next of the daily triggers is due, or null if there are none. */
-fun nextDailyAlarm(
-    triggers: List<Trigger>,
-    nowMs: Long,
-    zone: TimeZone = TimeZone.getDefault()
-): Long? = triggers.filterIsInstance<Trigger.DailyTime>()
-    .minOfOrNull { nextDailyOccurrence(it.hour, it.minute, nowMs, zone) }
+/**
+ * Next time strictly after [nowMs] at which the wall clock in [zone] is a multiple of [minutes]
+ * past midnight. It depends only on the clock, so setting the alarm again doesn't delay it.
+ */
+fun nextIntervalOccurrence(minutes: Int, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Long {
+    val step = minutes * 60_000L
+    val nextLocal = ((nowMs + zone.getOffset(nowMs)) / step + 1) * step
+    val next = nextLocal - zone.getOffset(nowMs)
+    // If the clocks change before then, long intervals follow the new time; short ones just keep going
+    val adjusted = nextLocal - zone.getOffset(next)
+    return if (minutes > 60 && adjusted > nowMs) adjusted else next
+}
 
-/** The daily trigger an alarm firing at [nowMs] was for: the one whose time passed most recently. */
-fun dueDailyTrigger(
+/** When the next of the time-based triggers is due, or null if there are none. */
+fun nextAlarm(
     triggers: List<Trigger>,
     nowMs: Long,
     zone: TimeZone = TimeZone.getDefault()
-): Trigger.DailyTime? = triggers.filterIsInstance<Trigger.DailyTime>()
-    .maxByOrNull { nextDailyOccurrence(it.hour, it.minute, nowMs, zone) }
+): Long? = triggers.mapNotNull {
+    when (it) {
+        is Trigger.DailyTime -> nextDailyOccurrence(it.hour, it.minute, nowMs, zone)
+        is Trigger.Interval -> nextIntervalOccurrence(it.minutes, nowMs, zone)
+        else -> null
+    }
+}.minOrNull()
+
+/**
+ * The trigger an alarm firing at [nowMs] was for: the one whose time passed most recently. A daily
+ * trigger wins a tie, since a repeating one comes round again sooner.
+ */
+fun dueTrigger(
+    triggers: List<Trigger>,
+    nowMs: Long,
+    zone: TimeZone = TimeZone.getDefault()
+): Trigger? = triggers.mapNotNull { trigger -> lastOccurrence(trigger, nowMs, zone)?.let { trigger to it } }
+    .sortedBy { it.first !is Trigger.DailyTime }
+    .maxByOrNull { it.second }?.first
+
+private fun lastOccurrence(trigger: Trigger, nowMs: Long, zone: TimeZone): Long? = when (trigger) {
+    is Trigger.DailyTime -> Calendar.getInstance(zone).apply {
+        timeInMillis = nextDailyOccurrence(trigger.hour, trigger.minute, nowMs, zone)
+        add(Calendar.DAY_OF_YEAR, -1)
+    }.timeInMillis
+    is Trigger.Interval -> {
+        val step = trigger.minutes * 60_000L
+        val offset = zone.getOffset(nowMs)
+        (nowMs + offset) / step * step - offset
+    }
+    else -> null
+}
 
 fun Trigger.BatteryLevel.isMet(level: Int): Boolean = when (condition) {
     BatteryCondition.BELOW -> level < threshold

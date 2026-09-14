@@ -43,11 +43,67 @@ class TriggerLogicTest {
         val evening = Trigger.DailyTime(20, 0)
         val triggers = listOf(evening, Trigger.NetworkChange, morning)
 
-        assertEquals(at("08:00:00"), nextDailyAlarm(triggers, at("07:00:00"), utc))
-        assertEquals(morning, dueDailyTrigger(triggers, at("08:00:00"), utc))
-        assertEquals(at("20:00:00"), nextDailyAlarm(triggers, at("08:00:00"), utc))
-        assertEquals("a late alarm", evening, dueDailyTrigger(triggers, at("20:40:00"), utc))
-        assertEquals(null, nextDailyAlarm(listOf(Trigger.NetworkChange), at("08:00:00"), utc))
+        assertEquals(at("08:00:00"), nextAlarm(triggers, at("07:00:00"), utc))
+        assertEquals(morning, dueTrigger(triggers, at("08:00:00"), utc))
+        assertEquals(at("20:00:00"), nextAlarm(triggers, at("08:00:00"), utc))
+        assertEquals("a late alarm", evening, dueTrigger(triggers, at("20:40:00"), utc))
+        assertEquals(null, nextAlarm(listOf(Trigger.NetworkChange), at("08:00:00"), utc))
+    }
+
+    /** The next [count] runs from [now], in local time with the UTC offset. */
+    private fun repeats(minutes: Int, now: String, count: Int, zone: String = "Asia/Kolkata"): List<String> {
+        val zoneId = ZoneId.of(zone)
+        val start = LocalDateTime.parse(now).atZone(zoneId).toInstant().toEpochMilli()
+        return generateSequence(start) { nextIntervalOccurrence(minutes, it, TimeZone.getTimeZone(zone)) }
+            .drop(1).take(count)
+            .map { java.time.Instant.ofEpochMilli(it).atZone(zoneId).toOffsetDateTime().toString() }.toList()
+    }
+
+    @Test
+    fun `repeats follow the local clock, so setting the alarm again doesn't move them`() {
+        val expected = listOf("2026-12-25T10:30+05:30", "2026-12-25T11:00+05:30")
+        assertEquals(expected, repeats(30, "2026-12-25T10:00:00", 2))
+        assertEquals(expected, repeats(30, "2026-12-25T10:29:59", 2))
+        assertEquals(
+            "counted from midnight",
+            listOf("2026-12-25T16:00+05:30", "2026-12-26T00:00+05:30", "2026-12-26T08:00+05:30"),
+            repeats(480, "2026-12-25T10:00:00", 3)
+        )
+    }
+
+    @Test
+    fun `short repeats keep their pace when the clocks change, long ones their clock time`() {
+        assertEquals(
+            listOf("2026-03-08T01:30-05:00", "2026-03-08T03:00-04:00", "2026-03-08T03:30-04:00"),
+            repeats(30, "2026-03-08T01:00:00", 3, "America/New_York")
+        )
+        assertEquals(
+            listOf("2026-11-01T01:00-04:00", "2026-11-01T01:00-05:00", "2026-11-01T02:00-05:00"),
+            repeats(60, "2026-11-01T00:30:00", 3, "America/New_York")
+        )
+        assertEquals(
+            listOf("2026-03-08T06:00-04:00", "2026-03-08T12:00-04:00"),
+            repeats(360, "2026-03-08T00:30:00", 2, "America/New_York")
+        )
+        assertEquals(
+            listOf("2026-11-01T06:00-05:00", "2026-11-01T12:00-05:00"),
+            repeats(360, "2026-11-01T00:30:00", 2, "America/New_York")
+        )
+    }
+
+    @Test
+    fun `an alarm is matched to the daily or repeat trigger that came due`() {
+        val utc = TimeZone.getTimeZone("UTC")
+        fun at(time: String) = java.time.Instant.parse("2026-12-25T${time}Z").toEpochMilli()
+        val hourly = Trigger.Interval(60)
+        val morning = Trigger.DailyTime(8, 0)
+        val later = Trigger.DailyTime(8, 20)
+
+        assertEquals(at("08:20:00"), nextAlarm(listOf(hourly, later), at("08:00:00"), utc))
+        assertEquals(later, dueTrigger(listOf(hourly, later), at("08:20:01"), utc))
+        assertEquals(hourly, dueTrigger(listOf(hourly, later), at("09:00:01"), utc))
+        assertEquals("both due", morning, dueTrigger(listOf(hourly, morning), at("08:00:01"), utc))
+        assertEquals(null, dueTrigger(listOf(Trigger.NetworkChange), at("08:00:00"), utc))
     }
 
     @Test

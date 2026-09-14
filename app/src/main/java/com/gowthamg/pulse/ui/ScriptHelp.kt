@@ -79,7 +79,7 @@ val SCRIPT_EXAMPLES = listOf(
         } else if ('level' in data) {
             notify(event, 'The battery is at ' + data.level + '%');
         } else {
-            notify('Daily run', event);
+            notify('Scheduled run', event);
         }
         """.trimIndent()
     )
@@ -115,6 +115,7 @@ private val CONTEXT_VALUES = listOf(
         "Details from the trigger, empty for \"manual\":\n" +
             "• Network: type, connected\n" +
             "• Daily time: hour, minute\n" +
+            "• Repeat: minutes\n" +
             "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +
             "• Charger: connected, level"
     ),

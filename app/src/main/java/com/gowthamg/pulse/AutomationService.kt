@@ -59,7 +59,7 @@ class AutomationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_FIRE_DAILY_TIME ->
-                intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.fireDailyTimeById(it) }
+                intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.fireAlarmById(it) }
             // No-op on a freshly created service, which schedules its alarms once loaded
             ACTION_RESYNC_ALARMS -> triggerManager.syncAlarms()
         }

@@ -57,7 +57,7 @@ import com.gowthamg.pulse.Setting
 import com.gowthamg.pulse.SettingType
 import com.gowthamg.pulse.Trigger
 import com.gowthamg.pulse.missingSettings
-import com.gowthamg.pulse.nextDailyAlarm
+import com.gowthamg.pulse.nextAlarm
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -165,8 +165,8 @@ fun AutomationScreen(
                             style = MaterialTheme.typography.headlineSmall
                         )
                         if (automation.enabled) {
-                            nextDailyAlarm(automation.triggers, System.currentTimeMillis())?.let {
-                                Text("Next daily run: ${weekday(it)} at ${timeOfDay(it)}")
+                            nextAlarm(automation.triggers, System.currentTimeMillis())?.let {
+                                Text("Next scheduled run: ${weekday(it)} at ${timeOfDay(it)}")
                             }
                         }
                     }
