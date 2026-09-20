@@ -102,6 +102,45 @@ class ChangeDetector<T>(private var last: T) {
     }
 }
 
+/**
+ * Turns the current Wi-Fi network into the triggers to fire. It is given a name, null for no Wi-Fi,
+ * or [UNREADABLE] for a network whose name Android doesn't let us see.
+ */
+class WifiTracker {
+    private var hasReading = false
+    private var current: String? = null
+
+    fun update(ssid: String?): List<Trigger.Wifi> {
+        val before = current
+        // Losing sight of the name doesn't mean the network was left
+        current = if (ssid == UNREADABLE && before != null) before else ssid
+        if (!hasReading) {
+            hasReading = true
+            return emptyList()
+        }
+        val after = current
+        return buildList {
+            if (before == after) return@buildList
+            // Seeing the name of the network we were already on isn't a change
+            if (before == UNREADABLE && after != null) return@buildList
+            if (!before.isNullOrEmpty()) add(Trigger.Wifi(before, connected = false))
+            if (before == null || after == null) add(Trigger.Wifi("", connected = after != null))
+            if (!after.isNullOrEmpty()) add(Trigger.Wifi(after, connected = true))
+        }
+    }
+
+    companion object {
+        const val UNREADABLE = ""
+    }
+}
+
+/** The name in an Android SSID, which is in quotes unless it isn't text or can't be read. */
+fun ssidName(raw: String?): String = when {
+    raw == null || raw == "<unknown ssid>" -> WifiTracker.UNREADABLE
+    raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"') -> raw.substring(1, raw.length - 1).trim()
+    else -> raw
+}
+
 /** Network type as exposed to scripts; null means no network. */
 fun networkTypeOf(caps: NetworkCapabilities?): String = when {
     caps == null -> "none"

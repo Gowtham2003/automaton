@@ -9,11 +9,15 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +69,11 @@ class TriggerManager(
     private var networkChanges: ChangeDetector<String>? = null
     private var latestNetworkType = ""
     private var networkSettleJob: Job? = null
+
+    // Wi-Fi: null while no enabled automation needs it
+    private var wifiCallback: WifiCallback? = null
+    private var latestWifi: String? = null
+    private var wifiSettleJob: Job? = null
 
     private val batteryEdges = EdgeDetector()
     private var batteryReceiverRegistered = false
@@ -156,6 +165,7 @@ class TriggerManager(
 
     fun close() {
         if (networkChanges != null) unregisterNetworkCallback()
+        unregisterWifiCallback()
         if (batteryReceiverRegistered) unregisterBatteryReceiver()
         chargerSettleJob?.cancel()
         jsSandbox?.close()
@@ -166,6 +176,7 @@ class TriggerManager(
 
     private fun syncTriggers() {
         syncNetworkCallback()
+        syncWifiCallback()
         syncAlarms()
         syncCharger()
         syncBatteryReceiver()
@@ -175,6 +186,21 @@ class TriggerManager(
         val needed = automations.any { it.enabled && Trigger.NetworkChange in it.triggers }
         if (needed && networkChanges == null) registerNetworkCallback()
         else if (!needed && networkChanges != null) unregisterNetworkCallback()
+    }
+
+    private fun syncWifiCallback() {
+        val triggers = automations.filter { it.enabled }.flatMap { it.triggers }.filterIsInstance<Trigger.Wifi>()
+        // Reading names counts as using the location, so only do it for automations that need one
+        val readNames = triggers.any { it.ssid.isNotEmpty() }
+        if (triggers.isNotEmpty() && wifiCallback?.readNames == readNames) return
+        unregisterWifiCallback()
+        if (triggers.isNotEmpty()) registerWifiCallback(readNames)
+    }
+
+    /** Call when Wi-Fi names may have become readable. */
+    fun restartWifi() {
+        unregisterWifiCallback()
+        syncWifiCallback()
     }
 
     /** Also called when the clock, time zone or exact-alarm permission may have changed. */
@@ -298,6 +324,90 @@ class TriggerManager(
         networkChanges = null
     }
 
+    // — Wi-Fi trigger —
+
+    /** Follows Wi-Fi itself, since the default network may be a VPN or mobile data. */
+    private inner class WifiCallback : ConnectivityManager.NetworkCallback {
+        val readNames: Boolean
+        val tracker = WifiTracker()
+        private var current: Network? = null
+
+        constructor(readNames: Boolean) : super() {
+            this.readNames = readNames
+        }
+
+        @RequiresApi(Build.VERSION_CODES.S)
+        constructor(readNames: Boolean, flags: Int) : super(flags) {
+            this.readNames = readNames
+        }
+
+        override fun onAvailable(network: Network) {
+            current = network
+        }
+
+        // Follows onAvailable
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            if (network == current) onWifi(if (readNames) readName(caps) else WifiTracker.UNREADABLE)
+        }
+
+        override fun onLost(network: Network) {
+            // The next network may already have replaced this one
+            if (network != current) return
+            current = null
+            onWifi(null)
+        }
+    }
+
+    private fun readName(caps: NetworkCapabilities): String {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            caps.transportInfo as? WifiInfo
+        } else {
+            @Suppress("DEPRECATION")
+            context.applicationContext.getSystemService(WifiManager::class.java).connectionInfo
+        }
+        return ssidName(info?.ssid)
+    }
+
+    private fun onWifi(ssid: String?) {
+        if (ssid == latestWifi) return
+        latestWifi = ssid
+        settleWifi()
+    }
+
+    private fun settleWifi() {
+        wifiSettleJob?.cancel()
+        wifiSettleJob = launchAwake(NETWORK_SETTLE_MS + LOAD_WAKE_MS) {
+            delay(NETWORK_SETTLE_MS)
+            wifiCallback?.tracker?.update(latestWifi)?.forEach {
+                fireAll(it, JSONObject().put("ssid", it.ssid).put("connected", it.connected))
+            }
+        }
+    }
+
+    private fun registerWifiCallback(readNames: Boolean) {
+        val callback = if (readNames && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            WifiCallback(readNames, ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO)
+        } else {
+            WifiCallback(readNames)
+        }
+        wifiCallback = callback
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        context.getSystemService(ConnectivityManager::class.java)
+            .registerNetworkCallback(request, callback, Handler(Looper.getMainLooper()))
+        // The first settled reading only sets the starting point. Nothing is reported without Wi-Fi.
+        latestWifi = null
+        settleWifi()
+    }
+
+    private fun unregisterWifiCallback() {
+        wifiSettleJob?.cancel()
+        wifiCallback?.let { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
+        wifiCallback = null
+    }
+
     // — Battery and charger triggers —
 
     private val batteryReceiver = object : BroadcastReceiver() {
@@ -386,7 +496,7 @@ class TriggerManager(
         return scope.launch(block = block).apply { invokeOnCompletion { wakeLock.release() } }
     }
 
-    /** Fire all enabled automations that have exactly this [trigger] (used for network and charger). */
+    /** Fire all enabled automations that have exactly this [trigger] (used for network, Wi-Fi and charger). */
     private fun fireAll(trigger: Trigger, data: JSONObject) {
         automations
             .filter { it.enabled && trigger in it.triggers }

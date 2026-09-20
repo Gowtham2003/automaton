@@ -159,6 +159,24 @@ class PulsePackageTest {
     }
 
     @Test
+    fun `a package can name a Wi-Fi network but an export never does`() {
+        val eduroam = Trigger.Wifi("eduroam", connected = true)
+        val named = zip("manifest.json" to manifest {
+            put("triggers", JSONArray("""[{"type":"wifi","ssid":"eduroam","connected":true}]"""))
+        }, "main.js" to byteArrayOf())
+        assertEquals(listOf(eduroam), read(named).triggers)
+
+        val home = Automation(name = "Home", triggers = listOf(Trigger.Wifi("My street 5", true)), script = "")
+        assertEquals(listOf(home), AutomationJson.decode(AutomationJson.encode(listOf(home))))
+        val exported = PulsePackage.write(home, PluginInfo("a.b", 1), Permissions())
+        assertEquals(listOf(Trigger.Wifi("", true)), read(exported).triggers)
+
+        assertMentions("ssid", errorOf {
+            put("triggers", JSONArray("""[{"type":"wifi","ssid":"${"x".repeat(33)}","connected":true}]"""))
+        })
+    }
+
+    @Test
     fun `a charger trigger must say which change it is for`() {
         listOf("""[{"type":"charger"}]""", """[{"type":"charger","connected":"yes"}]""").forEach {
             assertMentions("\"connected\"", errorOf { put("triggers", JSONArray(it)) })

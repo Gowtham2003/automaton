@@ -87,6 +87,7 @@ internal class TriggerPalette(
     val time: TriggerColors,
     val repeat: TriggerColors,
     val network: TriggerColors,
+    val wifi: TriggerColors,
     val battery: TriggerColors,
     val charger: TriggerColors
 )
@@ -95,6 +96,7 @@ internal val LightTriggers = TriggerPalette(
     time = TriggerColors(Color(0xFFFFDF9E), Color(0xFF4D3500)),
     repeat = TriggerColors(Color(0xFFFFD7EC), Color(0xFF5E1240)),
     network = TriggerColors(Color(0xFFC9E2FF), Color(0xFF0B3560)),
+    wifi = TriggerColors(Color(0xFFFFDBC8), Color(0xFF5A2000)),
     battery = TriggerColors(Color(0xFFCBEBB4), Color(0xFF1E4708)),
     charger = TriggerColors(Color(0xFFE6DBFF), Color(0xFF3D2470))
 )
@@ -103,6 +105,7 @@ internal val DarkTriggers = TriggerPalette(
     time = TriggerColors(Color(0xFF5A4200), Color(0xFFFFDF9E)),
     repeat = TriggerColors(Color(0xFF6E2850), Color(0xFFFFD7EC)),
     network = TriggerColors(Color(0xFF1D4470), Color(0xFFCFE4FF)),
+    wifi = TriggerColors(Color(0xFF7A3510), Color(0xFFFFDBC8)),
     battery = TriggerColors(Color(0xFF2C5714), Color(0xFFCBEBB4)),
     charger = TriggerColors(Color(0xFF4A3580), Color(0xFFE6DBFF))
 )

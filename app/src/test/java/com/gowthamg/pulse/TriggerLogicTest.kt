@@ -135,6 +135,52 @@ class TriggerLogicTest {
         assertTrue(edges.update("a", true))
     }
 
+    /** The events for each reading after the first; "" is a network whose name can't be read. */
+    private fun wifiEvents(first: String?, vararg then: String?): List<List<String>> {
+        val tracker = WifiTracker()
+        assertEquals("the first reading isn't a change", emptyList<Trigger>(), tracker.update(first))
+        return then.map { reading -> tracker.update(reading).map { it.displayName } }
+    }
+
+    @Test
+    fun `joining and leaving Wi-Fi fires for the network and for any network`() {
+        assertEquals(
+            listOf(
+                listOf("Connected to Wi-Fi", "Connected to Home"),
+                emptyList(),
+                listOf("Disconnected from Home", "Disconnected from Wi-Fi")
+            ),
+            wifiEvents(null, "Home", "Home", null)
+        )
+        assertEquals(
+            "switching never leaves Wi-Fi",
+            listOf(listOf("Disconnected from Home", "Connected to Office")),
+            wifiEvents("Home", "Office")
+        )
+    }
+
+    @Test
+    fun `an unreadable Wi-Fi name isn't a change of network`() {
+        assertEquals(
+            listOf(emptyList(), emptyList(), listOf("Disconnected from Home", "Disconnected from Wi-Fi")),
+            wifiEvents("Home", "", "Home", null)
+        )
+        assertEquals(
+            listOf(listOf("Connected to Wi-Fi"), emptyList(), listOf("Disconnected from Home", "Disconnected from Wi-Fi")),
+            wifiEvents(null, "", "Home", null)
+        )
+        assertEquals(listOf(listOf("Disconnected from Wi-Fi")), wifiEvents("", null))
+    }
+
+    @Test
+    fun `Wi-Fi names are taken out of Android's quotes`() {
+        assertEquals("Home", ssidName("\"Home\""))
+        assertEquals("a \"b\"", ssidName("\"a \"b\"\""))
+        assertEquals("", ssidName("<unknown ssid>"))
+        assertEquals("", ssidName(null))
+        assertEquals("not text, so in hex", "c328", ssidName("c328"))
+    }
+
     @Test
     fun `change detector ignores repeats and the initial value`() {
         val changes = ChangeDetector("wifi")

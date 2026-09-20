@@ -87,6 +87,7 @@ A package can come from anyone, so Pulse:
 | `type` | Fields | `context.data` |
 |---|---|---|
 | `network` | none | `type`, `connected` |
+| `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `ssid` (empty for any network), `connected` |
 | `dailyTime` | `hour`, `minute` | `hour`, `minute` |
 | `interval` | `minutes`: 15, 30, 60, 120, 180, 240, 360, 480 or 720. Counted from midnight, so 30 runs at :00 and :30 | `minutes` |
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
@@ -94,7 +95,7 @@ A package can come from anyone, so Pulse:
 
 With "Run now", `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
 
-These are defaults: the user can change times and thresholds after installing. New trigger types are added to this table.
+These are defaults: the user can change times, thresholds and network names after installing. Recognising a Wi-Fi network by name needs location access, so leave out `ssid` unless the plugin is for one well-known network, such as `eduroam`. New trigger types are added to this table.
 
 ## Permissions
 
@@ -137,4 +138,4 @@ Each has a `key`, a `label` and an optional `default`. A setting without a defau
 - **One copy:** a plugin can be installed once, since updates are matched by `id`.
 - **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger changes and storage. If it asks for new permissions, Pulse shows them and turns the automation off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
 - **Impersonation:** an `id` proves nothing about who made a package, so Pulse always asks before replacing an installed automation and shows the script changes. A package from a file or link can't use the `id` of an official plugin.
-- **Export:** automations written in the app, and copies of plugins, can be saved as a package. Setting values are left out. Pulse suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.
+- **Export:** automations written in the app, and copies of plugins, can be saved as a package. Setting values and Wi-Fi network names are left out. Pulse suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.

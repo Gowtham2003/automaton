@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -53,6 +54,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.AutomationJson
@@ -102,7 +104,10 @@ fun EditAutomationScreen(
     var showDiscard by remember { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
 
-    val chosenTriggers = triggers.map { it.trigger }.distinct()
+    val chosenTriggers = triggers.map { draft ->
+        // Keyboards like to add a space
+        draft.trigger.let { if (it is Trigger.Wifi) it.copy(ssid = it.ssid.trim()) else it }
+    }.distinct()
     val isChanged = name != automation?.name.orEmpty() ||
         script != (automation?.script ?: newScript) ||
         chosenTriggers != initialTriggers || inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
@@ -298,6 +303,7 @@ private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
 
             when (val trigger = draft.trigger) {
                 is Trigger.NetworkChange -> {}
+                is Trigger.Wifi -> WifiFields(trigger) { draft.trigger = it }
                 is Trigger.DailyTime -> DailyTimeField(trigger) { draft.trigger = it }
                 is Trigger.Interval -> IntervalField(trigger) { draft.trigger = it }
                 is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.trigger = it }
@@ -359,18 +365,35 @@ private fun IntervalField(trigger: Trigger.Interval, onChange: (Trigger.Interval
 }
 
 @Composable
+private fun WifiFields(trigger: Trigger.Wifi, onChange: (Trigger.Wifi) -> Unit) {
+    ConnectedChips(trigger.connected) { onChange(trigger.copy(connected = it)) }
+    OutlinedTextField(
+        value = trigger.ssid,
+        onValueChange = { onChange(trigger.copy(ssid = it)) },
+        label = { Text("Network name") },
+        placeholder = { Text("Any network") },
+        supportingText = {
+            Text(
+                if (trigger.ssid.isBlank()) "Leave empty for any Wi-Fi network"
+                else "Exactly as in Wi-Fi settings. Android needs location access for this, which you can allow after saving."
+            )
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
 private fun ChargerField(trigger: Trigger.Charger, onChange: (Trigger.Charger) -> Unit) {
+    ConnectedChips(trigger.connected) { onChange(Trigger.Charger(it)) }
+}
+
+@Composable
+private fun ConnectedChips(connected: Boolean, onChange: (Boolean) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = trigger.connected,
-            onClick  = { onChange(Trigger.Charger(connected = true)) },
-            label    = { Text("Connected") }
-        )
-        FilterChip(
-            selected = !trigger.connected,
-            onClick  = { onChange(Trigger.Charger(connected = false)) },
-            label    = { Text("Disconnected") }
-        )
+        FilterChip(selected = connected, onClick = { onChange(true) }, label = { Text("Connected") })
+        FilterChip(selected = !connected, onClick = { onChange(false) }, label = { Text("Disconnected") })
     }
 }
 

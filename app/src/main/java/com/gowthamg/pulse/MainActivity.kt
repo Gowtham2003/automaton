@@ -9,6 +9,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -42,6 +44,13 @@ class MainActivity : ComponentActivity() {
 
     // The result is read in onResume, which follows the dialog
     private val askForNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    private val askForBackgroundLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    // Android only lets apps ask for location all the time once they have it while in use
+    private val askForLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) askForWifiNames()
+    }
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -89,6 +98,7 @@ class MainActivity : ComponentActivity() {
         val before = missingAccess
         missingAccess = findMissingAccess()
         if (Access.NOTIFICATIONS in before && Access.NOTIFICATIONS !in missingAccess) service?.showNotification()
+        if (Access.WIFI_NAMES in before && Access.WIFI_NAMES !in missingAccess) service?.triggerManager?.restartWifi()
         service?.triggerManager?.syncAlarms()
     }
 
@@ -102,12 +112,21 @@ class MainActivity : ComponentActivity() {
         ) {
             add(Access.EXACT_ALARMS)
         }
+        if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION) ||
+            !isGranted(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ||
+            !getSystemService(LocationManager::class.java).isLocationEnabled
+        ) {
+            add(Access.WIFI_NAMES)
+        }
     }
+
+    private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     private fun ask(access: Access) {
         when (access) {
             Access.NOTIFICATIONS -> askForNotifications()
             Access.BACKGROUND -> askForBackground()
+            Access.WIFI_NAMES -> askForWifiNames()
             Access.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             }
@@ -116,16 +135,39 @@ class MainActivity : ComponentActivity() {
 
     private fun askForNotifications() {
         val permission = Manifest.permission.POST_NOTIFICATIONS
-        // Once refused for good, Android no longer shows the dialog, so only Settings can change it
-        val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            (!prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false) || shouldShowRequestPermissionRationale(permission))
-        if (canAsk) {
-            prefs.edit { putBoolean(KEY_ASKED_NOTIFICATIONS, true) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canAsk(permission, KEY_ASKED_NOTIFICATIONS)) {
             askForNotifications.launch(permission)
         } else {
             startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             )
+        }
+    }
+
+    /**
+     * Whether Android will show its dialog for [permission]; if so, call it only right before asking.
+     * Once refused for good, Android no longer shows the dialog, so only Settings can change it.
+     */
+    private fun canAsk(permission: String, askedKey: String): Boolean {
+        val canAsk = !prefs.getBoolean(askedKey, false) || shouldShowRequestPermissionRationale(permission)
+        if (canAsk) prefs.edit { putBoolean(askedKey, true) }
+        return canAsk
+    }
+
+    /** Asks for the next thing that is missing. */
+    private fun askForWifiNames() {
+        val fine = Manifest.permission.ACCESS_FINE_LOCATION
+        val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION
+        when {
+            !isGranted(fine) && canAsk(fine, KEY_ASKED_LOCATION) ->
+                askForLocation.launch(arrayOf(fine, Manifest.permission.ACCESS_COARSE_LOCATION))
+            isGranted(fine) && !isGranted(background) && canAsk(background, KEY_ASKED_BACKGROUND_LOCATION) ->
+                askForBackgroundLocation.launch(background)
+            !isGranted(fine) || !isGranted(background) -> startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            )
+            !getSystemService(LocationManager::class.java).isLocationEnabled ->
+                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
         }
     }
 
@@ -162,5 +204,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val KEY_SETUP_DONE = "done"
         const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
+        const val KEY_ASKED_LOCATION = "asked_location"
+        const val KEY_ASKED_BACKGROUND_LOCATION = "asked_background_location"
     }
 }

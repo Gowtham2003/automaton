@@ -12,6 +12,13 @@ sealed class Trigger {
         override val typeName    = "Network change"
     }
 
+    /** An empty [ssid] means any Wi-Fi network, which works without location access. */
+    data class Wifi(val ssid: String, val connected: Boolean) : Trigger() {
+        val network get() = ssid.ifEmpty { "Wi-Fi" }
+        override val displayName = if (connected) "Connected to $network" else "Disconnected from $network"
+        override val typeName    = "Wi-Fi network"
+    }
+
     data class DailyTime(val hour: Int, val minute: Int) : Trigger() {
         override val displayName = "%02d:%02d daily".format(hour, minute)
         override val typeName    = "Time of day"
@@ -53,6 +60,7 @@ val INTERVALS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720)
 /** Display-ordered list of one representative per trigger type, used by the type picker. */
 val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.NetworkChange,
+    Trigger.Wifi("", connected = true),
     Trigger.DailyTime(8, 0),
     Trigger.Interval(60),
     Trigger.BatteryLevel(20, BatteryCondition.BELOW),

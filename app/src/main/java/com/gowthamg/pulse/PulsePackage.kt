@@ -83,7 +83,7 @@ class PulsePackage(
 
         /**
          * A package of [automation] to share, described by [info]. Leaves out the user's setting
-         * values. Throws [InvalidPackageException] if it couldn't be installed again.
+         * values and Wi-Fi names. Throws [InvalidPackageException] if it couldn't be installed again.
          */
         fun write(automation: Automation, info: PluginInfo, permissions: Permissions): ByteArray {
             val manifest = JSONObject()
@@ -209,6 +209,8 @@ class PulsePackage(
 
         private fun triggerJson(trigger: Trigger): JSONObject = when (trigger) {
             is Trigger.NetworkChange -> JSONObject().put("type", "network")
+            // Without the name, which can reveal where the user lives
+            is Trigger.Wifi -> JSONObject().put("type", "wifi").put("connected", trigger.connected)
             is Trigger.DailyTime ->
                 JSONObject().put("type", "dailyTime").put("hour", trigger.hour).put("minute", trigger.minute)
             is Trigger.Interval -> JSONObject().put("type", "interval").put("minutes", trigger.minutes)
@@ -220,6 +222,13 @@ class PulsePackage(
 
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
             "network" -> Trigger.NetworkChange
+            "wifi" -> {
+                val ssid = json.optionalString("ssid")
+                require(ssid.length <= 32 && ssid.none { it.isISOControl() }) {
+                    "\"ssid\" must be one line of at most 32 characters"
+                }
+                Trigger.Wifi(ssid, json.requireBoolean("connected"))
+            }
             "dailyTime" -> Trigger.DailyTime(json.requireInt("hour", 0..23), json.requireInt("minute", 0..59))
             "interval" -> Trigger.Interval(json.requireInt("minutes"))
             "battery" -> {
@@ -228,13 +237,14 @@ class PulsePackage(
                 requireNotNull(condition) { "Unknown battery condition: $label" }
                 Trigger.BatteryLevel(json.requireInt("threshold", 1..99), condition)
             }
-            "charger" -> Trigger.Charger(
-                requireNotNull(json.opt("connected") as? Boolean) { "\"connected\" must be true or false" }
-            )
+            "charger" -> Trigger.Charger(json.requireBoolean("connected"))
             else -> throw IllegalArgumentException("Unknown trigger type: $type")
         }
 
         private fun JSONObject.optionalString(key: String) = if (has(key)) requireString(key).trim() else ""
+
+        private fun JSONObject.requireBoolean(key: String): Boolean =
+            requireNotNull(opt(key) as? Boolean) { "\"$key\" must be true or false" }
 
         /** Android's getInt accepts text and rounds fractions; this doesn't. */
         private fun JSONObject.requireInt(key: String, range: IntRange = 0..Int.MAX_VALUE): Int {

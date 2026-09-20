@@ -74,6 +74,8 @@ val SCRIPT_EXAMPLES = listOf(
             console.log('Started by hand, so there is no trigger data');
         } else if ('type' in data) {
             notify('Network changed', 'Now on: ' + data.type);
+        } else if ('ssid' in data) {
+            notify('Wi-Fi', event);
         } else if ('threshold' in data) {
             notify('Battery', data.level + '% is ' + data.condition + ' ' + data.threshold + '%');
         } else if ('level' in data) {
@@ -114,6 +116,7 @@ private val CONTEXT_VALUES = listOf(
         "context.data",
         "Details from the trigger, empty for \"manual\":\n" +
             "• Network: type, connected\n" +
+            "• Wi-Fi: ssid (the name you entered, empty for any network), connected\n" +
             "• Daily time: hour, minute\n" +
             "• Repeat: minutes\n" +
             "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +

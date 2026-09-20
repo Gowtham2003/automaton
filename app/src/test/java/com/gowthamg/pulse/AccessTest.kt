@@ -25,6 +25,13 @@ class AccessTest {
         assertNull(listOf(network).neededAccess(missing))
     }
 
+    @Test fun locationIsOnlyNeededToRecogniseANamedNetwork() {
+        val missing = setOf(Access.WIFI_NAMES)
+        val home = network.copy(triggers = listOf(Trigger.Wifi("Home", connected = true)))
+        assertEquals(Access.WIFI_NAMES, listOf(home).neededAccess(missing))
+        assertNull(listOf(network, network.copy(triggers = listOf(Trigger.Wifi("", true)))).neededAccess(missing))
+    }
+
     @Test fun notificationsAreOnlyNeededByAutomationsThatShowThem() {
         val missing = setOf(Access.NOTIFICATIONS)
         assertEquals(Access.NOTIFICATIONS, listOf(notifying).neededAccess(missing))
