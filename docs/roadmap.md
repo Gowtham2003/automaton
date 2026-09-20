@@ -1,0 +1,20 @@
+# Roadmap
+
+## Not tested yet
+
+Unit tests cover the decisions behind most of these, but nobody has seen them work on a phone. Remove a line once it has been checked.
+
+- Any trigger after hours with the screen off, including later runs of a repeat trigger. Phones such as Xiaomi's often stop background apps, so check this first.
+- Wi-Fi: the "any network" option, and moving directly from one network to another.
+- Wi-Fi names on Android 10 and 11, which are read in a different way (`WifiManager.connectionInfo`).
+- Refusing a permission: battery, notifications or location.
+- Charger: plugging in a real cable. Only a simulated battery state was used.
+- The instrumented test `chargerFiresOncePerSettledChange`, which compiles but has not been run.
+
+## Before publishing
+
+Suggested, not decided:
+
+- F-Droid: a licence, a README and a release build.
+- Google Play, if it is ever used: all-the-time location gets a strict review. A Play version could offer only "any network" and drop the location permissions.
+- Keep `.idea/deploymentTargetSelector.xml` out of commits, because Android Studio writes the connected phone's serial number into it.
