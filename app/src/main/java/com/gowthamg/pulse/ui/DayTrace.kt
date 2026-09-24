@@ -158,7 +158,8 @@ private fun todaySummary(today: List<RunRecord>): String {
 private fun nextSummary(enabled: List<Automation>, now: Long, day: LongRange): String? {
     val (automation, at) = enabled.mapNotNull { a -> nextAlarm(a.triggers, now)?.let { a to it } }
         .minByOrNull { it.second }
-        ?: return if (enabled.isEmpty()) null else "Waiting for something to happen"
+        // Nothing to wait for if the user starts them all
+        ?: return if (enabled.all { a -> a.triggers.all { it is Trigger.Manual } }) null else "Waiting for something to happen"
     return "${automation.name} runs ${if (at < day.last) "at" else "tomorrow at"} ${timeOfDay(at)}"
 }
 

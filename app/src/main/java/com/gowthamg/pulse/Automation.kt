@@ -7,6 +7,12 @@ sealed class Trigger {
     abstract val displayName: String
     abstract val typeName: String
 
+    /** Only runs when the user starts it, which works for every automation; this is for those with nothing else. */
+    object Manual : Trigger() {
+        override val displayName = "manual"
+        override val typeName    = "Manual"
+    }
+
     object NetworkChange : Trigger() {
         override val displayName = "Network Change"
         override val typeName    = "Network change"
@@ -59,6 +65,7 @@ val INTERVALS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720)
 
 /** Display-ordered list of one representative per trigger type, used by the type picker. */
 val TRIGGER_TYPES: List<Trigger> = listOf(
+    Trigger.Manual,
     Trigger.NetworkChange,
     Trigger.Wifi("", connected = true),
     Trigger.DailyTime(8, 0),
@@ -82,7 +89,9 @@ data class Automation(
     /** Null for automations written in the app and for edited copies of a plugin. */
     val plugin: PluginInfo? = null,
     /** How the user last exported this automation, so that the next version gets the same ID. */
-    val exportedAs: PluginInfo? = null
+    val exportedAs: PluginInfo? = null,
+    /** The Quick Settings tile that runs this, from [Tiles.SLOTS], or null. No two automations share one. */
+    val tileSlot: Int? = null
 ) {
     init {
         require(plugin == null || permissions != null) { "A plugin must have permissions" }

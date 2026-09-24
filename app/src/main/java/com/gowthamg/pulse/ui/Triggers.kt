@@ -24,6 +24,7 @@ import java.util.Calendar
 
 private val Trigger.icon: ImageVector
     get() = when (this) {
+        is Trigger.Manual -> PulseIcons.Tap
         is Trigger.NetworkChange -> PulseIcons.Wifi
         is Trigger.Wifi -> PulseIcons.Router
         is Trigger.DailyTime -> PulseIcons.Clock
@@ -35,6 +36,7 @@ private val Trigger.icon: ImageVector
 internal val Trigger.colors: TriggerColors
     @Composable get() = LocalTriggerPalette.current.let {
         when (this) {
+            is Trigger.Manual -> it.manual
             is Trigger.NetworkChange -> it.network
             is Trigger.Wifi -> it.wifi
             is Trigger.DailyTime -> it.time
@@ -82,6 +84,7 @@ internal fun TriggerRow(trigger: Trigger) {
 /** For example "When the battery is below 20%". */
 @Composable
 internal fun Trigger.sentence(): String = when (this) {
+    is Trigger.Manual -> "When you start it"
     is Trigger.NetworkChange -> "When the network changes"
     is Trigger.Wifi -> if (connected) "When connected to $network" else "When disconnected from $network"
     is Trigger.DailyTime -> "Every day at ${timeOfDay(hour, minute)}"

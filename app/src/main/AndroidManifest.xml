@@ -40,6 +40,63 @@
                 android:value="Continuously monitors device state (network, battery, time of day) to run automation scripts the user has created and enabled."/>
         </service>
 
+        <!-- Quick Settings tiles, enabled by Tiles.enableOnly when an automation is assigned to one -->
+        <service
+            android:name=".TileService1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="Pulse 1"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name=".TileService2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="Pulse 2"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name=".TileService3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="Pulse 3"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name=".TileService4"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="Pulse 4"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name=".TileService5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="Pulse 5"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".AlarmReceiver"
             android:exported="false">
@@ -70,6 +127,10 @@
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Long press on a tile -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/>
             </intent-filter>
         </activity>
     </application>

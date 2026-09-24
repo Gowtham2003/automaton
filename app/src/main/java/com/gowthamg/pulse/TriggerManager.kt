@@ -64,6 +64,7 @@ class TriggerManager(
     private val store = AutomationStore(context)
     private val runLogStore = RunLogStore(context)
     private val secretBox = SecretBox()
+    private var isLoaded = false
 
     // Network: null while the callback isn't registered
     private var networkChanges: ChangeDetector<String>? = null
@@ -92,11 +93,13 @@ class TriggerManager(
             val saved = store.load()
             StorageStore.migrateShared(context, saved.map { it.id } + StorageStore.EDITOR)
             automations.addAll(saved)
+            isLoaded = true
             automations.forEach { primeBattery(it) }
             if (saved.isNotEmpty()) syncTriggers()
             // An automation may already have run and logged while this was loading
             val known = runLogs.map { it.id }.toSet()
             runLogs.addAll(runLogStore.load().filter { it.id !in known })
+            showInTiles()
         }
     }
 
@@ -151,6 +154,28 @@ class TriggerManager(
     /** Works for disabled automations too. */
     fun runNow(automation: Automation) = fireAutomation(automation, EVENT_MANUAL, JSONObject())
 
+    /** For a tap outside the app: does nothing if the automation is turned off or already running. */
+    fun runById(id: String) {
+        launchAwake(LOAD_WAKE_MS) {
+            val automation = find(id)
+            if (automation == null || !automation.enabled || id in runningIds) return@launchAwake
+            runNow(automation)
+        }
+    }
+
+    /** The service may have just been created and not finished loading, so this falls back to the store. */
+    private suspend fun find(id: String): Automation? =
+        automations.firstOrNull { it.id == id } ?: store.load().firstOrNull { it.id == id }
+
+    /** Assigns a Quick Settings tile and returns its slot, or null if they are all in use. */
+    fun addTile(automation: Automation): Int? {
+        val slot = automation.tileSlot ?: freeTileSlot(automations) ?: return null
+        update(automation.copy(tileSlot = slot))
+        return slot
+    }
+
+    fun removeTile(automation: Automation) = update(automation.copy(tileSlot = null))
+
     fun runInPlayground(code: String) {
         if (isPlaygroundRunning) return
         isPlaygroundRunning = true
@@ -164,6 +189,7 @@ class TriggerManager(
     }
 
     fun close() {
+        Tiles.states.value = null
         if (networkChanges != null) unregisterNetworkCallback()
         unregisterWifiCallback()
         if (batteryReceiverRegistered) unregisterBatteryReceiver()
@@ -180,6 +206,12 @@ class TriggerManager(
         syncAlarms()
         syncCharger()
         syncBatteryReceiver()
+        Tiles.enableOnly(context, automations.mapNotNull { it.tileSlot }.toSet())
+        showInTiles()
+    }
+
+    private fun showInTiles() {
+        if (isLoaded) Tiles.states.value = tileStates(automations, runningIds, runLogs)
     }
 
     private fun syncNetworkCallback() {
@@ -252,8 +284,7 @@ class TriggerManager(
 
     fun fireAlarmById(id: String) {
         launchAwake(LOAD_WAKE_MS) {
-            val automation = automations.firstOrNull { it.id == id }
-                ?: store.load().firstOrNull { it.id == id }
+            val automation = find(id)
             if (automation == null || !automation.enabled) return@launchAwake
             val trigger = dueTrigger(automation.triggers, System.currentTimeMillis()) ?: return@launchAwake
             val data = JSONObject()
@@ -511,6 +542,7 @@ class TriggerManager(
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
             runningIds.add(automation.id)
+            showInTiles()
             val lines = try {
                 runAutomation(automation, contextJson)
             } finally {
@@ -529,6 +561,7 @@ class TriggerManager(
             )
             runLogs.add(0, record)
             if (runLogs.size > RunLogStore.CAPACITY) runLogs.removeAt(runLogs.lastIndex)
+            showInTiles()
             scope.launch { runLogStore.append(record) }
             onAutomationRan?.invoke(automation.name)
         }
@@ -645,7 +678,7 @@ class TriggerManager(
     private fun errorLines(msg: String) = listOf(JsBridge.OutputLine(msg, true))
 
     companion object {
-        private const val EVENT_MANUAL = "manual"
+        private val EVENT_MANUAL = Trigger.Manual.displayName
         private const val NETWORK_SETTLE_MS = 2_000L
         private const val CHARGER_SETTLE_MS = 2_000L
         private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L

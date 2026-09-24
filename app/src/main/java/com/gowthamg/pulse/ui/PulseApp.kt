@@ -1,5 +1,6 @@
 package com.gowthamg.pulse.ui
 
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,7 +33,9 @@ import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.OfficialPlugins
 import com.gowthamg.pulse.PluginImport
 import com.gowthamg.pulse.PulsePackage
+import com.gowthamg.pulse.Tiles
 import com.gowthamg.pulse.TriggerManager
+import com.gowthamg.pulse.freeTileSlot
 import com.gowthamg.pulse.missingSettings
 import com.gowthamg.pulse.updatedTo
 import java.util.UUID
@@ -149,6 +152,14 @@ fun PulseApp(
                         automation = automation,
                         runs = triggerManager.runLogs.filter { it.automationId == route.id },
                         isRunning = route.id in triggerManager.runningIds,
+                        hasFreeTile = freeTileSlot(triggerManager.automations) != null,
+                        onAddTile = {
+                            val slot = triggerManager.addTile(automation)
+                            if (slot != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                Tiles.requestAdd(context, slot, automation.name)
+                            }
+                        },
+                        onRemoveTile = { triggerManager.removeTile(automation) },
                         onToggle = { toggle(automation) },
                         onRunNow = { triggerManager.runNow(automation) },
                         onEdit = { navigator.open(EditAutomationRoute(route.id)) },
@@ -158,7 +169,8 @@ fun PulseApp(
                                 id = UUID.randomUUID().toString(),
                                 name = "${automation.name} (copy)",
                                 enabled = false,
-                                plugin = null
+                                plugin = null,
+                                tileSlot = null
                             )
                             triggerManager.add(copy)
                             navigator.goBack()

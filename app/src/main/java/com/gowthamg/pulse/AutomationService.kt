@@ -60,6 +60,7 @@ class AutomationService : Service() {
         when (intent?.action) {
             ACTION_FIRE_DAILY_TIME ->
                 intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.fireAlarmById(it) }
+            ACTION_RUN -> intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.runById(it) }
             // No-op on a freshly created service, which schedules its alarms once loaded
             ACTION_RESYNC_ALARMS -> triggerManager.syncAlarms()
         }
@@ -135,6 +136,7 @@ class AutomationService : Service() {
     companion object {
         const val ACTION_FIRE_DAILY_TIME = "com.gowthamg.pulse.ACTION_FIRE_DAILY_TIME"
         const val ACTION_RESYNC_ALARMS   = "com.gowthamg.pulse.ACTION_RESYNC_ALARMS"
+        const val ACTION_RUN             = "com.gowthamg.pulse.ACTION_RUN"
         const val EXTRA_AUTOMATION_ID    = "automation_id"
 
         private const val CHANNEL_ID = "pulse_automations"

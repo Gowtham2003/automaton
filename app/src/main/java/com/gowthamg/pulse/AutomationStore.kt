@@ -55,6 +55,7 @@ object AutomationJson {
         .put("settingValues", JSONObject(settingValues))
         .putOpt("plugin", plugin?.toJson())
         .putOpt("exportedAs", exportedAs?.toJson())
+        .putOpt("tileSlot", tileSlot)
 
     private fun PluginInfo.toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -66,6 +67,7 @@ object AutomationJson {
         .put("official", official)
 
     private fun Trigger.toJson(): JSONObject = when (this) {
+        is Trigger.Manual       -> JSONObject().put("type", "Manual")
         is Trigger.NetworkChange -> JSONObject().put("type", "NetworkChange")
         is Trigger.Wifi         -> JSONObject().put("type", "Wifi")
                                                .put("ssid", ssid)
@@ -98,7 +100,8 @@ object AutomationJson {
                 }
             } ?: emptyMap(),
             plugin = if (has("plugin")) getJSONObject("plugin").toPluginInfo() else null,
-            exportedAs = optJSONObject("exportedAs")?.toPluginInfo()
+            exportedAs = optJSONObject("exportedAs")?.toPluginInfo(),
+            tileSlot = optInt("tileSlot").takeIf { it in Tiles.SLOTS }
         )
     }.getOrNull()
 
@@ -118,6 +121,7 @@ object AutomationJson {
             ?: listOf(getJSONObject("trigger"))
 
     private fun JSONObject.toTrigger(): Trigger? = when (optString("type")) {
+        "Manual"        -> Trigger.Manual
         "NetworkChange" -> Trigger.NetworkChange
         "Wifi"          -> Trigger.Wifi(getString("ssid"), getBoolean("connected"))
         "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"))

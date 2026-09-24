@@ -55,6 +55,7 @@ import com.gowthamg.pulse.PluginInfo
 import com.gowthamg.pulse.RunRecord
 import com.gowthamg.pulse.Setting
 import com.gowthamg.pulse.SettingType
+import com.gowthamg.pulse.Tiles
 import com.gowthamg.pulse.Trigger
 import com.gowthamg.pulse.missingSettings
 import com.gowthamg.pulse.nextAlarm
@@ -69,6 +70,9 @@ fun AutomationScreen(
     automation: Automation,
     runs: List<RunRecord>,
     isRunning: Boolean,
+    hasFreeTile: Boolean,
+    onAddTile: () -> Unit,
+    onRemoveTile: () -> Unit,
     onToggle: () -> Unit,
     onRunNow: () -> Unit,
     onEdit: () -> Unit,
@@ -194,6 +198,8 @@ fun AutomationScreen(
             SectionTitle("Runs when")
             automation.triggers.forEach { TriggerRow(it) }
 
+            TileSection(automation.tileSlot, hasFreeTile, onAddTile, onRemoveTile)
+
             if (automation.settings.isNotEmpty()) {
                 SectionTitle("Settings")
                 automation.settings.forEach { setting ->
@@ -229,6 +235,27 @@ fun AutomationScreen(
 
             ScriptSection(automation.script)
         }
+    }
+}
+
+@Composable
+private fun TileSection(slot: Int?, hasFreeTile: Boolean, onAdd: () -> Unit, onRemove: () -> Unit) {
+    SectionTitle("Quick Settings")
+    when {
+        slot != null -> {
+            SecondaryText(
+                "Tap its tile to run it while it's turned on. If you don't see the tile, edit your Quick Settings " +
+                    "panel and add \"${Tiles.label(slot)}\"."
+            )
+            OutlinedButton(onClick = onRemove) { Text("Remove tile") }
+        }
+        hasFreeTile -> {
+            SecondaryText("Run it from the panel you pull down from the top of the screen.")
+            OutlinedButton(onClick = onAdd) { Text("Add tile") }
+        }
+        else -> SecondaryText(
+            "All ${Tiles.SLOTS.last} tiles are in use. Remove one from another automation to use it here."
+        )
     }
 }
 

@@ -84,6 +84,7 @@ object PanelColors {
 class TriggerColors(val container: Color, val content: Color)
 
 internal class TriggerPalette(
+    val manual: TriggerColors,
     val time: TriggerColors,
     val repeat: TriggerColors,
     val network: TriggerColors,
@@ -93,6 +94,7 @@ internal class TriggerPalette(
 )
 
 internal val LightTriggers = TriggerPalette(
+    manual = TriggerColors(Color(0xFFB5ECEF), Color(0xFF00383C)),
     time = TriggerColors(Color(0xFFFFDF9E), Color(0xFF4D3500)),
     repeat = TriggerColors(Color(0xFFFFD7EC), Color(0xFF5E1240)),
     network = TriggerColors(Color(0xFFC9E2FF), Color(0xFF0B3560)),
@@ -102,6 +104,7 @@ internal val LightTriggers = TriggerPalette(
 )
 
 internal val DarkTriggers = TriggerPalette(
+    manual = TriggerColors(Color(0xFF0B5157), Color(0xFFB5ECEF)),
     time = TriggerColors(Color(0xFF5A4200), Color(0xFFFFDF9E)),
     repeat = TriggerColors(Color(0xFF6E2850), Color(0xFFFFD7EC)),
     network = TriggerColors(Color(0xFF1D4470), Color(0xFFCFE4FF)),

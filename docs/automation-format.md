@@ -86,6 +86,7 @@ A package can come from anyone, so Pulse:
 
 | `type` | Fields | `context.data` |
 |---|---|---|
+| `manual` | none. For automations that only run when the user starts them | empty |
 | `network` | none | `type`, `connected` |
 | `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `ssid` (empty for any network), `connected` |
 | `dailyTime` | `hour`, `minute` | `hour`, `minute` |
@@ -93,7 +94,7 @@ A package can come from anyone, so Pulse:
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
 | `charger` | `connected` (`true` when plugged in, `false` when unplugged) | `connected`, `level` |
 
-With "Run now", `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
+The user can start any automation with "Run now" or a Quick Settings tile, whatever its triggers. Then `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
 
 These are defaults: the user can change times, thresholds and network names after installing. Recognising a Wi-Fi network by name needs location access, so leave out `ssid` unless the plugin is for one well-known network, such as `eduroam`. New trigger types are added to this table.
 

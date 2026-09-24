@@ -208,6 +208,7 @@ class PulsePackage(
         }
 
         private fun triggerJson(trigger: Trigger): JSONObject = when (trigger) {
+            is Trigger.Manual -> JSONObject().put("type", "manual")
             is Trigger.NetworkChange -> JSONObject().put("type", "network")
             // Without the name, which can reveal where the user lives
             is Trigger.Wifi -> JSONObject().put("type", "wifi").put("connected", trigger.connected)
@@ -221,6 +222,7 @@ class PulsePackage(
         }
 
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
+            "manual" -> Trigger.Manual
             "network" -> Trigger.NetworkChange
             "wifi" -> {
                 val ssid = json.optionalString("ssid")
