@@ -92,7 +92,7 @@ private class HelpEntry(val code: String, val description: String)
 private val FUNCTIONS = listOf(
     HelpEntry("console.log(text)", "Adds a line to the output. Use JSON.stringify(value) to print an object."),
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
-    HelpEntry("toast(text)", "Shows a short message on screen while Pulse is open."),
+    HelpEntry("toast(text)", "Shows a short message on screen if you started the script or Pulse is open. Otherwise it only appears in Pulse's own notification."),
     HelpEntry("notify(title, text)", "Shows a notification."),
     HelpEntry("vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time."),
     HelpEntry("await sleep(ms)", "Waits. A script can run for 5 minutes in total."),

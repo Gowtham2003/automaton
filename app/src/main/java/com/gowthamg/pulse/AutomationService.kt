@@ -38,9 +38,10 @@ class AutomationService : Service() {
             context = this,
             scope = serviceScope,
             isAppForeground = { isAppForeground },
-            onToast = { msg ->
+            onToast = { msg, byUser ->
                 serviceScope.launch(Dispatchers.Main) {
-                    if (isAppForeground) {
+                    // Outside the app, Android only shows toasts if notifications are allowed
+                    if (isAppForeground || byUser) {
                         Toast.makeText(this@AutomationService, msg, Toast.LENGTH_SHORT).show()
                     } else {
                         updateNotification(msg)

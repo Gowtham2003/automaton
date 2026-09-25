@@ -45,7 +45,8 @@ class TriggerManager(
     private val context: Context,
     private val scope: CoroutineScope,
     private val isAppForeground: () -> Boolean = { true },
-    private val onToast: ((String) -> Unit)? = null,
+    /** `byUser` if it's about something the user just did, so they should see it even outside the app. */
+    private val onToast: ((msg: String, byUser: Boolean) -> Unit)? = null,
     private val onNotify: ((title: String, body: String) -> Unit)? = null,
     private val onAutomationRan: ((name: String) -> Unit)? = null
 ) {
@@ -146,7 +147,7 @@ class TriggerManager(
                 val encrypted = withContext(Dispatchers.IO) { secrets.mapValues { secretBox.encrypt(it.value) } }
                 apply(automation.copy(settingValues = automation.settingValues + encrypted))
             } catch (e: GeneralSecurityException) {
-                onToast?.invoke("Couldn't save: ${e.message}")
+                onToast?.invoke("Couldn't save: ${e.message}", true)
             }
         }
     }
@@ -564,6 +565,10 @@ class TriggerManager(
             showInTiles()
             scope.launch { runLogStore.append(record) }
             onAutomationRan?.invoke(automation.name)
+            // In the app, the screen already shows the result
+            if (event == EVENT_MANUAL && !isAppForeground()) {
+                lines.firstOrNull { it.isError }?.let { onToast?.invoke(failureMessage(automation.name, it.text), true) }
+            }
         }
     }
 
@@ -622,7 +627,11 @@ class TriggerManager(
         return try {
             val (sandbox, isolate) = openIsolate()
             isolate.use {
-                val bridge = JsBridge(context, scope, onToast, onNotify, StorageStore(context, storageOwner), permissions)
+                val byUser = ctx.optString("event") == EVENT_MANUAL
+                val bridge = JsBridge(
+                    context, scope, onToast?.let { show -> { msg -> show(msg, byUser) } }, onNotify,
+                    StorageStore(context, storageOwner), permissions
+                )
 
                 if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
                     return@use errorLines("MessagePort not supported on this device")

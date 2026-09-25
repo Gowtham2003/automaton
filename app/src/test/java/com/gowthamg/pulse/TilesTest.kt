@@ -45,6 +45,12 @@ class TilesTest {
     }
 
     @Test
+    fun failureMessageIsOneLine() {
+        assertEquals("Lights failed: No route", failureMessage("Lights", "\nNo route\n  at main.js:1"))
+        assertEquals("Lights failed: ", failureMessage("Lights", ""))
+    }
+
+    @Test
     fun findsTheFirstFreeTile() {
         assertEquals(1, freeTileSlot(listOf(lights)))
         assertEquals(3, freeTileSlot(listOf(lights, lights.copy(tileSlot = 1))))

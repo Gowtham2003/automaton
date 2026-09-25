@@ -141,6 +141,9 @@ fun ssidName(raw: String?): String = when {
     else -> raw
 }
 
+/** Short enough for a toast, which Android cuts off after two lines. */
+fun failureMessage(name: String, error: String): String = "$name failed: ${error.trim().lineSequence().first()}"
+
 /** Network type as exposed to scripts; null means no network. */
 fun networkTypeOf(caps: NetworkCapabilities?): String = when {
     caps == null -> "none"
