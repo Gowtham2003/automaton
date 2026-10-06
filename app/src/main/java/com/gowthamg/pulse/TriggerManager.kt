@@ -94,13 +94,13 @@ class TriggerManager(
             val saved = store.load()
             StorageStore.migrateShared(context, saved.map { it.id } + StorageStore.EDITOR)
             automations.addAll(saved)
-            isLoaded = true
             automations.forEach { primeBattery(it) }
             if (saved.isNotEmpty()) syncTriggers()
             // An automation may already have run and logged while this was loading
             val known = runLogs.map { it.id }.toSet()
             runLogs.addAll(runLogStore.load().filter { it.id !in known })
-            showInTiles()
+            isLoaded = true
+            publishStates()
         }
     }
 
@@ -190,7 +190,7 @@ class TriggerManager(
     }
 
     fun close() {
-        Tiles.states.value = null
+        RunStates.current.value = null
         if (networkChanges != null) unregisterNetworkCallback()
         unregisterWifiCallback()
         if (batteryReceiverRegistered) unregisterBatteryReceiver()
@@ -208,11 +208,12 @@ class TriggerManager(
         syncCharger()
         syncBatteryReceiver()
         Tiles.enableOnly(context, automations.mapNotNull { it.tileSlot }.toSet())
-        showInTiles()
+        publishStates()
     }
 
-    private fun showInTiles() {
-        if (isLoaded) Tiles.states.value = tileStates(automations, runningIds, runLogs)
+    /** Shows the current state in tiles and widgets. */
+    private fun publishStates() {
+        if (isLoaded) RunStates.current.value = runStates(automations, runningIds, runLogs)
     }
 
     private fun syncNetworkCallback() {
@@ -543,7 +544,7 @@ class TriggerManager(
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
             runningIds.add(automation.id)
-            showInTiles()
+            publishStates()
             val lines = try {
                 runAutomation(automation, contextJson)
             } finally {
@@ -562,7 +563,7 @@ class TriggerManager(
             )
             runLogs.add(0, record)
             if (runLogs.size > RunLogStore.CAPACITY) runLogs.removeAt(runLogs.lastIndex)
-            showInTiles()
+            publishStates()
             scope.launch { runLogStore.append(record) }
             onAutomationRan?.invoke(automation.name)
             // In the app, the screen already shows the result

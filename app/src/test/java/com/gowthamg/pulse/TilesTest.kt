@@ -15,23 +15,26 @@ class TilesTest {
         automation: Automation = lights,
         running: List<String> = emptyList(),
         runs: List<RunRecord> = emptyList()
-    ) = tileStates(listOf(automation), running, runs).getValue(2)
+    ) = runStates(listOf(automation), running, runs).single()
 
-    private fun run(success: Boolean) = RunRecord(
-        automationId = "lights", automationName = "Lights", triggeredAt = 0, success = success, output = ""
+    private fun run(success: Boolean, at: Long = 0, id: String = "lights") = RunRecord(
+        automationId = id, automationName = "Lights", triggeredAt = at, success = success, output = ""
     )
 
     @Test
-    fun onlyAutomationsWithATileAreShown() {
-        assertEquals(setOf(2), tileStates(listOf(lights, lights.copy(id = "other", tileSlot = null))).keys)
+    fun usesTheLatestRunOfThatAutomation() {
+        val runs = listOf(run(false, at = 3, id = "other"), run(true, at = 2), run(false, at = 1))
+        assertEquals(2L, state(runs = runs).lastRanAt)
+        assertFalse(state(runs = runs).lastRunFailed)
+        assertEquals(null, state().lastRanAt)
     }
 
     @Test
     fun showsRunningAndTheLatestResult() {
-        assertEquals("Tap to run", state().subtitle)
+        assertEquals("Tap to run", state().tileSubtitle)
         assertTrue(state(running = listOf("lights")).isRunning)
-        assertEquals("Last run failed", state(runs = listOf(run(false), run(true))).subtitle)
-        assertEquals("Tap to run", state(runs = listOf(run(true), run(false))).subtitle)
+        assertEquals("Last run failed", state(runs = listOf(run(false), run(true))).tileSubtitle)
+        assertEquals("Tap to run", state(runs = listOf(run(true), run(false))).tileSubtitle)
     }
 
     @Test

@@ -96,6 +96,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
     testImplementation(libs.junit)
     testImplementation(libs.json)  // android.jar only has throwing stubs for org.json
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -11,10 +11,14 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - Charger: plugging in a real cable. Only a simulated battery state was used.
 - The instrumented test `chargerFiresOncePerSettledChange`, which compiles but has not been run.
 - Quick Settings tiles: a tap while the phone is locked, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14), which doesn't show the subtitle ("Off", "Last run failed").
+- The home screen widget: dark theme, resizing, a restart of the phone, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14).
 
 ## Next
 
-- A home screen widget: a list of chosen automations, each with a run button and its last result.
+Ideas for more ways to start an automation:
+
+- App icon shortcuts, shown by a long press on the Pulse icon.
+- "Share to Pulse" from other apps, with the shared text or link in `context.data`.
 
 ## Before publishing
 

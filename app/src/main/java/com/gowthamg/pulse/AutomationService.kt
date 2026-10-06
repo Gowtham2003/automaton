@@ -5,17 +5,20 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.widget.Toast
+import androidx.glance.appwidget.updateAll
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 class AutomationService : Service() {
@@ -55,6 +58,9 @@ class AutomationService : Service() {
         )
         createNotificationChannels()
         updateNotification()
+        serviceScope.launch {
+            RunStates.current.filterNotNull().collect { RunWidget().updateAll(this@AutomationService) }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -146,5 +152,10 @@ class AutomationService : Service() {
         private val notifyCounter = AtomicInteger(100)
 
         @Volatile var isAppForeground = false
+
+        /** Start it as a foreground service to run an automation the user tapped outside the app. */
+        fun runIntent(context: Context, automationId: String): Intent = Intent(context, AutomationService::class.java)
+            .setAction(ACTION_RUN)
+            .putExtra(EXTRA_AUTOMATION_ID, automationId)
     }
 }

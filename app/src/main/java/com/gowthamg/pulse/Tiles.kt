@@ -18,40 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-/** What a Quick Settings tile shows. */
-data class TileState(
-    val automationId: String,
-    val name: String,
-    /** Turned on and set up, so a tap can run it. */
-    val canRun: Boolean,
-    val isRunning: Boolean,
-    val subtitle: String
-)
-
-fun tileStates(
-    automations: List<Automation>,
-    runningIds: Collection<String> = emptyList(),
-    runs: List<RunRecord> = emptyList()
-): Map<Int, TileState> = automations.filter { it.tileSlot != null }.associate { automation ->
-    val isRunning = automation.id in runningIds
-    val needsSetup = automation.missingSettings().isNotEmpty()
-    automation.tileSlot!! to TileState(
-        automationId = automation.id,
-        name = automation.name,
-        canRun = automation.enabled && !needsSetup,
-        isRunning = isRunning,
-        subtitle = when {
-            isRunning -> "Running…"
-            needsSetup -> "Needs setup"
-            !automation.enabled -> "Off"
-            runs.firstOrNull { it.automationId == automation.id }?.success == false -> "Last run failed"
-            else -> "Tap to run"
-        }
-    )
-}
+val RunState.tileSubtitle get() = status ?: if (lastRunFailed) "Last run failed" else "Tap to run"
 
 /** The first tile not in use, or null if there are none left. */
 fun freeTileSlot(automations: List<Automation>): Int? =
@@ -64,9 +33,6 @@ object Tiles {
         TileService4::class.java, TileService5::class.java
     )
     val SLOTS = 1..SERVICES.size
-
-    /** By slot; set by [TriggerManager]. Null while it isn't running or is still loading. */
-    val states = MutableStateFlow<Map<Int, TileState>?>(null)
 
     /** The tile's name in the manifest, which Android shows until the tile has been added. */
     fun label(slot: Int) = "Pulse $slot"
@@ -106,7 +72,7 @@ abstract class AutomationTileService(private val slot: Int) : TileService() {
     override fun onStartListening() {
         updates?.cancel()
         updates = scope.launch {
-            Tiles.states.collect { show((it ?: load())[slot]) }
+            RunStates.current.collect { show(find(it)) }
         }
     }
 
@@ -121,7 +87,7 @@ abstract class AutomationTileService(private val slot: Int) : TileService() {
 
     override fun onClick() {
         scope.launch {
-            val state = (Tiles.states.value ?: load())[slot]
+            val state = find(RunStates.current.value)
             when {
                 state == null || !state.canRun -> openApp()
                 state.isRunning -> {}
@@ -132,23 +98,20 @@ abstract class AutomationTileService(private val slot: Int) : TileService() {
         }
     }
 
-    /** For when the service that knows the current state isn't running. */
-    private suspend fun load() = tileStates(AutomationStore(this).load())
+    private suspend fun find(states: List<RunState>?): RunState? =
+        (states ?: RunStates.load(this)).firstOrNull { it.tileSlot == slot }
 
-    private fun show(state: TileState?) {
+    private fun show(state: RunState?) {
         val tile = qsTile ?: return
         tile.label = state?.name ?: Tiles.label(slot)
-        tile.subtitle = state?.subtitle ?: "Not in use"
+        tile.subtitle = state?.tileSubtitle ?: "Not in use"
         tile.state = if (state?.isRunning == true) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()
     }
 
     private fun run(automationId: String) {
-        val intent = Intent(this, AutomationService::class.java)
-            .setAction(AutomationService.ACTION_RUN)
-            .putExtra(AutomationService.EXTRA_AUTOMATION_ID, automationId)
         try {
-            startForegroundService(intent)
+            startForegroundService(AutomationService.runIntent(this, automationId))
         } catch (e: IllegalStateException) {
             // Android 12+ can refuse to start the service from the background; opening the app starts it
             Log.w("Pulse", "Couldn't run from a tile", e)

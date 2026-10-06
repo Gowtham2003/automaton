@@ -303,7 +303,7 @@ private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
 
             when (val trigger = draft.trigger) {
                 is Trigger.Manual ->
-                    SecondaryText("Tap Run now to start it. After saving, you can also add it to Quick Settings.")
+                    SecondaryText("Tap Run now to start it. After saving, you can also add it to Quick Settings or a home screen widget.")
                 is Trigger.NetworkChange -> {}
                 is Trigger.Wifi -> WifiFields(trigger) { draft.trigger = it }
                 is Trigger.DailyTime -> DailyTimeField(trigger) { draft.trigger = it }
