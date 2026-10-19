@@ -13,6 +13,12 @@ sealed class Trigger {
         override val typeName    = "Manual"
     }
 
+    /** The user shares text to Pulse from another app and chooses the automation. */
+    object Share : Trigger() {
+        override val displayName = "share"
+        override val typeName    = "Shared to Pulse"
+    }
+
     object NetworkChange : Trigger() {
         override val displayName = "Network Change"
         override val typeName    = "Network change"
@@ -66,6 +72,7 @@ val INTERVALS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720)
 /** Display-ordered list of one representative per trigger type, used by the type picker. */
 val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.Manual,
+    Trigger.Share,
     Trigger.NetworkChange,
     Trigger.Wifi("", connected = true),
     Trigger.DailyTime(8, 0),
@@ -93,6 +100,9 @@ data class Automation(
     /** The Quick Settings tile that runs this, from [Tiles.SLOTS], or null. No two automations share one. */
     val tileSlot: Int? = null
 ) {
+    /** Whether it can be chosen for text shared to Pulse. */
+    val takesShares get() = enabled && Trigger.Share in triggers
+
     init {
         require(plugin == null || permissions != null) { "A plugin must have permissions" }
     }

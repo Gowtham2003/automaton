@@ -159,7 +159,7 @@ private fun nextSummary(enabled: List<Automation>, now: Long, day: LongRange): S
     val (automation, at) = enabled.mapNotNull { a -> nextAlarm(a.triggers, now)?.let { a to it } }
         .minByOrNull { it.second }
         // Nothing to wait for if the user starts them all
-        ?: return if (enabled.all { a -> a.triggers.all { it is Trigger.Manual } }) null else "Waiting for something to happen"
+        ?: return if (enabled.all { a -> a.triggers.all { it is Trigger.Manual || it is Trigger.Share } }) null else "Waiting for something to happen"
     return "${automation.name} runs ${if (at < day.last) "at" else "tomorrow at"} ${timeOfDay(at)}"
 }
 

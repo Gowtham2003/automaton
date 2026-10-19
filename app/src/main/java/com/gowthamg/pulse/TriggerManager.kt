@@ -164,6 +164,14 @@ class TriggerManager(
         }
     }
 
+    /** Unlike [runById], this also runs while an earlier run is in progress, since each share is different. */
+    fun runShared(id: String, text: String, title: String) {
+        launchAwake(LOAD_WAKE_MS) {
+            val automation = find(id)?.takeIf { it.takesShares } ?: return@launchAwake
+            fireAutomation(automation, Trigger.Share.displayName, sharedData(text, title))
+        }
+    }
+
     /** The service may have just been created and not finished loading, so this falls back to the store. */
     private suspend fun find(id: String): Automation? =
         automations.firstOrNull { it.id == id } ?: store.load().firstOrNull { it.id == id }
@@ -208,6 +216,7 @@ class TriggerManager(
         syncCharger()
         syncBatteryReceiver()
         Tiles.enableOnly(context, automations.mapNotNull { it.tileSlot }.toSet())
+        ShareActivity.offer(context, automations.any { it.takesShares })
         publishStates()
     }
 
@@ -567,7 +576,7 @@ class TriggerManager(
             scope.launch { runLogStore.append(record) }
             onAutomationRan?.invoke(automation.name)
             // In the app, the screen already shows the result
-            if (event == EVENT_MANUAL && !isAppForeground()) {
+            if (event in USER_EVENTS && !isAppForeground()) {
                 lines.firstOrNull { it.isError }?.let { onToast?.invoke(failureMessage(automation.name, it.text), true) }
             }
         }
@@ -628,7 +637,7 @@ class TriggerManager(
         return try {
             val (sandbox, isolate) = openIsolate()
             isolate.use {
-                val byUser = ctx.optString("event") == EVENT_MANUAL
+                val byUser = ctx.optString("event") in USER_EVENTS
                 val bridge = JsBridge(
                     context, scope, onToast?.let { show -> { msg -> show(msg, byUser) } }, onNotify,
                     StorageStore(context, storageOwner), permissions
@@ -689,6 +698,9 @@ class TriggerManager(
 
     companion object {
         private val EVENT_MANUAL = Trigger.Manual.displayName
+
+        /** Runs the user just started, so they should see the result. */
+        private val USER_EVENTS = setOf(EVENT_MANUAL, Trigger.Share.displayName)
         private const val NETWORK_SETTLE_MS = 2_000L
         private const val CHARGER_SETTLE_MS = 2_000L
         private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L

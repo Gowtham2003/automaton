@@ -68,6 +68,7 @@ object AutomationJson {
 
     private fun Trigger.toJson(): JSONObject = when (this) {
         is Trigger.Manual       -> JSONObject().put("type", "Manual")
+        is Trigger.Share        -> JSONObject().put("type", "Share")
         is Trigger.NetworkChange -> JSONObject().put("type", "NetworkChange")
         is Trigger.Wifi         -> JSONObject().put("type", "Wifi")
                                                .put("ssid", ssid)
@@ -122,6 +123,7 @@ object AutomationJson {
 
     private fun JSONObject.toTrigger(): Trigger? = when (optString("type")) {
         "Manual"        -> Trigger.Manual
+        "Share"         -> Trigger.Share
         "NetworkChange" -> Trigger.NetworkChange
         "Wifi"          -> Trigger.Wifi(getString("ssid"), getBoolean("connected"))
         "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"))

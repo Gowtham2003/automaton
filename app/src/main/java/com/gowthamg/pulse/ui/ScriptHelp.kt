@@ -66,12 +66,28 @@ val SCRIPT_EXAMPLES = listOf(
         """.trimIndent()
     ),
     ScriptExample(
+        "Collect shared links",
+        "Keeps a list of what you share. Save it as an automation with the Shared to Pulse trigger.",
+        """
+        const { text, url } = context.data;
+        const list = JSON.parse(await storage.get('list') || '[]');
+        if (text) {
+            list.push(url || text);
+            await storage.set('list', JSON.stringify(list));
+            toast('Saved. ' + list.length + ' in the list');
+        }
+        console.log(list.join('\n') || 'Nothing shared yet');
+        """.trimIndent()
+    ),
+    ScriptExample(
         "React to the trigger",
         "Does something different for each kind of trigger. Save it as an automation to see it work.",
         """
         const { event, data } = context;
         if (event === 'manual') {
             console.log('Started by hand, so there is no trigger data');
+        } else if (event === 'share') {
+            notify('Shared to Pulse', data.url || data.text);
         } else if ('type' in data) {
             notify('Network changed', 'Now on: ' + data.type);
         } else if ('ssid' in data) {
@@ -111,10 +127,11 @@ private val FUNCTIONS = listOf(
 )
 
 private val CONTEXT_VALUES = listOf(
-    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile and the Playground."),
+    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget and the Playground, and \"share\" for something shared to Pulse."),
     HelpEntry(
         "context.data",
         "Details from the trigger, empty for \"manual\":\n" +
+            "• Shared to Pulse: text, url (the first link in the text, or empty), title (often empty)\n" +
             "• Network: type, connected\n" +
             "• Wi-Fi: ssid (the name you entered, empty for any network), connected\n" +
             "• Daily time: hour, minute\n" +

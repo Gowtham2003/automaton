@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +27,7 @@ import java.util.Calendar
 private val Trigger.icon: ImageVector
     get() = when (this) {
         is Trigger.Manual -> PulseIcons.Tap
+        is Trigger.Share -> Icons.Filled.Share
         is Trigger.NetworkChange -> PulseIcons.Wifi
         is Trigger.Wifi -> PulseIcons.Router
         is Trigger.DailyTime -> PulseIcons.Clock
@@ -37,6 +40,7 @@ internal val Trigger.colors: TriggerColors
     @Composable get() = LocalTriggerPalette.current.let {
         when (this) {
             is Trigger.Manual -> it.manual
+            is Trigger.Share -> it.share
             is Trigger.NetworkChange -> it.network
             is Trigger.Wifi -> it.wifi
             is Trigger.DailyTime -> it.time
@@ -85,6 +89,7 @@ internal fun TriggerRow(trigger: Trigger) {
 @Composable
 internal fun Trigger.sentence(): String = when (this) {
     is Trigger.Manual -> "When you start it"
+    is Trigger.Share -> "When you share text or a link to Pulse"
     is Trigger.NetworkChange -> "When the network changes"
     is Trigger.Wifi -> if (connected) "When connected to $network" else "When disconnected from $network"
     is Trigger.DailyTime -> "Every day at ${timeOfDay(hour, minute)}"

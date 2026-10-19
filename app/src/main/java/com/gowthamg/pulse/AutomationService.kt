@@ -68,6 +68,11 @@ class AutomationService : Service() {
             ACTION_FIRE_DAILY_TIME ->
                 intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.fireAlarmById(it) }
             ACTION_RUN -> intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.runById(it) }
+            ACTION_RUN_SHARED -> intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let {
+                triggerManager.runShared(
+                    it, intent.getStringExtra(EXTRA_TEXT).orEmpty(), intent.getStringExtra(EXTRA_TITLE).orEmpty()
+                )
+            }
             // No-op on a freshly created service, which schedules its alarms once loaded
             ACTION_RESYNC_ALARMS -> triggerManager.syncAlarms()
         }
@@ -144,7 +149,10 @@ class AutomationService : Service() {
         const val ACTION_FIRE_DAILY_TIME = "com.gowthamg.pulse.ACTION_FIRE_DAILY_TIME"
         const val ACTION_RESYNC_ALARMS   = "com.gowthamg.pulse.ACTION_RESYNC_ALARMS"
         const val ACTION_RUN             = "com.gowthamg.pulse.ACTION_RUN"
+        const val ACTION_RUN_SHARED      = "com.gowthamg.pulse.ACTION_RUN_SHARED"
         const val EXTRA_AUTOMATION_ID    = "automation_id"
+        private const val EXTRA_TEXT     = "text"
+        private const val EXTRA_TITLE    = "title"
 
         private const val CHANNEL_ID = "pulse_automations"
         private const val ALERTS_CHANNEL_ID = "alerts"
@@ -157,5 +165,13 @@ class AutomationService : Service() {
         fun runIntent(context: Context, automationId: String): Intent = Intent(context, AutomationService::class.java)
             .setAction(ACTION_RUN)
             .putExtra(EXTRA_AUTOMATION_ID, automationId)
+
+        /** Start it as a foreground service to run an automation with text shared from another app. */
+        fun shareIntent(context: Context, automationId: String, text: String, title: String): Intent =
+            Intent(context, AutomationService::class.java)
+                .setAction(ACTION_RUN_SHARED)
+                .putExtra(EXTRA_AUTOMATION_ID, automationId)
+                .putExtra(EXTRA_TEXT, text)
+                .putExtra(EXTRA_TITLE, title)
     }
 }

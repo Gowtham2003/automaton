@@ -26,6 +26,15 @@ val RunState.tileSubtitle get() = status ?: if (lastRunFailed) "Last run failed"
 fun freeTileSlot(automations: List<Automation>): Int? =
     Tiles.SLOTS.firstOrNull { slot -> automations.none { it.tileSlot == slot } }
 
+/** Makes a [component] that is disabled in the manifest available, or not, to the rest of the phone. */
+fun PackageManager.offerComponent(component: ComponentName, offered: Boolean) {
+    val state = if (offered) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+    if (getComponentEnabledSetting(component) != state) {
+        setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+    }
+}
+
 /** Android needs every tile declared in the manifest, so there is a fixed number that automations are assigned to. */
 object Tiles {
     private val SERVICES = listOf(
@@ -39,14 +48,7 @@ object Tiles {
 
     /** Offers only the tiles in use when the user edits Quick Settings. */
     fun enableOnly(context: Context, slots: Set<Int>) {
-        SLOTS.forEach { slot ->
-            val state = if (slot in slots) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT  // disabled in the manifest
-            val component = component(context, slot)
-            if (context.packageManager.getComponentEnabledSetting(component) != state) {
-                context.packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
-            }
-        }
+        SLOTS.forEach { context.packageManager.offerComponent(component(context, it), it in slots) }
     }
 
     /** Asks the user to add the tile. Android ignores this if they have refused it several times. */

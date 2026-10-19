@@ -1,6 +1,7 @@
 package com.gowthamg.pulse
 
 import android.net.NetworkCapabilities
+import org.json.JSONObject
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -140,6 +141,23 @@ fun ssidName(raw: String?): String = when {
     raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"') -> raw.substring(1, raw.length - 1).trim()
     else -> raw
 }
+
+private val LINK = Regex("https?://[^\\s<>\"]+", RegexOption.IGNORE_CASE)
+
+/** The first web address in [text] without the punctuation after it, or "". Apps often share a link inside a sentence. */
+fun firstLink(text: String): String {
+    var link = LINK.find(text)?.value ?: return ""
+    while (link.last() in ".,;:!?'" || link.last() == ')' && link.count { it == ')' } > link.count { it == '(' }) {
+        link = link.dropLast(1)
+    }
+    return link
+}
+
+/** `context.data` for text shared to Pulse. */
+fun sharedData(text: String, title: String): JSONObject = JSONObject()
+    .put("text", text)
+    .put("url", firstLink(text))
+    .put("title", title)
 
 /** Short enough for a toast, which Android cuts off after two lines. */
 fun failureMessage(name: String, error: String): String = "$name failed: ${error.trim().lineSequence().first()}"
