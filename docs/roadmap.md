@@ -13,12 +13,7 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - Quick Settings tiles: a tap while the phone is locked, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14), which doesn't show the subtitle ("Off", "Last run failed").
 - The home screen widget: dark theme, resizing, a restart of the phone, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14).
 - "Share to Pulse": the sheet in light theme, and refusing text that is too long. The rest works on Android 13 (MIUI 14).
-
-## Next
-
-Ideas for more ways to start an automation:
-
-- App icon shortcuts, shown by a long press on the Pulse icon.
+- App icon shortcuts: one dragged to the home screen, after its automation is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).
 
 ## Before publishing
 

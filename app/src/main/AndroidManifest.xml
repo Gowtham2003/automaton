@@ -141,6 +141,13 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay"/>
+
         <!-- In share menus; enabled when an automation has the share trigger -->
         <activity
             android:name=".ShareActivity"

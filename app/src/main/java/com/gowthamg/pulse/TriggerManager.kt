@@ -155,12 +155,15 @@ class TriggerManager(
     /** Works for disabled automations too. */
     fun runNow(automation: Automation) = fireAutomation(automation, EVENT_MANUAL, JSONObject())
 
-    /** For a tap outside the app: does nothing if the automation is turned off or already running. */
+    /** For a tap outside the app: doesn't run the automation if it is turned off or already running. */
     fun runById(id: String) {
         launchAwake(LOAD_WAKE_MS) {
             val automation = find(id)
-            if (automation == null || !automation.enabled || id in runningIds) return@launchAwake
-            runNow(automation)
+            when {
+                automation == null -> onToast?.invoke("This automation was deleted", true)
+                !automation.enabled -> onToast?.invoke("${automation.name} is turned off", true)
+                id !in runningIds -> runNow(automation)
+            }
         }
     }
 
@@ -217,6 +220,7 @@ class TriggerManager(
         syncBatteryReceiver()
         Tiles.enableOnly(context, automations.mapNotNull { it.tileSlot }.toSet())
         ShareActivity.offer(context, automations.any { it.takesShares })
+        Shortcuts.sync(context, automations)
         publishStates()
     }
 

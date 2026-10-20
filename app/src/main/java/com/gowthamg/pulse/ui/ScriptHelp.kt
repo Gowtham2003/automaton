@@ -127,7 +127,7 @@ private val FUNCTIONS = listOf(
 )
 
 private val CONTEXT_VALUES = listOf(
-    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget and the Playground, and \"share\" for something shared to Pulse."),
+    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, and \"share\" for something shared to Pulse."),
     HelpEntry(
         "context.data",
         "Details from the trigger, empty for \"manual\":\n" +

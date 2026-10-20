@@ -303,7 +303,7 @@ private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
 
             when (val trigger = draft.trigger) {
                 is Trigger.Manual ->
-                    SecondaryText("Tap Run now to start it. After saving, you can also add it to Quick Settings or a home screen widget.")
+                    SecondaryText("Tap Run now to start it, or press and hold the Pulse icon, which shows the first four. After saving, you can also add it to Quick Settings or a home screen widget.")
                 is Trigger.Share ->
                     SecondaryText("In another app, tap Share, then Pulse, then this automation. The script gets the text or link in context.data.")
                 is Trigger.NetworkChange -> {}
