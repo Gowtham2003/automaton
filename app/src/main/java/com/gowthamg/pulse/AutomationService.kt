@@ -31,6 +31,7 @@ class AutomationService : Service() {
 
     private val binder = LocalBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val alarmRinger by lazy { AlarmRinger(this, serviceScope) }
     lateinit var triggerManager: TriggerManager
         private set
 
@@ -53,7 +54,8 @@ class AutomationService : Service() {
             onNotify = { title, body -> postNotification(title, body) },
             onAutomationRan = { name ->
                 if (!isAppForeground) updateNotification("Ran: $name")
-            }
+            },
+            onAlarm = { title, body -> alarmRinger.ring(title, body) }
         )
         createNotificationChannels()
         updateNotification()
@@ -72,6 +74,7 @@ class AutomationService : Service() {
                     it, intent.getStringExtra(EXTRA_TEXT).orEmpty(), intent.getStringExtra(EXTRA_TITLE).orEmpty()
                 )
             }
+            ACTION_STOP_ALARM -> alarmRinger.stop()
             // No-op on a freshly created service, which schedules its alarms once loaded
             ACTION_RESYNC_ALARMS -> triggerManager.syncAlarms()
         }
@@ -81,6 +84,7 @@ class AutomationService : Service() {
     override fun onBind(intent: Intent): IBinder = binder
 
     override fun onDestroy() {
+        alarmRinger.stop()
         triggerManager.close()
         serviceScope.cancel()
         super.onDestroy()
@@ -105,7 +109,7 @@ class AutomationService : Service() {
             .setContentIntent(openAppIntent())
             .setAutoCancel(true)
             .build()
-        nm.notify(notifyCounter.getAndIncrement(), notification)
+        nm.notify(nextNotificationId(), notification)
     }
 
     private fun createNotificationChannels() {
@@ -122,7 +126,18 @@ class AutomationService : Service() {
             description = "Keeps automations running in the background"
             setShowBadge(false)
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(alerts, background))
+        val alarms = NotificationChannel(
+            AlarmRinger.CHANNEL_ID,
+            "Alarms from your automations",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Used to stop an alarm that is ringing"
+            // AlarmRinger makes the sound
+            setSound(null, null)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannels(listOf(alerts, alarms, background))
     }
 
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
@@ -149,14 +164,17 @@ class AutomationService : Service() {
         const val ACTION_RESYNC_ALARMS   = "com.gowthamg.pulse.ACTION_RESYNC_ALARMS"
         const val ACTION_RUN             = "com.gowthamg.pulse.ACTION_RUN"
         const val ACTION_RUN_SHARED      = "com.gowthamg.pulse.ACTION_RUN_SHARED"
+        const val ACTION_STOP_ALARM      = "com.gowthamg.pulse.ACTION_STOP_ALARM"
         const val EXTRA_AUTOMATION_ID    = "automation_id"
         private const val EXTRA_TEXT     = "text"
         private const val EXTRA_TITLE    = "title"
 
         private const val CHANNEL_ID = "pulse_automations"
-        private const val ALERTS_CHANNEL_ID = "alerts"
+        const val ALERTS_CHANNEL_ID = "alerts"
         private const val NOTIFICATION_ID = 1
         private val notifyCounter = AtomicInteger(100)
+
+        fun nextNotificationId(): Int = notifyCounter.getAndIncrement()
 
         @Volatile var isAppForeground = false
 

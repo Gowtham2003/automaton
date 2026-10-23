@@ -48,7 +48,8 @@ class TriggerManager(
     /** `byUser` if it's about something the user just did, so they should see it even outside the app. */
     private val onToast: ((msg: String, byUser: Boolean) -> Unit)? = null,
     private val onNotify: ((title: String, body: String) -> Unit)? = null,
-    private val onAutomationRan: ((name: String) -> Unit)? = null
+    private val onAutomationRan: ((name: String) -> Unit)? = null,
+    private val onAlarm: ((title: String, body: String) -> Unit)? = null
 ) {
     val automations = mutableStateListOf<Automation>()
     val runLogs = mutableStateListOf<RunRecord>()
@@ -64,7 +65,12 @@ class TriggerManager(
 
     private val store = AutomationStore(context)
     private val runLogStore = RunLogStore(context)
+    private val widgetTextStore = WidgetTextStore(context)
     private val secretBox = SecretBox()
+    private val actions = ScriptActions(context, scope)
+
+    /** By automation ID; empty if a script removed its text. */
+    private var widgetTexts = emptyMap<String, String>()
     private var isLoaded = false
 
     // Network: null while the callback isn't registered
@@ -99,6 +105,7 @@ class TriggerManager(
             // An automation may already have run and logged while this was loading
             val known = runLogs.map { it.id }.toSet()
             runLogs.addAll(runLogStore.load().filter { it.id !in known })
+            widgetTexts = widgetTextStore.load() + widgetTexts
             isLoaded = true
             publishStates()
         }
@@ -120,7 +127,11 @@ class TriggerManager(
         automations.remove(automation)
         syncTriggers()
         persist()
-        scope.launch { StorageStore(context, id).clear() }
+        widgetTexts = widgetTexts - id
+        scope.launch {
+            StorageStore(context, id).clear()
+            widgetTextStore.set(id, "")
+        }
     }
 
     fun update(automation: Automation) {
@@ -226,7 +237,16 @@ class TriggerManager(
 
     /** Shows the current state in tiles and widgets. */
     private fun publishStates() {
-        if (isLoaded) RunStates.current.value = runStates(automations, runningIds, runLogs)
+        if (isLoaded) RunStates.current.value = runStates(automations, runningIds, runLogs, widgetTexts)
+    }
+
+    private fun showOnWidget(automationId: String, text: String) {
+        // It may have been deleted during the run
+        if (isLoaded && automations.none { it.id == automationId }) return
+        val clean = cleanWidgetText(text)
+        widgetTexts = widgetTexts + (automationId to clean)
+        publishStates()
+        scope.launch { widgetTextStore.set(automationId, clean) }
     }
 
     private fun syncNetworkCallback() {
@@ -644,7 +664,10 @@ class TriggerManager(
                 val byUser = ctx.optString("event") in USER_EVENTS
                 val bridge = JsBridge(
                     context, scope, onToast?.let { show -> { msg -> show(msg, byUser) } }, onNotify,
-                    StorageStore(context, storageOwner), permissions
+                    StorageStore(context, storageOwner), permissions, actions, onAlarm,
+                    // The Playground has no widget
+                    onWidgetText = if (storageOwner == StorageStore.EDITOR) null
+                        else { text -> showOnWidget(storageOwner, text) }
                 )
 
                 if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
@@ -733,9 +756,19 @@ class TriggerManager(
     async function fetch(url, opts)  { return __call('fetch', { url, opts: opts || {} }); }
     async function getDeviceInfo()   { return __call('getDeviceInfo', {}); }
     async function sleep(ms)         { return __call('sleep', { ms }); }
-    function toast(msg)    { __port.postMessage(JSON.stringify({ id: -1, method: 'toast',   args: { msg: String(msg) } })); }
-    function vibrate(ms)   { __port.postMessage(JSON.stringify({ id: -1, method: 'vibrate', args: { ms: ms || 300 } })); }
-    function notify(title, body) { __port.postMessage(JSON.stringify({ id: -1, method: 'notify', args: { title: String(title), body: String(body) } })); }
+    async function speak(text)       { return __call('speak', { text: String(text) }); }
+
+    function __send(method, args) { __port.postMessage(JSON.stringify({ id: -1, method, args })); }
+    function toast(msg)           { __send('toast', { msg: String(msg) }); }
+    function vibrate(ms)          { __send('vibrate', { ms: ms || 300 }); }
+    function notify(title, body)  { __send('notify', { title: String(title), body: String(body) }); }
+    function alarm(title = 'Alarm', body = '') { __send('alarm', { title: String(title), body: String(body) }); }
+    function setVolume(percent, stream = 'media') { __send('setVolume', { percent: Number(percent), stream: String(stream) }); }
+    function torch(on = true)     { __send('torch', { on: Boolean(on) }); }
+    function copyText(text)       { __send('copyText', { text: String(text) }); }
+    function openUrl(url)         { __send('openUrl', { url: String(url) }); }
+    function openApp(app)         { __send('openApp', { app: String(app) }); }
+    function showOnWidget(text = '') { __send('showOnWidget', { text: String(text) }); }
     const storage = {
         get: async (key) => { const r = await __call('storageGet', { key }); return r.value !== undefined ? r.value : null; },
         set: async (key, value) => __call('storageSet', { key, value: String(value) })

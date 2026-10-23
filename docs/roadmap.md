@@ -11,9 +11,12 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - Charger: plugging in a real cable. Only a simulated battery state was used.
 - The instrumented test `chargerFiresOncePerSettledChange`, which compiles but has not been run.
 - Quick Settings tiles: a tap while the phone is locked, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14), which doesn't show the subtitle ("Off", "Last run failed").
-- The one-automation widgets (2x1 and 1x1): light theme, a failed run, making the 2x1 wider, a long name, and one whose automation was turned off or deleted. Adding and running them works on Android 13 (MIUI 14).
-- The list widget: light theme, resizing, a restart of the phone, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14).
+- The one-automation widgets (2x1 and 1x1): a failed run, making the 2x1 wider, a long name, and one whose automation was turned off or deleted. Adding and running them works on Android 13 (MIUI 14).
+- The list widget: resizing, a restart of the phone, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14).
 - "Share to Pulse": the sheet in light theme, and refusing text that is too long. The rest works on Android 13 (MIUI 14).
+- `alarm()`, `openUrl()`, `openApp()`, `copyText()`, `setVolume()`, `torch()`, `speak()` and `showOnWidget()` on a real phone. They work on an Android 17 emulator. On Xiaomi, check opening apps from the background, which MIUI has its own permission for.
+- `alarm()`: vibration, and stopping it from a locked screen.
+- `setVolume()` while Do Not Disturb is on.
 - App icon shortcuts: one dragged to the home screen, after its automation is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).
 
 ## Before publishing

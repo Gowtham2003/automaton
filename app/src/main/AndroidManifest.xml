@@ -21,6 +21,17 @@
     <uses-feature android:name="android.hardware.location" android:required="false"/>
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
 
+    <!-- For the script functions openApp and speak -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -165,6 +176,14 @@
 
         <activity
             android:name=".ShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay"/>
+
+        <!-- Opens apps and links for scripts, see ScriptActions -->
+        <activity
+            android:name=".OpenActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""

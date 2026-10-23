@@ -2,8 +2,8 @@
   "format": 1,
   "id": "com.gowthamg.pulse.rain-alert",
   "name": "Rain alert",
-  "description": "Tells you in the morning if rain is likely today. Sends the city you enter to the weather service Open-Meteo.",
-  "version": 1,
+  "description": "Tells you in the morning if rain is likely today, and shows the chance on its widget. Sends the city you enter to the weather service Open-Meteo.",
+  "version": 2,
   "author": "Pulse",
   "triggers": [
     { "type": "dailyTime", "hour": 7, "minute": 0 }

@@ -68,6 +68,9 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     var hosts by rememberSaveable { mutableStateOf(suggested.network.joinToString("\n")) }
     var notify by rememberSaveable { mutableStateOf(suggested.notify) }
     var deviceInfo by rememberSaveable { mutableStateOf(suggested.deviceInfo) }
+    var sound by rememberSaveable { mutableStateOf(suggested.sound) }
+    var open by rememberSaveable { mutableStateOf(suggested.open) }
+    var clipboard by rememberSaveable { mutableStateOf(suggested.clipboard) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun info() = PluginInfo(
@@ -82,7 +85,8 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     /** Null, with [problem] set, if something in the form is wrong. */
     fun build(): ByteArray? = try {
         val network = hosts.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.toSet()
-        PulsePackage.write(automation, info(), Permissions(network, notify, deviceInfo)).also { problem = null }
+        val permissions = Permissions(network, notify, deviceInfo, sound, open, clipboard)
+        PulsePackage.write(automation, info(), permissions).also { problem = null }
     } catch (e: InvalidPackageException) {
         problem = e.message
         null
@@ -175,6 +179,9 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             )
             SwitchRow("Show notifications", notify) { notify = it }
             SwitchRow("Read the battery level and network type", deviceInfo) { deviceInfo = it }
+            SwitchRow("Ring an alarm, speak and change the volume", sound) { sound = it }
+            SwitchRow("Open apps and any website", open) { open = it }
+            SwitchRow("Copy text", clipboard) { clipboard = it }
 
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(

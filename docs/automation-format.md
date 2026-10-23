@@ -106,8 +106,11 @@ These are defaults: the user can change times, thresholds and network names afte
 | `network` | list of hosts, or `"setting:<key>"` | `fetch` to those hosts |
 | `notify` | `true` | `notify()` |
 | `deviceInfo` | `true` | `getDeviceInfo()` |
+| `sound` | `true` | `alarm()`, `speak()` and `setVolume()` |
+| `open` | `true` | `openUrl()` and `openApp()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
+| `clipboard` | `true` | `copyText()` |
 
-`toast`, `vibrate`, `sleep` and `storage` need no permission.
+`toast`, `vibrate`, `torch`, `showOnWidget`, `sleep` and `storage` need no permission.
 
 - Hosts match exactly, on any port. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
 - Hosts are `https` only. `"http://192.168.1.5"` also allows plain `http`, which others on the network can read, and is shown as a warning.

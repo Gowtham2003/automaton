@@ -66,6 +66,27 @@ val SCRIPT_EXAMPLES = listOf(
         """.trimIndent()
     ),
     ScriptExample(
+        "Ring an alarm",
+        "Rings until you stop it. Save it as an automation with a Battery trigger to know when to unplug.",
+        """
+        const info = await getDeviceInfo();
+        alarm('Battery at ' + info.battery + '%', 'You can unplug the charger');
+        """.trimIndent()
+    ),
+    ScriptExample(
+        "Show the weather on a widget",
+        "Puts the temperature on the automation's widget. Save it as an automation with a Repeat trigger.",
+        """
+        const response = await fetch('https://api.open-meteo.com/v1/forecast' +
+            '?latitude=51.5&longitude=-0.13&current=temperature_2m');
+        if (response.error) throw new Error(response.error);
+        if (!response.ok) throw new Error('The service answered ' + response.status);
+
+        const temperature = JSON.parse(response.body).current.temperature_2m;
+        showOnWidget(Math.round(temperature) + '°C');
+        """.trimIndent()
+    ),
+    ScriptExample(
         "Collect shared links",
         "Keeps a list of what you share. Save it as an automation with the Shared to Pulse trigger.",
         """
@@ -110,6 +131,14 @@ private val FUNCTIONS = listOf(
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
     HelpEntry("toast(text)", "Shows a short message on screen if you started the script or Pulse is open. Otherwise it only appears in Pulse's own notification."),
     HelpEntry("notify(title, text)", "Shows a notification."),
+    HelpEntry("alarm(title, text)", "Rings the phone's alarm sound, even in silent mode, until you tap Stop in its notification or 5 minutes pass. If Pulse can't show notifications, it stops after 20 seconds."),
+    HelpEntry("showOnWidget(text)", "Shows a short text on this automation's widgets instead of its last run, until the script changes it. An empty text removes it."),
+    HelpEntry("openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Pulse then shows a notification to tap."),
+    HelpEntry("openApp(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like openUrl."),
+    HelpEntry("copyText(text)", "Copies text, ready to paste in any app."),
+    HelpEntry("setVolume(percent, type)", "Sets a volume from 0 to 100. The type is \"media\" if you leave it out, or \"ring\", \"notification\" or \"alarm\"."),
+    HelpEntry("torch(on)", "Turns the torch on with true and off with false."),
+    HelpEntry("await speak(text)", "Says the text aloud at the media volume, and waits until it is finished."),
     HelpEntry("vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time."),
     HelpEntry("await sleep(ms)", "Waits. A script can run for 5 minutes in total."),
     HelpEntry("await getDeviceInfo()", "Returns battery (0 to 100) and network: \"wifi\", \"cellular\", \"other\" or \"none\"."),

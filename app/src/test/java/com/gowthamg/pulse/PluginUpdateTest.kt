@@ -43,6 +43,9 @@ class PluginUpdateTest {
     @Test fun newPermissionsTurnItOff() {
         assertFalse(installed.updatedTo(newer(Permissions(setOf("a.com", "b.com"), notify = true))).enabled)
         assertFalse(installed.updatedTo(newer(Permissions(setOf("a.com"), notify = true, deviceInfo = true))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(sound = true))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(open = true))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(clipboard = true))).enabled)
         assertTrue(installed.updatedTo(newer(Permissions(setOf("a.com")))).enabled)
     }
 
@@ -105,6 +108,8 @@ class PluginUpdateTest {
         """
         assertEquals(Permissions(setOf("api.example.com", "http://192.168.1.5"), notify = true), suggestPermissions(script))
         assertEquals(Permissions(), suggestPermissions("console.log('hi')"))
+        assertEquals(Permissions(sound = true), suggestPermissions("await speak('hi')"))
+        assertEquals(Permissions(open = true, clipboard = true), suggestPermissions("copyText('a'); openApp('Clock')"))
     }
 
     @Test fun diffShowsAddedAndRemovedLines() {

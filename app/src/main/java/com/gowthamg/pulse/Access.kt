@@ -18,8 +18,11 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
             enabled.any { a -> a.triggers.any { it is Trigger.Wifi && it.ssid.isNotEmpty() } } -> Access.WIFI_NAMES
         Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime } } ->
             Access.EXACT_ALARMS
-        Access.NOTIFICATIONS in missing && enabled.any { (it.permissions ?: suggestPermissions(it.script)).notify } ->
-            Access.NOTIFICATIONS
+        Access.NOTIFICATIONS in missing &&
+            enabled.any { (it.permissions ?: suggestPermissions(it.script)).usesNotifications } -> Access.NOTIFICATIONS
         else -> null
     }
 }
+
+/** An alarm is stopped from its notification, and what can't be opened from the background is offered in one. */
+private val Permissions.usesNotifications get() = notify || sound || open

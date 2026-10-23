@@ -1,0 +1,202 @@
+package com.gowthamg.pulse
+
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.widget.Toast
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
+
+private val STREAMS = mapOf(
+    "media" to AudioManager.STREAM_MUSIC,
+    "ring" to AudioManager.STREAM_RING,
+    "notification" to AudioManager.STREAM_NOTIFICATION,
+    "alarm" to AudioManager.STREAM_ALARM
+)
+
+/** These reach files or parts of apps that a link in a browser can't. */
+private val BLOCKED_SCHEMES = setOf("file", "content", "intent", "android-app", "javascript", "data")
+
+/** The address for `openUrl`, which can also be an app's own kind of link, such as `geo:` or `spotify:`. */
+fun linkScheme(url: String): String {
+    val scheme = Regex("([A-Za-z][A-Za-z0-9+.-]*):.+").matchEntire(url.trim())?.groupValues?.get(1)?.lowercase()
+    requireNotNull(scheme) { "openUrl() needs a full address, such as https://example.com" }
+    require(scheme !in BLOCKED_SCHEMES) { "openUrl() can't open $scheme: links" }
+    return scheme
+}
+
+/** The volume step for [percent], where 0 is as quiet as Android allows. */
+fun volumeStep(percent: Int, min: Int, max: Int): Int {
+    require(percent in 0..100) { "The volume must be from 0 to 100" }
+    return (max * percent / 100.0).roundToInt().coerceIn(min, max)
+}
+
+/**
+ * What scripts can do on the phone beyond showing messages. Problems are exceptions with a message
+ * for the user. Main thread only.
+ */
+class ScriptActions(private val context: Context, private val scope: CoroutineScope) {
+
+    private val openMutex = Mutex()
+
+    fun copyText(text: String) {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Pulse", text))
+    }
+
+    fun setVolume(percent: Int, stream: String) {
+        val id = requireNotNull(STREAMS[stream]) { "Unknown volume \"$stream\". Use ${STREAMS.keys.joinToString()}" }
+        val audio = context.getSystemService(AudioManager::class.java)
+        val step = volumeStep(percent, audio.getStreamMinVolume(id), audio.getStreamMaxVolume(id))
+        try {
+            audio.setStreamVolume(id, step, 0)
+        } catch (_: SecurityException) {
+            error("Android doesn't let Pulse change the $stream volume while it would affect Do Not Disturb")
+        }
+    }
+
+    /** Android turns it off again if Pulse stops running. */
+    fun torch(on: Boolean) {
+        val cameras = context.getSystemService(CameraManager::class.java)
+        try {
+            val withFlash = cameras.cameraIdList.firstOrNull {
+                cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+            cameras.setTorchMode(checkNotNull(withFlash) { "This phone has no torch" }, on)
+        } catch (_: CameraAccessException) {
+            error("The torch can't be used while the camera is in use")
+        }
+    }
+
+    /** Returns once everything has been said. */
+    suspend fun speak(text: String) {
+        val ready = CompletableDeferred<Int>()
+        val done = CompletableDeferred<Boolean>()
+        val speech = TextToSpeech(context) { ready.complete(it) }
+        try {
+            val status = withTimeoutOrNull(SPEECH_START_MS) { ready.await() }
+            check(status == TextToSpeech.SUCCESS) { "Text-to-speech isn't available on this phone" }
+            speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { done.complete(true) }
+                @Deprecated("Deprecated in Java")
+                override fun onError(id: String?) { done.complete(false) }
+                override fun onStop(id: String?, interrupted: Boolean) { done.complete(true) }
+            })
+            val short = text.take(TextToSpeech.getMaxSpeechInputLength())
+            check(speech.speak(short, TextToSpeech.QUEUE_FLUSH, null, "pulse") == TextToSpeech.SUCCESS &&
+                withTimeoutOrNull(SPEECH_MAX_MS) { done.await() } == true) { "The text couldn't be spoken" }
+        } finally {
+            speech.shutdown()
+        }
+    }
+
+    /** Opens it the way a browser opens a link, so only what apps offer to websites. */
+    fun openUrl(url: String) {
+        val scheme = linkScheme(url)
+        val uri = Uri.parse(url.trim()).normalizeScheme()
+        val name = if (scheme == "http" || scheme == "https") uri.host ?: url else url
+        open(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE), name)
+    }
+
+    /** [app] is a package name, or the name shown under the app's icon. */
+    fun openApp(app: String) {
+        val packages = context.packageManager
+        val intent = packages.getLaunchIntentForPackage(app) ?: packages
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .firstOrNull { it.loadLabel(packages).toString().equals(app.trim(), ignoreCase = true) }
+            ?.let { packages.getLaunchIntentForPackage(it.activityInfo.packageName) }
+        requireNotNull(intent) { "There is no app called \"$app\"" }
+        open(intent, intent.component?.packageName?.let {
+            packages.getApplicationLabel(packages.getApplicationInfo(it, 0)).toString()
+        } ?: app)
+    }
+
+    /**
+     * Android silently ignores activities started in the background, except shortly after the user
+     * did something. [OpenActivity] tells whether it was allowed; if not, show a notification to tap.
+     */
+    private fun open(target: Intent, name: String) {
+        target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        scope.launch {
+            openMutex.withLock {
+                val request = OpenActivity.Request(target)
+                OpenActivity.request = request
+                context.startActivity(
+                    Intent(context, OpenActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                )
+                val wasAllowed = withTimeoutOrNull(OPEN_WAIT_MS) { request.started.await() } != null
+                // If it starts later after all, it must not open the target as well
+                OpenActivity.request = null
+                if (!wasAllowed) offerToOpen(target, name)
+            }
+        }
+    }
+
+    private fun offerToOpen(target: Intent, name: String) {
+        val id = AutomationService.nextNotificationId()
+        val notification = Notification.Builder(context, AutomationService.ALERTS_CHANNEL_ID)
+            .setContentTitle("Open $name")
+            .setContentText("Tap to open it")
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(context.getColor(R.color.launcher_background))
+            .setContentIntent(PendingIntent.getActivity(context, id, target, PendingIntent.FLAG_IMMUTABLE))
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(id, notification)
+    }
+
+    private companion object {
+        const val OPEN_WAIT_MS = 1_500L
+        const val SPEECH_START_MS = 10_000L
+        const val SPEECH_MAX_MS = 4 * 60_000L
+    }
+}
+
+/** Shows nothing; opens the target of [request]. See [ScriptActions.openUrl]. Main thread only. */
+class OpenActivity : Activity() {
+
+    class Request(val target: Intent) {
+        val started = CompletableDeferred<Unit>()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        request?.let {
+            request = null
+            it.started.complete(Unit)
+            try {
+                startActivity(it.target)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "No app can open this", Toast.LENGTH_SHORT).show()
+            } catch (_: SecurityException) {
+                Toast.makeText(this, "That app doesn't allow being opened", Toast.LENGTH_SHORT).show()
+            }
+        }
+        finish()
+    }
+
+    companion object {
+        /** Kept here rather than in the intent, so that nothing else can choose the target. */
+        var request: Request? = null
+    }
+}

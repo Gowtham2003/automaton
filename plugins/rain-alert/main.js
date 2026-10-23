@@ -34,4 +34,5 @@ const chance = forecast.daily.precipitation_probability_max[0];
 if (chance === null) throw new Error(`There is no rain forecast for ${place.name}`);
 
 console.log(`${place.name}: ${chance}% chance of rain today`);
+showOnWidget(`Rain ${chance}%`);
 if (chance >= threshold) notify('Rain likely today', `${chance}% chance in ${place.name}`);

@@ -2,12 +2,16 @@
   "format": 1,
   "id": "com.gowthamg.pulse.battery-alert",
   "name": "Battery alert",
-  "description": "Tells you when the battery is getting low, and when it is charged enough to unplug.",
-  "version": 1,
+  "description": "Tells you when the battery is getting low, and when it is charged enough to unplug. It can also ring an alarm.",
+  "version": 2,
   "author": "Pulse",
   "triggers": [
     { "type": "battery", "condition": "below", "threshold": 20 },
     { "type": "battery", "condition": "above", "threshold": 80 }
   ],
-  "permissions": { "notify": true }
+  "permissions": { "notify": true, "sound": true },
+  "settings": [
+    { "key": "alarmLow", "type": "boolean", "label": "Ring an alarm when low", "default": false },
+    { "key": "alarmCharged", "type": "boolean", "label": "Ring an alarm when charged", "default": false }
+  ]
 }

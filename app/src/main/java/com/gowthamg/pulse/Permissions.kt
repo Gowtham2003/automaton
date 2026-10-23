@@ -20,7 +20,12 @@ data class Permissions(
      */
     val network: Set<String> = emptySet(),
     val notify: Boolean = false,
-    val deviceInfo: Boolean = false
+    val deviceInfo: Boolean = false,
+    /** Alarms, speech and the volume. */
+    val sound: Boolean = false,
+    /** Opening apps and links. A link can carry data to any website, whatever [network] says. */
+    val open: Boolean = false,
+    val clipboard: Boolean = false
 ) {
     /** Settings whose host the script may use. */
     val settingKeys: Set<String>
@@ -58,6 +63,9 @@ data class Permissions(
         }
         if (notify) add(PermissionSummary("Show notifications"))
         if (deviceInfo) add(PermissionSummary("Read the battery level and network type"))
+        if (sound) add(PermissionSummary("Ring an alarm, speak and change the volume"))
+        if (open) add(PermissionSummary("Open apps and any website", isWarning = true))
+        if (clipboard) add(PermissionSummary("Replace the text you last copied"))
     }
 
     fun requireNotify() {
@@ -66,6 +74,18 @@ data class Permissions(
 
     fun requireDeviceInfo() {
         if (!deviceInfo) throw PermissionDeniedException("getDeviceInfo() needs the \"deviceInfo\" permission")
+    }
+
+    fun requireSound(function: String) {
+        if (!sound) throw PermissionDeniedException("$function() needs the \"sound\" permission")
+    }
+
+    fun requireOpen(function: String) {
+        if (!open) throw PermissionDeniedException("$function() needs the \"open\" permission")
+    }
+
+    fun requireClipboard() {
+        if (!clipboard) throw PermissionDeniedException("copyText() needs the \"clipboard\" permission")
     }
 
     fun requireHost(url: URL) {
@@ -93,6 +113,9 @@ data class Permissions(
         .put("network", JSONArray(network))
         .put("notify", notify)
         .put("deviceInfo", deviceInfo)
+        .put("sound", sound)
+        .put("open", open)
+        .put("clipboard", clipboard)
 
     companion object {
         const val ANY_HOST = "*"
@@ -110,14 +133,20 @@ data class Permissions(
 
         /** Throws, naming the problem, on anything it doesn't understand. */
         fun fromJson(json: JSONObject): Permissions {
-            val unknown = json.keys().asSequence().toSet() - setOf("network", "notify", "deviceInfo")
+            val unknown = json.keys().asSequence().toSet() -
+                setOf("network", "notify", "deviceInfo", "sound", "open", "clipboard")
             require(unknown.isEmpty()) { "Unknown permission: ${unknown.joinToString()}" }
             return Permissions(
                 network = if (json.has("network")) hosts(json.getJSONArray("network")) else emptySet(),
-                notify = json.has("notify") && json.getBoolean("notify"),
-                deviceInfo = json.has("deviceInfo") && json.getBoolean("deviceInfo")
+                notify = json.flag("notify"),
+                deviceInfo = json.flag("deviceInfo"),
+                sound = json.flag("sound"),
+                open = json.flag("open"),
+                clipboard = json.flag("clipboard")
             )
         }
+
+        private fun JSONObject.flag(key: String) = has(key) && getBoolean(key)
 
         private fun hosts(array: JSONArray): Set<String> =
             (0 until array.length()).map { i ->

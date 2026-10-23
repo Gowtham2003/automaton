@@ -2,10 +2,7 @@ package com.gowthamg.pulse
 
 import android.content.Context
 import android.os.BatteryManager
-import android.os.Build
 import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.widget.Toast
 import androidx.javascriptengine.Message
 import androidx.javascriptengine.MessagePort
@@ -27,7 +24,10 @@ class JsBridge(
     private val onNotify: ((title: String, body: String) -> Unit)? = null,
     private val storageStore: StorageStore? = null,
     /** Null if the script isn't restricted. */
-    private val permissions: Permissions? = null
+    private val permissions: Permissions? = null,
+    private val actions: ScriptActions = ScriptActions(context, scope),
+    private val onAlarm: ((title: String, body: String) -> Unit)? = null,
+    private val onWidgetText: ((String) -> Unit)? = null
 ) : MessagePortClient {
 
     data class OutputLine(val text: String, val isError: Boolean)
@@ -64,7 +64,7 @@ class JsBridge(
             val result = runCatching { dispatch(method, args) }
                 .getOrElse {
                     // Scripts often ignore a returned error, so also record it and fail the run
-                    if (it is PermissionDeniedException) {
+                    if (it is PermissionDeniedException || method == "speak") {
                         withContext(Dispatchers.Main) { appendError(it.message.orEmpty()) }
                     }
                     JSONObject().put("error", it.message)
@@ -79,12 +79,24 @@ class JsBridge(
         "fetch"         -> httpFetch(args.getString("url"), args.optJSONObject("opts"), permissions)
         "getDeviceInfo" -> { permissions?.requireDeviceInfo(); doGetDeviceInfo() }
         "sleep"         -> { delay(args.getLong("ms")); JSONObject() }
+        "speak"         -> {
+            permissions?.requireSound("speak")
+            withContext(Dispatchers.Main) { actions.speak(args.getString("text")) }
+            JSONObject()
+        }
         "storageGet"    -> JSONObject().put("value", storageStore?.get(args.getString("key")))
         "storageSet"    -> { storageStore?.set(args.getString("key"), args.getString("value")); JSONObject() }
         else            -> JSONObject().put("error", "Unknown method: $method")
     }
 
-    private fun handleCommand(method: String, args: JSONObject) {
+    /** Nothing is returned to the script, so a problem is recorded and fails the run. */
+    private fun handleCommand(method: String, args: JSONObject) = try {
+        runCommand(method, args)
+    } catch (e: Exception) {
+        appendError(e.message ?: "$method() failed")
+    }
+
+    private fun runCommand(method: String, args: JSONObject) {
         when (method) {
             "toast" -> {
                 val msg = args.getString("msg")
@@ -96,20 +108,38 @@ class JsBridge(
                     }
                 }
             }
-            "notify" -> try {
+            "notify" -> {
                 permissions?.requireNotify()
                 onNotify?.invoke(args.getString("title"), args.getString("body"))
-            } catch (e: PermissionDeniedException) {
-                appendError(e.message.orEmpty())
             }
-            "vibrate" -> scope.launch(Dispatchers.Main) {
-                val ms = args.getLong("ms")
-                val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                    (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-                else
-                    @Suppress("DEPRECATION")
-                    context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-                vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            "vibrate" -> context.vibrator().vibrate(
+                VibrationEffect.createOneShot(args.getLong("ms"), VibrationEffect.DEFAULT_AMPLITUDE)
+            )
+            "alarm" -> {
+                permissions?.requireSound("alarm")
+                onAlarm?.invoke(args.getString("title"), args.getString("body"))
+            }
+            "setVolume" -> {
+                permissions?.requireSound("setVolume")
+                // Null if the script passed something that isn't a number
+                actions.setVolume(args.optInt("percent", -1), args.getString("stream"))
+            }
+            "copyText" -> {
+                permissions?.requireClipboard()
+                actions.copyText(args.getString("text"))
+            }
+            "openUrl" -> {
+                permissions?.requireOpen("openUrl")
+                actions.openUrl(args.getString("url"))
+            }
+            "openApp" -> {
+                permissions?.requireOpen("openApp")
+                actions.openApp(args.getString("app"))
+            }
+            "torch" -> actions.torch(args.getBoolean("on"))
+            "showOnWidget" -> {
+                val text = args.getString("text")
+                if (onWidgetText != null) onWidgetText.invoke(text) else appendOutput("On the widget: $text")
             }
         }
     }

@@ -165,7 +165,8 @@ class RunButtonWidget : AutomationWidget() {
             val height = LocalSize.current.height
             if (height >= NAME_MIN_HEIGHT) {
                 Text(
-                    state.name,
+                    // The user chose the automation, so its own text says more than its name
+                    state.liveText ?: state.name,
                     style = TextStyle(
                         color = GlanceTheme.colors.onBackground, fontSize = 12.sp, textAlign = TextAlign.Center
                     ),
@@ -224,7 +225,10 @@ private fun runAction(context: Context, state: RunState): Action = if (state.can
     actionStartActivity(Intent(context, MainActivity::class.java))
 }
 
-/** If it [isNarrow], a long name gets a second line and the last run is shown without its time. */
+/**
+ * If it [isNarrow], a long name gets a second line and the last run is shown without its time.
+ * Text from the script gets the second line instead.
+ */
 @Composable
 private fun RunRow(state: RunState, isNarrow: Boolean = false) {
     val context = LocalContext.current
@@ -242,7 +246,7 @@ private fun RunRow(state: RunState, isNarrow: Boolean = false) {
                     fontSize = if (isNarrow) 15.sp else 16.sp,
                     fontWeight = FontWeight.Medium
                 ),
-                maxLines = if (isNarrow) 2 else 1
+                maxLines = if (isNarrow && state.liveText == null) 2 else 1
             )
             Text(
                 state.widgetText(context, withTime = !isNarrow),
@@ -250,7 +254,7 @@ private fun RunRow(state: RunState, isNarrow: Boolean = false) {
                     color = if (failed) colors.error else colors.onSurfaceVariant,
                     fontSize = if (isNarrow) 12.sp else 13.sp
                 ),
-                maxLines = 1
+                maxLines = if (isNarrow && state.liveText != null) 2 else 1
             )
         }
         RunButton(state)
@@ -285,7 +289,7 @@ private fun RunButton(state: RunState, showFailure: Boolean = false) {
 }
 
 /** With the date, since a widget isn't redrawn at midnight. */
-private fun RunState.widgetText(context: Context, withTime: Boolean): String = status ?: lastRanAt?.let {
+private fun RunState.widgetText(context: Context, withTime: Boolean): String = status ?: liveText ?: lastRanAt?.let {
     val time = DateUtils.formatDateTime(
         context, it,
         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR or

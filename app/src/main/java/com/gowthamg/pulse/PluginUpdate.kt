@@ -4,7 +4,10 @@ package com.gowthamg.pulse
 fun Permissions.addedIn(newer: Permissions) = Permissions(
     network = newer.network - network,
     notify = newer.notify && !notify,
-    deviceInfo = newer.deviceInfo && !deviceInfo
+    deviceInfo = newer.deviceInfo && !deviceInfo,
+    sound = newer.sound && !sound,
+    open = newer.open && !open,
+    clipboard = newer.clipboard && !clipboard
 )
 
 /**
@@ -34,9 +37,15 @@ fun suggestPermissions(script: String) = Permissions(
     network = Regex("https?://[A-Za-z0-9._-]+").findAll(script).mapNotNull { match ->
         Permissions.hostOf(match.value)?.let { if (match.value.startsWith("http://")) "http://$it" else it }
     }.toSet(),
-    notify = Regex("\\bnotify\\s*\\(").containsMatchIn(script),
-    deviceInfo = Regex("\\bgetDeviceInfo\\s*\\(").containsMatchIn(script)
+    notify = script.calls("notify"),
+    deviceInfo = script.calls("getDeviceInfo"),
+    sound = script.calls("alarm", "speak", "setVolume"),
+    open = script.calls("openUrl", "openApp"),
+    clipboard = script.calls("copyText")
 )
+
+private fun String.calls(vararg functions: String) =
+    Regex("\\b(${functions.joinToString("|")})\\s*\\(").containsMatchIn(this)
 
 enum class Change { NONE, ADDED, REMOVED }
 
