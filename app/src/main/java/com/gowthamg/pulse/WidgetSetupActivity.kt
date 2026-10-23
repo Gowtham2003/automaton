@@ -29,7 +29,8 @@ class WidgetSetupActivity : ComponentActivity() {
         )
         // Other apps can open this activity, so check that the widget is ours
         val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider
-        if (provider?.className != RunWidgetReceiver::class.java.name || provider.packageName != packageName) {
+        val widget = provider?.takeIf { it.packageName == packageName }?.let { AutomationWidget.ofReceiver(it.className) }
+        if (widget == null) {
             finish()
             return
         }
@@ -39,17 +40,18 @@ class WidgetSetupActivity : ComponentActivity() {
             val automations = AutomationStore(this@WidgetSetupActivity).load()
             val glanceId = GlanceAppWidgetManager(this@WidgetSetupActivity).getGlanceIdBy(widgetId)
             val saved = getAppWidgetState(this@WidgetSetupActivity, PreferencesGlanceStateDefinition, glanceId)
-                .let { prefs: Preferences -> prefs[RunWidget.KEY_AUTOMATIONS] }
+                .let { prefs: Preferences -> prefs[AutomationWidget.KEY_AUTOMATIONS] }
             // A new widget suggests those that only run when started by hand
-            val chosen = saved
-                ?: automations.filter { Trigger.Manual in it.triggers }.map { it.id }.toSet()
+            val chosen = saved ?: automations.filter { Trigger.Manual in it.triggers }.map { it.id }
+                .take(if (widget.isSingle) 1 else automations.size).toSet()
 
             setContent {
                 PulseTheme {
                     WidgetSetupScreen(
                         automations = automations,
                         initial = chosen,
-                        onSave = { save(widgetId, it) },
+                        isSingle = widget.isSingle,
+                        onSave = { save(widget, widgetId, it) },
                         onBack = ::finish
                     )
                 }
@@ -57,12 +59,12 @@ class WidgetSetupActivity : ComponentActivity() {
         }
     }
 
-    private fun save(widgetId: Int, chosen: Set<String>) {
+    private fun save(widget: AutomationWidget, widgetId: Int, chosen: Set<String>) {
         lifecycleScope.launch {
             val context = this@WidgetSetupActivity
             val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)
-            updateAppWidgetState(context, glanceId) { it[RunWidget.KEY_AUTOMATIONS] = chosen }
-            RunWidget().update(context, glanceId)
+            updateAppWidgetState(context, glanceId) { it[AutomationWidget.KEY_AUTOMATIONS] = chosen }
+            widget.update(context, glanceId)
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
             finish()
         }

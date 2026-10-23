@@ -12,7 +12,6 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.widget.Toast
-import androidx.glance.appwidget.updateAll
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +58,7 @@ class AutomationService : Service() {
         createNotificationChannels()
         updateNotification()
         serviceScope.launch {
-            RunStates.current.filterNotNull().collect { RunWidget().updateAll(this@AutomationService) }
+            RunStates.current.filterNotNull().collect { AutomationWidget.updateAll(this@AutomationService) }
         }
     }
 

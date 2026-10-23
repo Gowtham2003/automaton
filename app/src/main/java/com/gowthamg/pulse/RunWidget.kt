@@ -8,6 +8,7 @@ import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -18,11 +19,13 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.action.actionStartService
 import androidx.glance.appwidget.appWidgetBackground
@@ -30,6 +33,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.color.ColorProviders
 import androidx.glance.currentState
@@ -52,8 +56,15 @@ import com.gowthamg.pulse.ui.theme.LightColors
 
 private val WIDGET_COLORS: ColorProviders = ColorProviders(light = LightColors, dark = DarkColors)
 
-/** The home screen widget: automations the user chose for it, each run by a tap. */
-class RunWidget : GlanceAppWidget() {
+/** A home screen widget with automations the user chose for it, each run by a tap. */
+sealed class AutomationWidget : GlanceAppWidget() {
+
+    /** Whether it shows one automation rather than a list. */
+    abstract val isSingle: Boolean
+
+    /** [states] is empty if nothing was chosen or it has been deleted since. */
+    @Composable
+    protected abstract fun Content(states: List<RunState>, onChoose: Action)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val saved = RunStates.current.value ?: RunStates.load(context)
@@ -62,7 +73,7 @@ class RunWidget : GlanceAppWidget() {
             val current by RunStates.current.collectAsState()
             val chosen = currentState<Preferences>()[KEY_AUTOMATIONS].orEmpty()
             GlanceTheme(WIDGET_COLORS) {
-                WidgetContent(
+                Content(
                     states = (current ?: saved).filter { it.automationId in chosen },
                     onChoose = actionStartActivity(chooseIntent(context, widgetId))
                 )
@@ -74,6 +85,19 @@ class RunWidget : GlanceAppWidget() {
         /** The ids of the automations a widget shows, in its own Glance state. */
         val KEY_AUTOMATIONS = stringSetPreferencesKey("automations")
 
+        /** By receiver, since Android offers each receiver as a widget of its own. Lazy because these are subclasses. */
+        private val ALL by lazy {
+            mapOf(
+                RunWidgetReceiver::class.java.name to RunWidget(),
+                RunRowWidgetReceiver::class.java.name to RunRowWidget(),
+                RunButtonWidgetReceiver::class.java.name to RunButtonWidget()
+            )
+        }
+
+        fun ofReceiver(className: String): AutomationWidget? = ALL[className]
+
+        suspend fun updateAll(context: Context) = ALL.values.forEach { it.updateAll(context) }
+
         private fun chooseIntent(context: Context, widgetId: Int) = Intent(context, WidgetSetupActivity::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
             // Extras don't make intents different, so two widgets would open the same one
@@ -82,21 +106,12 @@ class RunWidget : GlanceAppWidget() {
     }
 }
 
-class RunWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = RunWidget()
-}
+/** A list of automations. */
+class RunWidget : AutomationWidget() {
+    override val isSingle = false
 
-@Composable
-private fun WidgetContent(states: List<RunState>, onChoose: Action) {
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .background(GlanceTheme.colors.background)
-            .cornerRadius(24.dp)
-            .padding(8.dp),
-        contentAlignment = Alignment.Center
-    ) {
+    @Composable
+    override fun Content(states: List<RunState>, onChoose: Action) = WidgetCard(8.dp) {
         if (states.isEmpty()) {
             ChooseText(onChoose)
         } else {
@@ -108,67 +123,173 @@ private fun WidgetContent(states: List<RunState>, onChoose: Action) {
     }
 }
 
+/** One automation with its last result. */
+class RunRowWidget : AutomationWidget() {
+    override val isSingle = true
+
+    // It can be made wider, which leaves room for more
+    override val sizeMode = SizeMode.Exact
+
+    @Composable
+    override fun Content(states: List<RunState>, onChoose: Action) = WidgetCard(4.dp) {
+        states.firstOrNull()?.let { RunRow(it, isNarrow = LocalSize.current.width < FULL_MIN_WIDTH) }
+            ?: ChooseText(onChoose)
+    }
+
+    private companion object {
+        val FULL_MIN_WIDTH = 200.dp
+    }
+}
+
+/** One automation as a button the size of an app icon. */
+class RunButtonWidget : AutomationWidget() {
+    override val isSingle = true
+
+    // One cell is too low for the name in some launchers
+    override val sizeMode = SizeMode.Exact
+
+    @Composable
+    override fun Content(states: List<RunState>, onChoose: Action) = WidgetCard(4.dp) {
+        val state = states.firstOrNull()
+        if (state == null) {
+            ChooseText(onChoose, "Choose")
+            return@WidgetCard
+        }
+        Column(
+            modifier = GlanceModifier.fillMaxSize().clickable(runAction(LocalContext.current, state)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // There is no room for the result, so the button shows a failure
+            RunButton(state, showFailure = true)
+            val height = LocalSize.current.height
+            if (height >= NAME_MIN_HEIGHT) {
+                Text(
+                    state.name,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onBackground, fontSize = 12.sp, textAlign = TextAlign.Center
+                    ),
+                    maxLines = if (height >= LONG_NAME_MIN_HEIGHT) 2 else 1,
+                    modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp)
+                )
+            }
+        }
+    }
+
+    private companion object {
+        val NAME_MIN_HEIGHT = 72.dp
+        val LONG_NAME_MIN_HEIGHT = 86.dp
+    }
+}
+
+class RunWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = RunWidget()
+}
+
+class RunRowWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = RunRowWidget()
+}
+
+class RunButtonWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = RunButtonWidget()
+}
+
 @Composable
-private fun ChooseText(onChoose: Action) {
-    Text(
-        "Choose automations",
-        style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, textAlign = TextAlign.Center),
-        modifier = GlanceModifier.fillMaxWidth().padding(12.dp).clickable(onChoose)
+private fun WidgetCard(padding: Dp, content: @Composable () -> Unit) {
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .appWidgetBackground()
+            .background(GlanceTheme.colors.background)
+            .cornerRadius(24.dp)
+            .padding(padding),
+        contentAlignment = Alignment.Center,
+        content = content
     )
 }
 
 @Composable
-private fun RunRow(state: RunState) {
+private fun ChooseText(onChoose: Action, text: String = "Choose automations") {
+    Text(
+        text,
+        style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, textAlign = TextAlign.Center),
+        modifier = GlanceModifier.fillMaxWidth().padding(vertical = 12.dp).clickable(onChoose)
+    )
+}
+
+/** Tapping one that is already running does nothing, which the service checks. */
+private fun runAction(context: Context, state: RunState): Action = if (state.canRun) {
+    actionStartService(AutomationService.runIntent(context, state.automationId), isForegroundService = true)
+} else {
+    actionStartActivity(Intent(context, MainActivity::class.java))
+}
+
+/** If it [isNarrow], a long name gets a second line and the last run is shown without its time. */
+@Composable
+private fun RunRow(state: RunState, isNarrow: Boolean = false) {
     val context = LocalContext.current
     val colors = GlanceTheme.colors
     val failed = state.status == null && state.lastRunFailed
-    // Tapping one that is already running does nothing, which the service checks
-    val onClick = if (state.canRun) {
-        actionStartService(AutomationService.runIntent(context, state.automationId), isForegroundService = true)
-    } else {
-        actionStartActivity(Intent(context, MainActivity::class.java))
-    }
     Row(
-        modifier = GlanceModifier.fillMaxWidth().padding(8.dp).clickable(onClick),
+        modifier = GlanceModifier.fillMaxWidth().padding(8.dp).clickable(runAction(context, state)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(GlanceModifier.defaultWeight()) {
+        Column(GlanceModifier.defaultWeight().padding(end = 4.dp)) {
             Text(
                 state.name,
-                style = TextStyle(color = colors.onBackground, fontSize = 16.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1
+                style = TextStyle(
+                    color = colors.onBackground,
+                    fontSize = if (isNarrow) 15.sp else 16.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                maxLines = if (isNarrow) 2 else 1
             )
             Text(
-                state.widgetText(context),
-                style = TextStyle(color = if (failed) colors.error else colors.onSurfaceVariant, fontSize = 13.sp),
+                state.widgetText(context, withTime = !isNarrow),
+                style = TextStyle(
+                    color = if (failed) colors.error else colors.onSurfaceVariant,
+                    fontSize = if (isNarrow) 12.sp else 13.sp
+                ),
                 maxLines = 1
             )
         }
-        Box(
-            modifier = GlanceModifier
-                .size(40.dp)
-                .cornerRadius(20.dp)
-                .background(if (state.isRunning) colors.tertiaryContainer else colors.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                ImageProvider(if (state.isRunning) R.drawable.ic_notification else R.drawable.ic_play),
-                contentDescription = if (state.canRun) "Run" else "Open Pulse",
-                colorFilter = ColorFilter.tint(
-                    if (state.isRunning) colors.onTertiaryContainer else colors.onPrimaryContainer
-                ),
-                modifier = GlanceModifier.size(24.dp)
-            )
-        }
+        RunButton(state)
     }
 }
 
-/** With the full date, since a widget isn't redrawn at midnight. */
-private fun RunState.widgetText(context: Context): String = status ?: lastRanAt?.let {
+/** Only looks like a button: what contains it handles the tap. */
+@Composable
+private fun RunButton(state: RunState, showFailure: Boolean = false) {
+    val colors = GlanceTheme.colors
+    val (container, content) = when {
+        state.isRunning -> colors.tertiaryContainer to colors.onTertiaryContainer
+        !state.canRun -> colors.surfaceVariant to colors.onSurfaceVariant
+        showFailure && state.lastRunFailed -> colors.errorContainer to colors.onErrorContainer
+        else -> colors.primaryContainer to colors.onPrimaryContainer
+    }
+    Box(
+        modifier = GlanceModifier.size(40.dp).cornerRadius(20.dp).background(container),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            ImageProvider(if (state.isRunning) R.drawable.ic_notification else R.drawable.ic_play),
+            contentDescription = when {
+                !state.canRun -> "Open Pulse"
+                showFailure && state.lastRunFailed -> "Run, last run failed"
+                else -> "Run"
+            },
+            colorFilter = ColorFilter.tint(content),
+            modifier = GlanceModifier.size(24.dp)
+        )
+    }
+}
+
+/** With the date, since a widget isn't redrawn at midnight. */
+private fun RunState.widgetText(context: Context, withTime: Boolean): String = status ?: lastRanAt?.let {
     val time = DateUtils.formatDateTime(
         context, it,
-        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or
-            DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR or
+            if (withTime) DateUtils.FORMAT_SHOW_TIME else 0
     )
     "${if (lastRunFailed) "Failed" else "Ran"} $time"
 } ?: "Not run yet"
