@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.pulse.wifi-volume",
+  "name": "Wi-Fi volume",
+  "description": "Turns the ringtone down when you join a Wi-Fi network, such as the one at work, and up again when you leave. After installing, change its triggers to choose the network; until then it works with any.",
+  "version": 1,
+  "author": "Pulse",
+  "triggers": [
+    { "type": "wifi", "connected": true },
+    { "type": "wifi", "connected": false }
+  ],
+  "permissions": { "sound": true },
+  "settings": [
+    { "key": "joined", "type": "number", "label": "Volume after joining (0 to 100)", "default": 0 },
+    { "key": "left", "type": "number", "label": "Volume after leaving (0 to 100)", "default": 80 },
+    { "key": "media", "type": "boolean", "label": "Change the media volume too", "default": false }
+  ]
+}

@@ -146,7 +146,8 @@ private val FUNCTIONS = listOf(
         "await fetch(url, options)",
         "Sends a web request. Returns status, ok (true for 200 to 299) and body, which is always text: " +
             "use JSON.parse(response.body) for JSON. If the request itself failed, it returns only error.\n" +
-            "The options are method, headers and body, and can be left out."
+            "The options are method, headers, body and redirect, and can be left out. " +
+            "With redirect: \"manual\", a redirect is returned instead of followed."
     ),
     HelpEntry("await storage.get(key)", "Returns the saved text, or null if there is none."),
     HelpEntry(

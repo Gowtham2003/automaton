@@ -9,7 +9,8 @@ private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
 /**
  * The script API's `fetch`. Follows redirects itself so that every hop is checked against
- * [permissions]; null permissions allow any host.
+ * [permissions]; null permissions allow any host. With the option `redirect: 'manual'` it returns
+ * the redirect itself instead.
  */
 internal fun httpFetch(url: String, opts: JSONObject?, permissions: Permissions?): JSONObject {
     var method = (opts?.optString("method", "GET") ?: "GET").uppercase()
@@ -25,6 +26,9 @@ internal fun httpFetch(url: String, opts: JSONObject?, permissions: Permissions?
     if (permissions != null && "Host" in headers) {
         throw PermissionDeniedException("fetch() can't set the Host header")
     }
+
+    val redirect = opts?.optString("redirect", "follow") ?: "follow"
+    require(redirect == "follow" || redirect == "manual") { "redirect must be \"follow\" or \"manual\"" }
 
     var target = URL(url)
     repeat(MAX_REDIRECTS + 1) {
@@ -45,7 +49,7 @@ internal fun httpFetch(url: String, opts: JSONObject?, permissions: Permissions?
             }
 
             val code = conn.responseCode
-            val location = if (code in REDIRECT_CODES) conn.getHeaderField("Location") else null
+            val location = if (code in REDIRECT_CODES && redirect == "follow") conn.getHeaderField("Location") else null
             if (location == null) {
                 // errorStream is null when an error response has no body
                 val text = (if (code < 400) conn.inputStream else conn.errorStream)

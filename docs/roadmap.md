@@ -17,6 +17,7 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - `alarm()`, `openUrl()`, `openApp()`, `copyText()`, `setVolume()`, `torch()`, `speak()` and `showOnWidget()` on a real phone. They work on an Android 17 emulator. On Xiaomi, check opening apps from the background, which MIUI has its own permission for.
 - `alarm()`: vibration, and stopping it from a locked screen.
 - `setVolume()` while Do Not Disturb is on.
+- The plugins Website check, Exchange rate, Wi-Fi volume and Morning briefing on a real phone, and Wi-Fi volume with a chosen network. Their scripts work on an Android 17 emulator.
 - App icon shortcuts: one dragged to the home screen, after its automation is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).
 
 ## Before publishing

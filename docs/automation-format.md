@@ -115,7 +115,7 @@ These are defaults: the user can change times, thresholds and network names afte
 - Hosts match exactly, on any port. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
 - Hosts are `https` only. `"http://192.168.1.5"` also allows plain `http`, which others on the network can read, and is shown as a warning.
 - `"setting:server"` allows only the host of the address the user enters in the `url` setting `server`. Use it for a user's own server, such as Home Assistant. Plain `http` works if the user's address starts with `http://`, with a warning next to the field.
-- Every redirect is checked against the list too.
+- Every redirect is checked against the list too. `fetch(url, { redirect: 'manual' })` returns the redirect (status 301, for example) instead of following it.
 - Calling something that wasn't declared fails with an error naming the missing permission, and marks the run as failed.
 - `fetch` can't set the `Host` header or use URLs containing a user name or backslash.
 - Permissions are enforced in the Kotlin bridge, which is the only way out of the sandbox.

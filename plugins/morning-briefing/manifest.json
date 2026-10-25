@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.pulse.morning-briefing",
+  "name": "Morning briefing",
+  "description": "Reads out today's weather and the battery level at a set time, and shows them in a notification. It speaks at the media volume. Sends the city you enter to the weather service Open-Meteo.",
+  "version": 1,
+  "author": "Pulse",
+  "triggers": [
+    { "type": "dailyTime", "hour": 7, "minute": 30 }
+  ],
+  "permissions": {
+    "network": ["geocoding-api.open-meteo.com", "api.open-meteo.com"],
+    "notify": true,
+    "deviceInfo": true,
+    "sound": true
+  },
+  "settings": [
+    { "key": "city", "type": "text", "label": "City" },
+    { "key": "units", "type": "choice", "label": "Temperature", "options": ["Celsius", "Fahrenheit"], "default": "Celsius" }
+  ]
+}

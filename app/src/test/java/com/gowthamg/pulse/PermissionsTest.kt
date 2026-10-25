@@ -141,6 +141,18 @@ class PermissionsTest {
         }
 
     @Test
+    fun `a manual redirect is returned without connecting to the other host`() =
+        withServer({ "http://localhost:$it/end" }) { port, requests ->
+            val url = "http://127.0.0.1:$port/redirect?301"
+            val response = httpFetch(url, JSONObject("""{"redirect":"manual"}"""), loopback)
+            assertEquals(301, response.getInt("status"))
+            assertEquals(listOf("GET /redirect?301"), requests)
+            assertThrows(IllegalArgumentException::class.java) {
+                httpFetch(url, JSONObject("""{"redirect":"error"}"""), loopback)
+            }
+        }
+
+    @Test
     fun `unrestricted scripts follow redirects anywhere without leaking credentials`() =
         withServer({ "http://localhost:$it/end" }) { port, requests ->
             httpFetch("http://127.0.0.1:$port/redirect?307", post, null)

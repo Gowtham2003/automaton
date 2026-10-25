@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.pulse.website-check",
+  "name": "Website check",
+  "description": "Tells you when your website or server goes down and when it is back. Add its widget to see the status on your home screen.",
+  "version": 1,
+  "author": "Pulse",
+  "triggers": [
+    { "type": "interval", "minutes": 15 }
+  ],
+  "permissions": {
+    "network": ["setting:address"],
+    "notify": true,
+    "deviceInfo": true
+  },
+  "settings": [
+    { "key": "address", "type": "url", "label": "Address" }
+  ]
+}

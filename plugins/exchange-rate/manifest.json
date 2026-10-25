@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.pulse.exchange-rate",
+  "name": "Exchange rate",
+  "description": "Shows the price of a currency or cryptocurrency on its widget, and can tell you when it passes a price you choose. Gets the rates from Coinbase, without an account.",
+  "version": 1,
+  "author": "Pulse",
+  "triggers": [
+    { "type": "interval", "minutes": 60 }
+  ],
+  "permissions": {
+    "network": ["api.coinbase.com"],
+    "notify": true
+  },
+  "settings": [
+    { "key": "from", "type": "text", "label": "Price of (such as USD or BTC)", "default": "USD" },
+    { "key": "to", "type": "text", "label": "In (such as EUR or INR)", "default": "EUR" },
+    { "key": "above", "type": "number", "label": "Notify above (0 for never)", "default": 0 },
+    { "key": "below", "type": "number", "label": "Notify below (0 for never)", "default": 0 }
+  ]
+}
