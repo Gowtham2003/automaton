@@ -95,8 +95,10 @@ class TriggerManager(
     private val sandboxMutex = Mutex()
     private var jsSandbox: JavaScriptSandbox? = null
 
+    private val loading: Job
+
     init {
-        scope.launch {
+        loading = scope.launch {
             val saved = store.load()
             StorageStore.migrateShared(context, saved.map { it.id } + StorageStore.EDITOR)
             automations.addAll(saved)
@@ -256,12 +258,12 @@ class TriggerManager(
     }
 
     private fun syncWifiCallback() {
-        val triggers = automations.filter { it.enabled }.flatMap { it.triggers }.filterIsInstance<Trigger.Wifi>()
+        val using = automations.filter { it.enabled && it.usesWifi }
         // Reading names counts as using the location, so only do it for automations that need one
-        val readNames = triggers.any { it.ssid.isNotEmpty() }
-        if (triggers.isNotEmpty() && wifiCallback?.readNames == readNames) return
+        val readNames = using.any { it.usesWifiNames }
+        if (using.isNotEmpty() && wifiCallback?.readNames == readNames) return
         unregisterWifiCallback()
-        if (triggers.isNotEmpty()) registerWifiCallback(readNames)
+        if (using.isNotEmpty()) registerWifiCallback(readNames)
     }
 
     /** Call when Wi-Fi names may have become readable. */
@@ -478,9 +480,7 @@ class TriggerManager(
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-            if (level >= 0 && scale > 0) checkBatteryTriggers(level * 100 / scale)
+            intent.batteryLevel()?.let { checkBatteryTriggers(it) }
             if (chargerChanges != null) onPluggedIn(intent.isPluggedIn())
         }
     }
@@ -525,9 +525,19 @@ class TriggerManager(
         }
     }
 
-    private fun batteryLevel(): Int {
-        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    /** What the last broadcast said, so that conditions agree with the triggers. */
+    private fun batteryStatus(): Intent? =
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+
+    private fun batteryLevel(): Int = batteryStatus()?.batteryLevel()
+        ?: context.getSystemService(BatteryManager::class.java)
+            .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+
+    /** In percent, or null if the broadcast doesn't say. */
+    private fun Intent.batteryLevel(): Int? {
+        val level = getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        return if (level >= 0 && scale > 0) level * 100 / scale else null
     }
 
     /** Waits for the connection to settle, since a loose plug or fast charging can drop it briefly. */
@@ -546,8 +556,7 @@ class TriggerManager(
         }
     }
 
-    private fun isPluggedIn(): Boolean =
-        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.isPluggedIn() == true
+    private fun isPluggedIn(): Boolean = batteryStatus()?.isPluggedIn() == true
 
     /** Any power source counts, even if the battery is full and not charging. */
     private fun Intent.isPluggedIn() = getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
@@ -569,6 +578,19 @@ class TriggerManager(
             .forEach { fireAutomation(it, trigger.displayName, data) }
     }
 
+    /** Whether the conditions of an automation that a trigger is about to run are met. */
+    private suspend fun conditionsMet(automation: Automation): Boolean {
+        if (automation.conditions == NO_CONDITIONS) return true
+        if (automation.conditions.flatten().any { it is Condition.Wifi }) {
+            // The service may have just been created and not know the network yet
+            loading.join()
+            while (wifiSettleJob?.isActive == true) wifiSettleJob?.join()
+        }
+        return automation.conditions.isMet(
+            Situation.at(System.currentTimeMillis(), isPluggedIn(), batteryLevel(), latestWifi)
+        )
+    }
+
     /** Run a single automation because of [event], with the given payload, and record the run. */
     private fun fireAutomation(automation: Automation, event: String, data: JSONObject) {
         val contextJson = JSONObject()
@@ -576,6 +598,7 @@ class TriggerManager(
             .put("data", data)
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
+            if (event !in USER_EVENTS && !conditionsMet(automation)) return@launchAwake
             runningIds.add(automation.id)
             publishStates()
             val lines = try {

@@ -29,7 +29,7 @@ class PluginUpdateTest {
         permissions: Permissions = Permissions(setOf("a.com"), notify = true),
         settings: List<Setting> = listOf(city, token)
     ) = PulsePackage(
-        "Test", info.copy(version = 2), listOf(Trigger.NetworkChange), permissions, settings, "new", null, null, null, emptyList()
+        "Test", info.copy(version = 2), listOf(Trigger.NetworkChange), NO_CONDITIONS, permissions, settings, "new", null, null, null, emptyList()
     )
 
     @Test fun updateKeepsWhatTheUserChose() {

@@ -60,9 +60,11 @@ import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.AutomationJson
 import com.gowthamg.pulse.BatteryCondition
 import com.gowthamg.pulse.INTERVALS
+import com.gowthamg.pulse.NO_CONDITIONS
 import com.gowthamg.pulse.SettingType
 import com.gowthamg.pulse.TRIGGER_TYPES
 import com.gowthamg.pulse.Trigger
+import com.gowthamg.pulse.cleaned
 import com.gowthamg.pulse.nextIntervalOccurrence
 import kotlin.math.roundToInt
 
@@ -95,6 +97,8 @@ fun EditAutomationScreen(
     val triggers = rememberSaveable(saver = TriggerDraftsSaver) {
         initialTriggers.map { TriggerDraft(it) }.toMutableStateList()
     }
+    val initialConditions = automation?.conditions ?: NO_CONDITIONS
+    var conditions by rememberSaveable(stateSaver = ConditionsSaver) { mutableStateOf(initialConditions) }
     val inputs = rememberSaveable(saver = InputsSaver) {
         mutableStateMapOf<String, String>().apply { putAll(initialInputs) }
     }
@@ -110,7 +114,7 @@ fun EditAutomationScreen(
     }.distinct()
     val isChanged = name != automation?.name.orEmpty() ||
         script != (automation?.script ?: newScript) ||
-        chosenTriggers != initialTriggers || inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
+        chosenTriggers != initialTriggers || conditions.cleaned() != initialConditions || inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
 
     val problems = settings.mapNotNull { setting ->
         val problem = when {
@@ -136,6 +140,7 @@ fun EditAutomationScreen(
             (automation ?: Automation(name = name, triggers = chosenTriggers, script = script)).copy(
                 name = name.trim(),
                 triggers = chosenTriggers,
+                conditions = conditions.cleaned(),
                 script = script,
                 enabled = isSetup || automation?.enabled ?: true,
                 settingValues = values + savedSecrets
@@ -219,6 +224,10 @@ fun EditAutomationScreen(
                 }
             }
             TextButton(onClick = { triggers.add(TriggerDraft(Trigger.DailyTime(8, 0))) }) { Text("Add trigger") }
+
+            SectionTitle("Only if")
+            SecondaryText("Optional. Checked when a trigger fires, but not when you start it yourself.")
+            ConditionsEditor(conditions, onChange = { conditions = it })
 
             if (automation?.plugin == null) {
                 Row(
@@ -317,21 +326,27 @@ private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DailyTimeField(trigger: Trigger.DailyTime, onChange: (Trigger.DailyTime) -> Unit) {
+    TimeButton(trigger.hour, trigger.minute) { hour, minute -> onChange(Trigger.DailyTime(hour, minute)) }
+}
+
+/** Shows a time, and lets the user pick another. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TimeButton(hour: Int, minute: Int, onChange: (hour: Int, minute: Int) -> Unit) {
     var showPicker by remember { mutableStateOf(false) }
 
     OutlinedButton(onClick = { showPicker = true }) {
-        Text(timeOfDay(trigger.hour, trigger.minute), style = MaterialTheme.typography.titleMedium)
+        Text(timeOfDay(hour, minute), style = MaterialTheme.typography.titleMedium)
     }
     if (showPicker) {
-        val state = rememberTimePickerState(trigger.hour, trigger.minute)
+        val state = rememberTimePickerState(hour, minute)
         AlertDialog(
             onDismissRequest = { showPicker = false },
             text = { TimePicker(state) },
             confirmButton = {
-                TextButton(onClick = { onChange(Trigger.DailyTime(state.hour, state.minute)); showPicker = false }) {
+                TextButton(onClick = { onChange(state.hour, state.minute); showPicker = false }) {
                     Text("OK")
                 }
             },
@@ -369,7 +384,7 @@ private fun IntervalField(trigger: Trigger.Interval, onChange: (Trigger.Interval
 }
 
 @Composable
-private fun WifiFields(trigger: Trigger.Wifi, onChange: (Trigger.Wifi) -> Unit) {
+internal fun WifiFields(trigger: Trigger.Wifi, onChange: (Trigger.Wifi) -> Unit) {
     ConnectedChips(trigger.connected) { onChange(trigger.copy(connected = it)) }
     OutlinedTextField(
         value = trigger.ssid,
@@ -394,7 +409,7 @@ private fun ChargerField(trigger: Trigger.Charger, onChange: (Trigger.Charger) -
 }
 
 @Composable
-private fun ConnectedChips(connected: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ConnectedChips(connected: Boolean, onChange: (Boolean) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = connected, onClick = { onChange(true) }, label = { Text("Connected") })
         FilterChip(selected = !connected, onClick = { onChange(false) }, label = { Text("Disconnected") })
@@ -402,7 +417,7 @@ private fun ConnectedChips(connected: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun BatteryLevelFields(trigger: Trigger.BatteryLevel, onChange: (Trigger.BatteryLevel) -> Unit) {
+internal fun BatteryLevelFields(trigger: Trigger.BatteryLevel, onChange: (Trigger.BatteryLevel) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             FilterChip(

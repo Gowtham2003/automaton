@@ -98,10 +98,19 @@ data class Automation(
     /** How the user last exported this automation, so that the next version gets the same ID. */
     val exportedAs: PluginInfo? = null,
     /** The Quick Settings tile that runs this, from [Tiles.SLOTS], or null. No two automations share one. */
-    val tileSlot: Int? = null
+    val tileSlot: Int? = null,
+    /** Checked when a trigger fires, but not when the user starts it. */
+    val conditions: Condition.Group = NO_CONDITIONS
 ) {
     /** Whether it can be chosen for text shared to Pulse. */
     val takesShares get() = enabled && Trigger.Share in triggers
+
+    val usesWifi get() = triggers.any { it is Trigger.Wifi } || conditions.flatten().any { it is Condition.Wifi }
+
+    /** Needs [Access.WIFI_NAMES]. */
+    val usesWifiNames
+        get() = triggers.any { it is Trigger.Wifi && it.ssid.isNotEmpty() } ||
+            conditions.flatten().any { it is Condition.Wifi && it.ssid.isNotEmpty() }
 
     init {
         require(plugin == null || permissions != null) { "A plugin must have permissions" }

@@ -64,12 +64,13 @@ if (chance >= threshold) notify('Rain likely', `${chance}% chance of rain today`
 | `name` | yes | Shown in the list, at most 60 characters |
 | `version` | yes | Whole number, increased with each release |
 | `triggers` | yes | One or more; the script runs when any of them fires |
+| `conditions` | no | What must also be true when a trigger fires. See below |
 | `main` | no | The script to run, `main.js` by default |
 | `description`, `author`, `license`, `homepage` | no | Shown before installing |
 | `permissions` | no | What the script may use. Missing means none |
 | `settings` | no | Values the user fills in |
 
-Unknown top-level fields are ignored with a warning. An unknown `format`, trigger type, permission or setting type blocks the import with a message naming it, because running the automation without it could behave wrongly or unsafely.
+Unknown top-level fields are ignored with a warning. An unknown `format`, trigger type, condition type, permission or setting type blocks the import with a message naming it, because running the automation without it could behave wrongly or unsafely.
 
 Only the `main` script runs. Other scripts in the archive can't be imported from it yet; authors with several source files should bundle them into one.
 
@@ -98,6 +99,32 @@ A package can come from anyone, so Pulse:
 The user can start any automation with "Run now", a Quick Settings tile or a widget, whatever its triggers. Those with the `manual` trigger can also appear when the user presses and holds the Pulse icon. Then `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
 
 These are defaults: the user can change times, thresholds and network names after installing. Recognising a Wi-Fi network by name needs location access, so leave out `ssid` unless the plugin is for one well-known network, such as `eduroam`. New trigger types are added to this table.
+
+## Conditions
+
+`conditions` is a group: `{ "all": [...] }` if every condition must be met, or `{ "any": [...] }` if one is enough. A group can contain other groups, at most 3 deep.
+
+```json
+"conditions": {
+  "all": [
+    { "type": "time", "from": "09:00", "to": "18:00" },
+    { "any": [
+      { "type": "charger", "connected": true },
+      { "type": "battery", "condition": "above", "threshold": 50 }
+    ] }
+  ]
+}
+```
+
+| `type` | Fields | Met when |
+|---|---|---|
+| `time` | `from`, `to`: 24-hour times such as `"09:00"` | It is `from` or later, and earlier than `to`. `"22:00"` to `"06:00"` passes midnight |
+| `days` | `days`: a list of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | It is one of these days |
+| `charger` | `connected` | The charger is connected, or with `false` disconnected |
+| `battery` | `condition`, `threshold`, as in the trigger | The battery is below or above the level |
+| `wifi` | `connected`, optional `ssid` | The phone is on this network (any if `ssid` is missing), or with `false` isn't. If Android doesn't let Pulse read the name, a condition with `ssid` isn't met either way |
+
+They are checked once, when a trigger fires; if they aren't met, nothing runs and nothing is logged. Runs the user starts ignore them. Like triggers, they are defaults that the user can change and that updates keep.
 
 ## Permissions
 
@@ -141,6 +168,6 @@ Each has a `key`, a `label` and an optional `default`. A setting without a defau
 
 - **Install:** from a file or an `https` link. Pulse shows the description, triggers, permissions and script first, and adds the automation turned off.
 - **One copy:** a plugin can be installed once, since updates are matched by `id`.
-- **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger changes and storage. If it asks for new permissions, Pulse shows them and turns the automation off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
+- **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger and condition changes, and storage. If it asks for new permissions, Pulse shows them and turns the automation off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
 - **Impersonation:** an `id` proves nothing about who made a package, so Pulse always asks before replacing an installed automation and shows the script changes. A package from a file or link can't use the `id` of an official plugin.
 - **Export:** automations written in the app, and copies of plugins, can be saved as a package. Setting values and Wi-Fi network names are left out. Pulse suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.

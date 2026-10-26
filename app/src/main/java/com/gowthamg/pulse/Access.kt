@@ -14,8 +14,7 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
     return when {
         enabled.isEmpty() -> null
         Access.BACKGROUND in missing -> Access.BACKGROUND
-        Access.WIFI_NAMES in missing &&
-            enabled.any { a -> a.triggers.any { it is Trigger.Wifi && it.ssid.isNotEmpty() } } -> Access.WIFI_NAMES
+        Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames } -> Access.WIFI_NAMES
         Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime } } ->
             Access.EXACT_ALARMS
         Access.NOTIFICATIONS in missing &&

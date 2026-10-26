@@ -48,6 +48,7 @@ object AutomationJson {
         .put("id", id)
         .put("name", name)
         .put("triggers", JSONArray(triggers.map { it.toJson() }))
+        .put("conditions", ConditionJson.encode(conditions))
         .put("script", script)
         .put("enabled", enabled)
         .putOpt("permissions", permissions?.toJson())
@@ -102,7 +103,9 @@ object AutomationJson {
             } ?: emptyMap(),
             plugin = if (has("plugin")) getJSONObject("plugin").toPluginInfo() else null,
             exportedAs = optJSONObject("exportedAs")?.toPluginInfo(),
-            tileSlot = optInt("tileSlot").takeIf { it in Tiles.SLOTS }
+            tileSlot = optInt("tileSlot").takeIf { it in Tiles.SLOTS },
+            // As for permissions: without its conditions it would run when it shouldn't
+            conditions = if (has("conditions")) ConditionJson.decode(getJSONObject("conditions")) else NO_CONDITIONS
         )
     }.getOrNull()
 

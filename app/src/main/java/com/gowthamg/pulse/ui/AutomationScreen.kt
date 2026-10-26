@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.Automation
+import com.gowthamg.pulse.NO_CONDITIONS
 import com.gowthamg.pulse.PermissionSummary
 import com.gowthamg.pulse.Permissions
 import com.gowthamg.pulse.PluginInfo
@@ -170,7 +171,12 @@ fun AutomationScreen(
                         )
                         if (automation.enabled) {
                             nextAlarm(automation.triggers, System.currentTimeMillis())?.let {
-                                Text("Next scheduled run: ${weekday(it)} at ${timeOfDay(it)}")
+                                val time = "${weekday(it)} at ${timeOfDay(it)}"
+                                // Whether the conditions will be met then isn't known yet
+                                Text(
+                                    if (automation.conditions == NO_CONDITIONS) "Next scheduled run: $time"
+                                    else "Next check: $time"
+                                )
                             }
                         }
                     }
@@ -197,6 +203,7 @@ fun AutomationScreen(
 
             SectionTitle("Runs when")
             automation.triggers.forEach { TriggerRow(it) }
+            ConditionSection(automation.conditions)
 
             TileSection(automation.tileSlot, hasFreeTile, onAddTile, onRemoveTile)
 

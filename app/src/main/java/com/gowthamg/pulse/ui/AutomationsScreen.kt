@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.Access
 import com.gowthamg.pulse.Automation
+import com.gowthamg.pulse.NO_CONDITIONS
 import com.gowthamg.pulse.RunRecord
 import com.gowthamg.pulse.TriggerManager
 import com.gowthamg.pulse.missingSettings
@@ -177,7 +178,11 @@ private fun AutomationRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(automation.triggers.sentence(), style = MaterialTheme.typography.bodyMedium, color = quiet)
+            Text(
+                automation.triggers.sentence() + if (automation.conditions == NO_CONDITIONS) "" else ", with conditions",
+                style = MaterialTheme.typography.bodyMedium,
+                color = quiet
+            )
             if (automation.missingSettings().isNotEmpty()) {
                 Text("Needs setup", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             } else if (lastRun != null) {

@@ -31,6 +31,7 @@ class PulsePackage(
     val name: String,
     val info: PluginInfo,
     val triggers: List<Trigger>,
+    val conditions: Condition.Group,
     val permissions: Permissions,
     val settings: List<Setting>,
     val script: String,
@@ -44,6 +45,7 @@ class PulsePackage(
     fun toAutomation(official: Boolean = false) = Automation(
         name = name,
         triggers = triggers,
+        conditions = conditions,
         script = script,
         enabled = false,
         permissions = permissions,
@@ -60,7 +62,7 @@ class PulsePackage(
         private val ID = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+")
         private val SCRIPT_NAME = Regex("[A-Za-z0-9._-]+\\.js")
         private val FIELDS = setOf(
-            "format", "id", "name", "version", "triggers", "main", "description",
+            "format", "id", "name", "version", "triggers", "conditions", "main", "description",
             "author", "license", "homepage", "permissions", "settings"
         )
 
@@ -92,6 +94,11 @@ class PulsePackage(
                 .put("name", automation.name)
                 .put("version", info.version)
                 .put("triggers", JSONArray(automation.triggers.map { triggerJson(it) }))
+                .apply {
+                    if (automation.conditions != NO_CONDITIONS) {
+                        put("conditions", ConditionJson.encode(automation.conditions.withoutNames()))
+                    }
+                }
                 .put("permissions", permissions.toJson())
                 .put("settings", JSONArray(automation.settings.map { it.toJson() }))
             mapOf(
@@ -172,6 +179,9 @@ class PulsePackage(
             require(triggerArray.length() > 0) { "At least one trigger is needed" }
             val triggers = List(triggerArray.length()) { trigger(triggerArray.getJSONObject(it)) }.distinct()
 
+            val conditions =
+                if (json.has("conditions")) ConditionJson.decode(json.getJSONObject("conditions")).cleaned() else NO_CONDITIONS
+
             val settings = if (json.has("settings")) Setting.listFromJson(json.getJSONArray("settings")) else emptyList()
             val permissions =
                 if (json.has("permissions")) Permissions.fromJson(json.getJSONObject("permissions")) else Permissions()
@@ -196,6 +206,7 @@ class PulsePackage(
                     homepage = homepage
                 ),
                 triggers = triggers,
+                conditions = conditions,
                 permissions = permissions,
                 settings = settings,
                 script = script.decode(main),
@@ -226,36 +237,15 @@ class PulsePackage(
             "manual" -> Trigger.Manual
             "share" -> Trigger.Share
             "network" -> Trigger.NetworkChange
-            "wifi" -> {
-                val ssid = json.optionalString("ssid")
-                require(ssid.length <= 32 && ssid.none { it.isISOControl() }) {
-                    "\"ssid\" must be one line of at most 32 characters"
-                }
-                Trigger.Wifi(ssid, json.requireBoolean("connected"))
-            }
+            "wifi" -> Trigger.Wifi(json.optionalSsid(), json.requireBoolean("connected"))
             "dailyTime" -> Trigger.DailyTime(json.requireInt("hour", 0..23), json.requireInt("minute", 0..59))
             "interval" -> Trigger.Interval(json.requireInt("minutes"))
-            "battery" -> {
-                val label = json.requireString("condition")
-                val condition = BatteryCondition.entries.firstOrNull { it.label == label }
-                requireNotNull(condition) { "Unknown battery condition: $label" }
-                Trigger.BatteryLevel(json.requireInt("threshold", 1..99), condition)
-            }
+            "battery" ->
+                Trigger.BatteryLevel(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
             "charger" -> Trigger.Charger(json.requireBoolean("connected"))
             else -> throw IllegalArgumentException("Unknown trigger type: $type")
         }
 
         private fun JSONObject.optionalString(key: String) = if (has(key)) requireString(key).trim() else ""
-
-        private fun JSONObject.requireBoolean(key: String): Boolean =
-            requireNotNull(opt(key) as? Boolean) { "\"$key\" must be true or false" }
-
-        /** Android's getInt accepts text and rounds fractions; this doesn't. */
-        private fun JSONObject.requireInt(key: String, range: IntRange = 0..Int.MAX_VALUE): Int {
-            require(has(key)) { "\"$key\" is missing" }
-            val value = requireNotNull(get(key) as? Int) { "\"$key\" must be a whole number" }
-            require(value in range) { "\"$key\" is out of range: $value" }
-            return value
-        }
     }
 }
