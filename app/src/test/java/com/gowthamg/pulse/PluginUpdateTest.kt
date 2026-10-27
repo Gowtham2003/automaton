@@ -108,6 +108,7 @@ class PluginUpdateTest {
         """
         assertEquals(Permissions(setOf("api.example.com", "http://192.168.1.5"), notify = true), suggestPermissions(script))
         assertEquals(Permissions(), suggestPermissions("console.log('hi')"))
+        assertEquals(Permissions(notify = true), suggestPermissions("if (await ask('Ready?') === 'Yes') toast('Go')"))
         assertEquals(Permissions(sound = true), suggestPermissions("await speak('hi')"))
         assertEquals(Permissions(open = true, clipboard = true), suggestPermissions("copyText('a'); openApp('Clock')"))
     }

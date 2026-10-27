@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -49,7 +50,8 @@ class TriggerManager(
     private val onToast: ((msg: String, byUser: Boolean) -> Unit)? = null,
     private val onNotify: ((title: String, body: String) -> Unit)? = null,
     private val onAutomationRan: ((name: String) -> Unit)? = null,
-    private val onAlarm: ((title: String, body: String) -> Unit)? = null
+    private val onAlarm: ((title: String, body: String) -> Unit)? = null,
+    private val onAsk: (suspend (question: String, text: String, buttons: List<String>, maxMs: Long) -> String?)? = null
 ) {
     val automations = mutableStateListOf<Automation>()
     val runLogs = mutableStateListOf<RunRecord>()
@@ -685,12 +687,18 @@ class TriggerManager(
             val (sandbox, isolate) = openIsolate()
             isolate.use {
                 val byUser = ctx.optString("event") in USER_EVENTS
+                val endsAt = SystemClock.elapsedRealtime() + SCRIPT_TIMEOUT_MS
                 val bridge = JsBridge(
                     context, scope, onToast?.let { show -> { msg -> show(msg, byUser) } }, onNotify,
                     StorageStore(context, storageOwner), permissions, actions, onAlarm,
                     // The Playground has no widget
                     onWidgetText = if (storageOwner == StorageStore.EDITOR) null
-                        else { text -> showOnWidget(storageOwner, text) }
+                        else { text -> showOnWidget(storageOwner, text) },
+                    onAsk = onAsk?.let { ask ->
+                        { question, text, buttons ->
+                            ask(question, text, buttons, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS)
+                        }
+                    }
                 )
 
                 if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
@@ -726,6 +734,9 @@ class TriggerManager(
                 evalJob.cancel()
                 port.close()
 
+                // Withdraws a question that is still open
+                bridge.forceComplete()
+
                 if (timedOut) return@use errorLines("Script timed out after 5 minutes")
 
                 val lines = bridge.getLines()
@@ -754,6 +765,7 @@ class TriggerManager(
         private const val NETWORK_SETTLE_MS = 2_000L
         private const val CHARGER_SETTLE_MS = 2_000L
         private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L
+        private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer
         private const val LOAD_WAKE_MS = 30_000L  // wake lock allowance for loading, sandbox startup etc.
 
         val PREAMBLE_PREFIX = """
@@ -780,6 +792,10 @@ class TriggerManager(
     async function getDeviceInfo()   { return __call('getDeviceInfo', {}); }
     async function sleep(ms)         { return __call('sleep', { ms }); }
     async function speak(text)       { return __call('speak', { text: String(text) }); }
+    async function ask(question, buttons = ['Yes', 'No'], text = '') {
+        const r = await __call('ask', { question: String(question), buttons: [].concat(buttons).map(String), text: String(text) });
+        return r.answer ?? null;
+    }
 
     function __send(method, args) { __port.postMessage(JSON.stringify({ id: -1, method, args })); }
     function toast(msg)           { __send('toast', { msg: String(msg) }); }

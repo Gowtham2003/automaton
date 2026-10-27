@@ -131,7 +131,7 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | Key | Value | Allows |
 |---|---|---|
 | `network` | list of hosts, or `"setting:<key>"` | `fetch` to those hosts |
-| `notify` | `true` | `notify()` |
+| `notify` | `true` | `notify()` and `ask()` |
 | `deviceInfo` | `true` | `getDeviceInfo()` |
 | `sound` | `true` | `alarm()`, `speak()` and `setVolume()` |
 | `open` | `true` | `openUrl()` and `openApp()`. Shown as a warning, because a link can send data to any website, whatever `network` says |

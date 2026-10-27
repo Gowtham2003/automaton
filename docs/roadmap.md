@@ -18,6 +18,7 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - `alarm()`: vibration, and stopping it from a locked screen.
 - `setVolume()` while Do Not Disturb is on.
 - The plugins Website check, Exchange rate, Wi-Fi volume and Morning briefing on a real phone, and Wi-Fi volume with a chosen network. Their scripts work on an Android 17 emulator.
+- `ask()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Pulse was stopped work on an Android 17 emulator.
 - Conditions on a real phone, and a Wi-Fi condition with a chosen network. Groups, battery, days, any Wi-Fi network and an alarm that restarts Pulse work on an Android 17 emulator.
 - App icon shortcuts: one dragged to the home screen, after its automation is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).
 

@@ -3,6 +3,7 @@ package com.gowthamg.pulse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.json.JSONArray
 import org.junit.Test
 
 class ScriptActionsTest {
@@ -27,6 +28,14 @@ class ScriptActionsTest {
         assertEquals("alarms can't be silent", 1, volumeStep(0, min = 1, max = 7))
         assertThrows(IllegalArgumentException::class.java) { volumeStep(101, min = 0, max = 15) }
         assertThrows(IllegalArgumentException::class.java) { volumeStep(-1, min = 0, max = 15) }
+    }
+
+    @Test
+    fun questionsHaveOneToThreeButtons() {
+        assertEquals(listOf("Yes", "No"), questionButtons(JSONArray(listOf(" Yes", "No"))))
+        listOf(emptyList(), listOf("Yes", " "), listOf("1", "2", "3", "4")).forEach { labels ->
+            assertThrows("$labels", IllegalArgumentException::class.java) { questionButtons(JSONArray(labels)) }
+        }
     }
 
     @Test

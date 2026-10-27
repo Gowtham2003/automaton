@@ -66,6 +66,16 @@ val SCRIPT_EXAMPLES = listOf(
         """.trimIndent()
     ),
     ScriptExample(
+        "Ask before doing something",
+        "Asks in a notification, and only turns the sound off if you say yes. Try it with a Daily time or Wi-Fi trigger.",
+        """
+        const answer = await ask('Turn the sound off?', ['Yes', 'Only media', 'No']);
+        if (answer === 'Yes') setVolume(0, 'ring');
+        if (answer === 'Yes' || answer === 'Only media') setVolume(0, 'media');
+        console.log(answer || 'No answer');
+        """.trimIndent()
+    ),
+    ScriptExample(
         "Ring an alarm",
         "Rings until you stop it. Save it as an automation with a Battery trigger to know when to unplug.",
         """
@@ -131,6 +141,12 @@ private val FUNCTIONS = listOf(
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
     HelpEntry("toast(text)", "Shows a short message on screen if you started the script or Pulse is open. Otherwise it only appears in Pulse's own notification."),
     HelpEntry("notify(title, text)", "Shows a notification."),
+    HelpEntry(
+        "await ask(question, buttons, text)",
+        "Asks you in a notification and returns the button you tapped, such as \"Yes\". " +
+            "Returns null if you dismiss it, or just before the script's 5 minutes are over.\n" +
+            "The buttons are [\"Yes\", \"No\"] if you leave them out, and there can be up to 3. The text below the question is optional."
+    ),
     HelpEntry("alarm(title, text)", "Rings the phone's alarm sound, even in silent mode, until you tap Stop in its notification or 5 minutes pass. If Pulse can't show notifications, it stops after 20 seconds."),
     HelpEntry("showOnWidget(text)", "Shows a short text on this automation's widgets instead of its last run, until the script changes it. An empty text removes it."),
     HelpEntry("openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Pulse then shows a notification to tap."),

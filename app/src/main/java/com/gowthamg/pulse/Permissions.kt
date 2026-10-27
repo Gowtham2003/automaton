@@ -68,8 +68,8 @@ data class Permissions(
         if (clipboard) add(PermissionSummary("Replace the text you last copied"))
     }
 
-    fun requireNotify() {
-        if (!notify) throw PermissionDeniedException("notify() needs the \"notify\" permission")
+    fun requireNotify(function: String) {
+        if (!notify) throw PermissionDeniedException("$function() needs the \"notify\" permission")
     }
 
     fun requireDeviceInfo() {

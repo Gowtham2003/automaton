@@ -10,8 +10,11 @@ import androidx.javascriptengine.MessagePortClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import android.net.ConnectivityManager
@@ -27,7 +30,9 @@ class JsBridge(
     private val permissions: Permissions? = null,
     private val actions: ScriptActions = ScriptActions(context, scope),
     private val onAlarm: ((title: String, body: String) -> Unit)? = null,
-    private val onWidgetText: ((String) -> Unit)? = null
+    private val onWidgetText: ((String) -> Unit)? = null,
+    /** Returns the button that was tapped, or null without an answer. */
+    private val onAsk: (suspend (question: String, text: String, buttons: List<String>) -> String?)? = null
 ) : MessagePortClient {
 
     data class OutputLine(val text: String, val isError: Boolean)
@@ -64,7 +69,7 @@ class JsBridge(
             val result = runCatching { dispatch(method, args) }
                 .getOrElse {
                     // Scripts often ignore a returned error, so also record it and fail the run
-                    if (it is PermissionDeniedException || method == "speak") {
+                    if (it is PermissionDeniedException || method == "speak" || method == "ask") {
                         withContext(Dispatchers.Main) { appendError(it.message.orEmpty()) }
                     }
                     JSONObject().put("error", it.message)
@@ -84,9 +89,25 @@ class JsBridge(
             withContext(Dispatchers.Main) { actions.speak(args.getString("text")) }
             JSONObject()
         }
+        "ask"           -> {
+            permissions?.requireNotify("ask")
+            val answer = withContext(Dispatchers.Main) {
+                ask(args.getString("question"), args.getString("text"), questionButtons(args.getJSONArray("buttons")))
+            }
+            JSONObject().put("answer", answer ?: JSONObject.NULL)
+        }
         "storageGet"    -> JSONObject().put("value", storageStore?.get(args.getString("key")))
         "storageSet"    -> { storageStore?.set(args.getString("key"), args.getString("value")); JSONObject() }
         else            -> JSONObject().put("error", "Unknown method: $method")
+    }
+
+    /** Withdraws the question if the script ends without waiting for the answer. */
+    private suspend fun ask(question: String, text: String, buttons: List<String>): String? = coroutineScope {
+        val answer = async { onAsk?.invoke(question, text, buttons) }
+        select {
+            answer.onAwait { it }
+            done.onAwait { answer.cancel(); null }
+        }
     }
 
     /** Nothing is returned to the script, so a problem is recorded and fails the run. */
@@ -109,7 +130,7 @@ class JsBridge(
                 }
             }
             "notify" -> {
-                permissions?.requireNotify()
+                permissions?.requireNotify("notify")
                 onNotify?.invoke(args.getString("title"), args.getString("body"))
             }
             "vibrate" -> context.vibrator().vibrate(

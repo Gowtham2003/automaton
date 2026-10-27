@@ -32,6 +32,7 @@ class AutomationService : Service() {
     private val binder = LocalBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val alarmRinger by lazy { AlarmRinger(this, serviceScope) }
+    private val questions by lazy { Questions(this) }
     lateinit var triggerManager: TriggerManager
         private set
 
@@ -55,7 +56,8 @@ class AutomationService : Service() {
             onAutomationRan = { name ->
                 if (!isAppForeground) updateNotification("Ran: $name")
             },
-            onAlarm = { title, body -> alarmRinger.ring(title, body) }
+            onAlarm = { title, body -> alarmRinger.ring(title, body) },
+            onAsk = questions::ask
         )
         createNotificationChannels()
         updateNotification()
@@ -75,6 +77,9 @@ class AutomationService : Service() {
                 )
             }
             ACTION_STOP_ALARM -> alarmRinger.stop()
+            ACTION_ANSWER -> if (!questions.answer(intent) && intent.hasExtra(Questions.EXTRA_ANSWER)) {
+                Toast.makeText(this, "The automation is no longer waiting for an answer", Toast.LENGTH_SHORT).show()
+            }
             // No-op on a freshly created service, which schedules its alarms once loaded
             ACTION_RESYNC_ALARMS -> triggerManager.syncAlarms()
         }
@@ -136,8 +141,15 @@ class AutomationService : Service() {
             setSound(null, null)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
+        val questions = NotificationChannel(
+            Questions.CHANNEL_ID,
+            "Questions from your automations",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Automations wait a few minutes for your answer"
+        }
         getSystemService(NotificationManager::class.java)
-            .createNotificationChannels(listOf(alerts, alarms, background))
+            .createNotificationChannels(listOf(alerts, questions, alarms, background))
     }
 
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
@@ -165,6 +177,7 @@ class AutomationService : Service() {
         const val ACTION_RUN             = "com.gowthamg.pulse.ACTION_RUN"
         const val ACTION_RUN_SHARED      = "com.gowthamg.pulse.ACTION_RUN_SHARED"
         const val ACTION_STOP_ALARM      = "com.gowthamg.pulse.ACTION_STOP_ALARM"
+        const val ACTION_ANSWER          = "com.gowthamg.pulse.ACTION_ANSWER"
         const val EXTRA_AUTOMATION_ID    = "automation_id"
         private const val EXTRA_TEXT     = "text"
         private const val EXTRA_TITLE    = "title"

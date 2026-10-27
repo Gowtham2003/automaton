@@ -60,7 +60,7 @@ class PermissionsTest {
     @Test
     fun `nothing is allowed by default`() {
         val none = Permissions.fromJson(JSONObject())
-        assertThrows(PermissionDeniedException::class.java) { none.requireNotify() }
+        assertThrows(PermissionDeniedException::class.java) { none.requireNotify("ask") }
         assertThrows(PermissionDeniedException::class.java) { none.requireDeviceInfo() }
         assertThrows(PermissionDeniedException::class.java) { none.requireSound("alarm") }
         assertThrows(PermissionDeniedException::class.java) { none.requireOpen("openUrl") }
