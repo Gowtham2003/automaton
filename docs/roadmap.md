@@ -4,7 +4,8 @@
 
 Unit tests cover the decisions behind most of these, but nobody has seen them work on a phone. Remove a line once it has been checked.
 
-- Any trigger after hours with the screen off, including later runs of a repeat trigger. Phones such as Xiaomi's often stop background apps, so check this first.
+- Triggers other than repeat after hours with the screen off. A repeat trigger ran all night on Android 13 (MIUI 14) without missing a run, usually 4 minutes late.
+- "Exactly on time" for a daily time, on a phone that has been idle for hours.
 - Wi-Fi: the "any network" option, and moving directly from one network to another.
 - Wi-Fi names on Android 10 and 11, which are read in a different way (`WifiManager.connectionInfo`).
 - Refusing a permission: battery, notifications or location.

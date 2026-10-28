@@ -195,7 +195,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

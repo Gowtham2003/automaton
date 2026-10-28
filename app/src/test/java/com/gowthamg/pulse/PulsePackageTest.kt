@@ -151,7 +151,7 @@ class PulsePackageTest {
 
     @Test
     fun `every trigger type survives being exported`() {
-        val triggers = TRIGGER_TYPES + Trigger.Charger(connected = false)
+        val triggers = TRIGGER_TYPES + Trigger.Charger(connected = false) + Trigger.DailyTime(6, 45, exact = true)
         val exported = PulsePackage.write(
             Automation(name = "All", triggers = triggers, script = ""), PluginInfo("a.b", 1), Permissions()
         )

@@ -281,7 +281,8 @@ class TriggerManager(
 
     /** Each automation has at most one alarm, set for the earliest of its daily and repeat triggers. */
     private fun scheduleAlarm(automation: Automation) {
-        val at = nextAlarm(automation.triggers, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val at = nextAlarm(automation.triggers, now)
         if (!automation.enabled || at == null) {
             cancelAlarm(automation)
             return
@@ -290,6 +291,12 @@ class TriggerManager(
         val pi = buildAlarmPendingIntent(automation.id)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        } else if (isNextAlarmExact(automation.triggers, now)) {
+            // Opened from where Android shows the next alarm
+            val openApp = PendingIntent.getActivity(
+                context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            )
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp), pi)
         } else {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }

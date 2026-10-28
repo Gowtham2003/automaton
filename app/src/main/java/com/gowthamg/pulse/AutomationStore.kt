@@ -77,6 +77,7 @@ object AutomationJson {
         is Trigger.DailyTime    -> JSONObject().put("type", "DailyTime")
                                                .put("hour", hour)
                                                .put("minute", minute)
+                                               .put("exact", exact)
         is Trigger.Interval     -> JSONObject().put("type", "Interval")
                                                .put("minutes", minutes)
         is Trigger.BatteryLevel -> JSONObject().put("type", "BatteryLevel")
@@ -129,7 +130,7 @@ object AutomationJson {
         "Share"         -> Trigger.Share
         "NetworkChange" -> Trigger.NetworkChange
         "Wifi"          -> Trigger.Wifi(getString("ssid"), getBoolean("connected"))
-        "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"))
+        "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"), optBoolean("exact"))
         "Interval"      -> Trigger.Interval(getInt("minutes"))
         "BatteryLevel"  -> Trigger.BatteryLevel(
             threshold = getInt("threshold"),

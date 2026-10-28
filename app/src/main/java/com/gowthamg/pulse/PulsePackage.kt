@@ -226,6 +226,7 @@ class PulsePackage(
             is Trigger.Wifi -> JSONObject().put("type", "wifi").put("connected", trigger.connected)
             is Trigger.DailyTime ->
                 JSONObject().put("type", "dailyTime").put("hour", trigger.hour).put("minute", trigger.minute)
+                    .apply { if (trigger.exact) put("exact", true) }
             is Trigger.Interval -> JSONObject().put("type", "interval").put("minutes", trigger.minutes)
             is Trigger.BatteryLevel -> JSONObject().put("type", "battery")
                 .put("condition", trigger.condition.label)
@@ -238,7 +239,10 @@ class PulsePackage(
             "share" -> Trigger.Share
             "network" -> Trigger.NetworkChange
             "wifi" -> Trigger.Wifi(json.optionalSsid(), json.requireBoolean("connected"))
-            "dailyTime" -> Trigger.DailyTime(json.requireInt("hour", 0..23), json.requireInt("minute", 0..59))
+            "dailyTime" -> Trigger.DailyTime(
+                json.requireInt("hour", 0..23), json.requireInt("minute", 0..59),
+                exact = json.has("exact") && json.requireBoolean("exact")
+            )
             "interval" -> Trigger.Interval(json.requireInt("minutes"))
             "battery" ->
                 Trigger.BatteryLevel(json.requireInt("threshold", 1..99), json.requireBatteryCondition())

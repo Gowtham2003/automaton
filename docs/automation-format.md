@@ -91,7 +91,7 @@ A package can come from anyone, so Pulse:
 | `share` | none. Runs when the user shares text or a link to Pulse from another app and chooses the automation; `context.event` is `"share"` | `text`, `url` (the first link in the text, or empty), `title` (often empty) |
 | `network` | none | `type`, `connected` |
 | `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `ssid` (empty for any network), `connected` |
-| `dailyTime` | `hour`, `minute` | `hour`, `minute` |
+| `dailyTime` | `hour`, `minute`, optional `exact` (`true` to run on time on phones that delay alarms; Android then shows it as the user's next alarm) | `hour`, `minute` |
 | `interval` | `minutes`: 15, 30, 60, 120, 180, 240, 360, 480 or 720. Counted from midnight, so 30 runs at :00 and :30 | `minutes` |
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
 | `charger` | `connected` (`true` when plugged in, `false` when unplugged) | `connected`, `level` |

@@ -328,7 +328,12 @@ private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
 
 @Composable
 private fun DailyTimeField(trigger: Trigger.DailyTime, onChange: (Trigger.DailyTime) -> Unit) {
-    TimeButton(trigger.hour, trigger.minute) { hour, minute -> onChange(Trigger.DailyTime(hour, minute)) }
+    TimeButton(trigger.hour, trigger.minute) { hour, minute -> onChange(trigger.copy(hour = hour, minute = minute)) }
+    SwitchRow("Exactly on time", trigger.exact) { onChange(trigger.copy(exact = it)) }
+    SecondaryText(
+        if (trigger.exact) "Android treats it like an alarm clock, so it may show an alarm icon and this time as your next alarm."
+        else "To save battery, some phones run it a few minutes late."
+    )
 }
 
 /** Shows a time, and lets the user pick another. */

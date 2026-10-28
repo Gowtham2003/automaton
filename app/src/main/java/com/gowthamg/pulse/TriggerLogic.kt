@@ -48,6 +48,16 @@ fun nextAlarm(
     }
 }.minOrNull()
 
+/** Whether the alarm that [nextAlarm] gives is for a trigger the user wants exactly on time. */
+fun isNextAlarmExact(
+    triggers: List<Trigger>,
+    nowMs: Long,
+    zone: TimeZone = TimeZone.getDefault()
+): Boolean {
+    val exact = triggers.filter { it is Trigger.DailyTime && it.exact }
+    return exact.isNotEmpty() && nextAlarm(exact, nowMs, zone) == nextAlarm(triggers, nowMs, zone)
+}
+
 /**
  * The trigger an alarm firing at [nowMs] was for: the one whose time passed most recently. A daily
  * trigger wins a tie, since a repeating one comes round again sooner.

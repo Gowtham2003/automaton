@@ -31,7 +31,11 @@ sealed class Trigger {
         override val typeName    = "Wi-Fi network"
     }
 
-    data class DailyTime(val hour: Int, val minute: Int) : Trigger() {
+    /**
+     * Some phones deliver ordinary exact alarms minutes late. [exact] uses the kind alarm clocks do,
+     * which Android shows to the user as their next alarm.
+     */
+    data class DailyTime(val hour: Int, val minute: Int, val exact: Boolean = false) : Trigger() {
         override val displayName = "%02d:%02d daily".format(hour, minute)
         override val typeName    = "Time of day"
     }

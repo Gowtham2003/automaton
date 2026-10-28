@@ -50,6 +50,19 @@ class TriggerLogicTest {
         assertEquals(null, nextAlarm(listOf(Trigger.NetworkChange), at("08:00:00"), utc))
     }
 
+    @Test
+    fun `only the alarm of an exact trigger is exact`() {
+        val utc = TimeZone.getTimeZone("UTC")
+        fun at(time: String) = java.time.Instant.parse("2026-12-25T${time}Z").toEpochMilli()
+        val exact = Trigger.DailyTime(8, 0, exact = true)
+        val triggers = listOf(exact, Trigger.Interval(60), Trigger.DailyTime(20, 30))
+        assertFalse(isNextAlarmExact(triggers, at("06:30:00"), utc))
+        assertTrue("also due with a repeat", isNextAlarmExact(triggers, at("07:30:00"), utc))
+        assertFalse(isNextAlarmExact(triggers, at("08:00:00"), utc))
+        assertFalse(isNextAlarmExact(listOf(Trigger.DailyTime(8, 0)), at("07:30:00"), utc))
+        assertFalse(isNextAlarmExact(listOf(Trigger.NetworkChange), at("07:30:00"), utc))
+    }
+
     /** The next [count] runs from [now], in local time with the UTC offset. */
     private fun repeats(minutes: Int, now: String, count: Int, zone: String = "Asia/Kolkata"): List<String> {
         val zoneId = ZoneId.of(zone)
