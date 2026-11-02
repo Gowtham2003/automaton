@@ -85,7 +85,7 @@ class PulsePackage(
 
         /**
          * A package of [automation] to share, described by [info]. Leaves out the user's setting
-         * values and Wi-Fi names. Throws [InvalidPackageException] if it couldn't be installed again.
+         * values, Wi-Fi names and Bluetooth devices. Throws [InvalidPackageException] if it couldn't be installed again.
          */
         fun write(automation: Automation, info: PluginInfo, permissions: Permissions): ByteArray {
             val manifest = JSONObject()
@@ -232,6 +232,9 @@ class PulsePackage(
                 .put("condition", trigger.condition.label)
                 .put("threshold", trigger.threshold)
             is Trigger.Charger -> JSONObject().put("type", "charger").put("connected", trigger.connected)
+            is Trigger.Headphones -> JSONObject().put("type", "headphones").put("connected", trigger.connected)
+            // Without the device, which means nothing on another phone
+            is Trigger.Bluetooth -> JSONObject().put("type", "bluetooth").put("connected", trigger.connected)
         }
 
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
@@ -247,6 +250,8 @@ class PulsePackage(
             "battery" ->
                 Trigger.BatteryLevel(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
             "charger" -> Trigger.Charger(json.requireBoolean("connected"))
+            "headphones" -> Trigger.Headphones(json.requireBoolean("connected"))
+            "bluetooth" -> Trigger.Bluetooth("", "", json.requireBoolean("connected"))
             else -> throw IllegalArgumentException("Unknown trigger type: $type")
         }
 

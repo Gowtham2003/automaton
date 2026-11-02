@@ -91,7 +91,9 @@ internal class TriggerPalette(
     val network: TriggerColors,
     val wifi: TriggerColors,
     val battery: TriggerColors,
-    val charger: TriggerColors
+    val charger: TriggerColors,
+    val headphones: TriggerColors,
+    val bluetooth: TriggerColors
 )
 
 internal val LightTriggers = TriggerPalette(
@@ -102,7 +104,9 @@ internal val LightTriggers = TriggerPalette(
     network = TriggerColors(Color(0xFFC9E2FF), Color(0xFF0B3560)),
     wifi = TriggerColors(Color(0xFFFFDBC8), Color(0xFF5A2000)),
     battery = TriggerColors(Color(0xFFCBEBB4), Color(0xFF1E4708)),
-    charger = TriggerColors(Color(0xFFE6DBFF), Color(0xFF3D2470))
+    charger = TriggerColors(Color(0xFFE6DBFF), Color(0xFF3D2470)),
+    headphones = TriggerColors(Color(0xFFFFD6D6), Color(0xFF641420)),
+    bluetooth = TriggerColors(Color(0xFFCFD8FF), Color(0xFF17286E))
 )
 
 internal val DarkTriggers = TriggerPalette(
@@ -113,5 +117,7 @@ internal val DarkTriggers = TriggerPalette(
     network = TriggerColors(Color(0xFF1D4470), Color(0xFFCFE4FF)),
     wifi = TriggerColors(Color(0xFF7A3510), Color(0xFFFFDBC8)),
     battery = TriggerColors(Color(0xFF2C5714), Color(0xFFCBEBB4)),
-    charger = TriggerColors(Color(0xFF4A3580), Color(0xFFE6DBFF))
+    charger = TriggerColors(Color(0xFF4A3580), Color(0xFFE6DBFF)),
+    headphones = TriggerColors(Color(0xFF7A2430), Color(0xFFFFD6D6)),
+    bluetooth = TriggerColors(Color(0xFF2B3C8A), Color(0xFFCFD8FF))
 )

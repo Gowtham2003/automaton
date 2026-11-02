@@ -32,6 +32,13 @@ class AccessTest {
         assertNull(listOf(network, network.copy(triggers = listOf(Trigger.Wifi("", true)))).neededAccess(missing))
     }
 
+    @Test fun nearbyDevicesAreOnlyNeededForBluetooth() {
+        val missing = setOf(Access.BLUETOOTH)
+        val car = network.copy(triggers = listOf(Trigger.Bluetooth("AA", "Car", connected = true)))
+        assertEquals(Access.BLUETOOTH, listOf(car).neededAccess(missing))
+        assertNull(listOf(network, network.copy(triggers = listOf(Trigger.Headphones(true)))).neededAccess(missing))
+    }
+
     @Test fun notificationsAreOnlyNeededByAutomationsThatShowThem() {
         val missing = setOf(Access.NOTIFICATIONS)
         assertEquals(Access.NOTIFICATIONS, listOf(notifying).neededAccess(missing))

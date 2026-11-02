@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
     // The result is read in onResume, which follows the dialog
     private val askForNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    private val askForBluetooth = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
     private val askForBackgroundLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     // Android only lets apps ask for location all the time once they have it while in use
@@ -118,6 +120,9 @@ class MainActivity : ComponentActivity() {
         ) {
             add(Access.WIFI_NAMES)
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isGranted(Manifest.permission.BLUETOOTH_CONNECT)) {
+            add(Access.BLUETOOTH)
+        }
     }
 
     private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -127,6 +132,10 @@ class MainActivity : ComponentActivity() {
             Access.NOTIFICATIONS -> askForNotifications()
             Access.BACKGROUND -> askForBackground()
             Access.WIFI_NAMES -> askForWifiNames()
+            Access.BLUETOOTH -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val permission = Manifest.permission.BLUETOOTH_CONNECT
+                if (canAsk(permission, KEY_ASKED_BLUETOOTH)) askForBluetooth.launch(permission) else openAppSettings()
+            }
             Access.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             }
@@ -163,13 +172,14 @@ class MainActivity : ComponentActivity() {
                 askForLocation.launch(arrayOf(fine, Manifest.permission.ACCESS_COARSE_LOCATION))
             isGranted(fine) && !isGranted(background) && canAsk(background, KEY_ASKED_BACKGROUND_LOCATION) ->
                 askForBackgroundLocation.launch(background)
-            !isGranted(fine) || !isGranted(background) -> startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
-            )
+            !isGranted(fine) || !isGranted(background) -> openAppSettings()
             !getSystemService(LocationManager::class.java).isLocationEnabled ->
                 startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
         }
     }
+
+    private fun openAppSettings() =
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
 
     // Automations must run whenever their trigger happens, which is an accepted use of the exemption
     @SuppressLint("BatteryLife")
@@ -204,6 +214,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val KEY_SETUP_DONE = "done"
         const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
+        const val KEY_ASKED_BLUETOOTH = "asked_bluetooth"
         const val KEY_ASKED_LOCATION = "asked_location"
         const val KEY_ASKED_BACKGROUND_LOCATION = "asked_background_location"
     }

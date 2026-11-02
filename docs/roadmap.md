@@ -10,6 +10,8 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - Wi-Fi names on Android 10 and 11, which are read in a different way (`WifiManager.connectionInfo`).
 - Refusing a permission: battery, notifications or location.
 - Charger: plugging in a real cable. Only a simulated battery state was used.
+- Headphones: any real ones, with a cable or Bluetooth. The emulator can't pretend to have them, so this trigger has never fired.
+- Bluetooth: a real device connecting and disconnecting, choosing one from the paired devices, and Android 10 and 11, which need no permission. On an Android 17 emulator, connection messages handed straight to Pulse ran the right automations.
 - The instrumented test `chargerFiresOncePerSettledChange`, which compiles but has not been run.
 - Quick Settings tiles: a tap while the phone is locked, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14), which doesn't show the subtitle ("Off", "Last run failed").
 - The one-automation widgets (2x1 and 1x1): a failed run, making the 2x1 wider, a long name, and one whose automation was turned off or deleted. Adding and running them works on Android 13 (MIUI 14).

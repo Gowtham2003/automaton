@@ -1,5 +1,8 @@
 package com.gowthamg.pulse.ui
 
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,9 +56,11 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.gowthamg.pulse.Access
 import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.AutomationJson
 import com.gowthamg.pulse.BatteryCondition
@@ -82,6 +87,8 @@ fun EditAutomationScreen(
     automation: Automation?,
     newScript: String,
     isSetup: Boolean,
+    missingAccess: Set<Access>,
+    onAllow: (Access) -> Unit,
     onSave: (Automation, secrets: Map<String, String>) -> Unit,
     onBack: () -> Unit
 ) {
@@ -219,6 +226,8 @@ fun EditAutomationScreen(
                 key(draft) {
                     TriggerEditor(
                         draft = draft,
+                        missingAccess = missingAccess,
+                        onAllow = onAllow,
                         onRemove = if (triggers.size > 1) ({ triggers.remove(draft) }) else null
                     )
                 }
@@ -268,7 +277,12 @@ private val InputsSaver = Saver<SnapshotStateMap<String, String>, HashMap<String
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
+private fun TriggerEditor(
+    draft: TriggerDraft,
+    missingAccess: Set<Access>,
+    onAllow: (Access) -> Unit,
+    onRemove: (() -> Unit)?
+) {
     var menuExpanded by remember { mutableStateOf(false) }
 
     Card(
@@ -321,6 +335,16 @@ private fun TriggerEditor(draft: TriggerDraft, onRemove: (() -> Unit)?) {
                 is Trigger.Interval -> IntervalField(trigger) { draft.trigger = it }
                 is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.trigger = it }
                 is Trigger.Charger -> ChargerField(trigger) { draft.trigger = it }
+                is Trigger.Headphones -> {
+                    ConnectedChips(trigger.connected) { draft.trigger = Trigger.Headphones(it) }
+                    SecondaryText("Wired, USB or Bluetooth. Bluetooth speakers and cars count too; to choose one device, use Bluetooth device.")
+                }
+                is Trigger.Bluetooth -> BluetoothFields(
+                    trigger,
+                    isAllowed = Access.BLUETOOTH !in missingAccess,
+                    onAllow = { onAllow(Access.BLUETOOTH) },
+                    onChange = { draft.trigger = it }
+                )
             }
         }
     }
@@ -411,6 +435,61 @@ internal fun WifiFields(trigger: Trigger.Wifi, onChange: (Trigger.Wifi) -> Unit)
 @Composable
 private fun ChargerField(trigger: Trigger.Charger, onChange: (Trigger.Charger) -> Unit) {
     ConnectedChips(trigger.connected) { onChange(Trigger.Charger(it)) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BluetoothFields(
+    trigger: Trigger.Bluetooth,
+    isAllowed: Boolean,
+    onAllow: () -> Unit,
+    onChange: (Trigger.Bluetooth) -> Unit
+) {
+    ConnectedChips(trigger.connected) { onChange(trigger.copy(connected = it)) }
+    if (!isAllowed) {
+        SecondaryText("To notice your devices and let you choose one, Pulse needs access to nearby devices.")
+        TextButton(onClick = onAllow) { Text("Allow") }
+        return
+    }
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    // Read again each time, since one may just have been paired
+    val devices = remember(expanded) { context.pairedDevices() }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = trigger.name.ifEmpty { ANY_DEVICE },
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Device") },
+            supportingText = if (devices.isEmpty()) {
+                { Text("To choose a device, turn Bluetooth on and pair it with your phone first.") }
+            } else null,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth()
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            (listOf("" to "") + devices).forEach { (address, name) ->
+                DropdownMenuItem(
+                    text = { Text(name.ifEmpty { ANY_DEVICE }) },
+                    onClick = { expanded = false; onChange(trigger.copy(address = address, name = name)) }
+                )
+            }
+        }
+    }
+}
+
+private const val ANY_DEVICE = "Any device"
+
+/** Addresses and names, by name. Empty while Bluetooth is off. Needs [Access.BLUETOOTH]. */
+private fun Context.pairedDevices(): List<Pair<String, String>> = try {
+    getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty().map { device ->
+        val alias = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) device.alias else null
+        device.address to (alias ?: device.name ?: device.address)
+    }.sortedBy { it.second.lowercase() }
+} catch (_: SecurityException) {
+    emptyList()
 }
 
 @Composable

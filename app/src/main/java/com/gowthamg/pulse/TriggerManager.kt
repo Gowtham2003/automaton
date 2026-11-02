@@ -1,11 +1,17 @@
 package com.gowthamg.pulse
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -23,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
 import androidx.javascriptengine.JavaScriptConsoleCallback
 import androidx.javascriptengine.JavaScriptIsolate
 import androidx.javascriptengine.JavaScriptSandbox
@@ -92,6 +99,15 @@ class TriggerManager(
     private var chargerChanges: ChangeDetector<Boolean>? = null
     private var latestPluggedIn = false
     private var chargerSettleJob: Job? = null
+
+    // Headphones: null while the callback isn't registered
+    private var headphoneChanges: ChangeDetector<Boolean>? = null
+    private var latestHeadphones = false
+    private var headphoneSettleJob: Job? = null
+
+    // Bluetooth: null while the receiver isn't registered
+    private var bluetoothTracker: BluetoothTracker? = null
+    private val bluetoothSettleJobs = mutableMapOf<String, Job>()
 
     // The library allows one sandbox per process, so creating it must be serialized
     private val sandboxMutex = Mutex()
@@ -221,6 +237,8 @@ class TriggerManager(
         unregisterWifiCallback()
         if (batteryReceiverRegistered) unregisterBatteryReceiver()
         chargerSettleJob?.cancel()
+        if (headphoneChanges != null) unregisterHeadphones()
+        if (bluetoothTracker != null) unregisterBluetooth()
         jsSandbox?.close()
         jsSandbox = null
     }
@@ -233,6 +251,8 @@ class TriggerManager(
         syncAlarms()
         syncCharger()
         syncBatteryReceiver()
+        syncHeadphones()
+        syncBluetooth()
         Tiles.enableOnly(context, automations.mapNotNull { it.tileSlot }.toSet())
         ShareActivity.offer(context, automations.any { it.takesShares })
         Shortcuts.sync(context, automations)
@@ -362,6 +382,18 @@ class TriggerManager(
             automations.any { a -> a.enabled && a.triggers.any { it is Trigger.BatteryLevel } }
         if (needed && !batteryReceiverRegistered) registerBatteryReceiver()
         else if (!needed && batteryReceiverRegistered) unregisterBatteryReceiver()
+    }
+
+    private fun syncHeadphones() {
+        val needed = automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Headphones } }
+        if (needed && headphoneChanges == null) registerHeadphones()
+        else if (!needed && headphoneChanges != null) unregisterHeadphones()
+    }
+
+    private fun syncBluetooth() {
+        val needed = automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Bluetooth } }
+        if (needed && bluetoothTracker == null) registerBluetooth()
+        else if (!needed && bluetoothTracker != null) unregisterBluetooth()
     }
 
     // — Network trigger —
@@ -570,6 +602,95 @@ class TriggerManager(
     /** Any power source counts, even if the battery is full and not charging. */
     private fun Intent.isPluggedIn() = getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
 
+    // — Headphones trigger —
+
+    private val audioCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = onHeadphones(hasHeadphones())
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = onHeadphones(hasHeadphones())
+    }
+
+    private fun hasHeadphones() = context.getSystemService(AudioManager::class.java)
+        .getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in HEADPHONE_TYPES }
+
+    /** Waits, since Bluetooth headphones can drop out briefly while they connect. */
+    private fun onHeadphones(connected: Boolean) {
+        if (connected == latestHeadphones) return
+        latestHeadphones = connected
+        headphoneSettleJob?.cancel()
+        headphoneSettleJob = launchAwake(HEADPHONES_SETTLE_MS + LOAD_WAKE_MS) {
+            delay(HEADPHONES_SETTLE_MS)
+            if (headphoneChanges?.update(connected) == true) {
+                fireAll(Trigger.Headphones(connected), JSONObject().put("connected", connected))
+            }
+        }
+    }
+
+    private fun registerHeadphones() {
+        // Registering reports what is already connected; that isn't a change
+        latestHeadphones = hasHeadphones()
+        headphoneChanges = ChangeDetector(latestHeadphones)
+        context.getSystemService(AudioManager::class.java)
+            .registerAudioDeviceCallback(audioCallback, Handler(Looper.getMainLooper()))
+    }
+
+    private fun unregisterHeadphones() {
+        context.getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audioCallback)
+        headphoneSettleJob?.cancel()
+        headphoneChanges = null
+    }
+
+    // — Bluetooth trigger —
+
+    /** Android 12+ only delivers these with [Access.BLUETOOTH], which it checks each time. */
+    private val bluetoothReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == BluetoothAdapter.ACTION_STATE_CHANGED) {
+                val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                if (state == BluetoothAdapter.STATE_OFF) {
+                    bluetoothTracker?.recordAllGone()?.forEach { settleBluetooth(it) }
+                }
+                return
+            }
+            val address = IntentCompat
+                .getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)?.address ?: return
+            // Missing before Android 13
+            val transport = intent.getIntExtra(EXTRA_TRANSPORT, 0)
+            bluetoothTracker?.record(address, transport, intent.action == BluetoothDevice.ACTION_ACL_CONNECTED)
+            settleBluetooth(address)
+        }
+    }
+
+    private fun settleBluetooth(address: String) {
+        bluetoothSettleJobs[address]?.cancel()
+        bluetoothSettleJobs[address] = launchAwake(HEADPHONES_SETTLE_MS + LOAD_WAKE_MS) {
+            delay(HEADPHONES_SETTLE_MS)
+            val connected = bluetoothTracker?.settle(address) ?: return@launchAwake
+            automations.filter { it.enabled }.forEach { automation ->
+                // Once, even if it is also for any device
+                val trigger = automation.triggers.filterIsInstance<Trigger.Bluetooth>()
+                    .filter { it.isFor(address, connected) }.maxByOrNull { it.address } ?: return@forEach
+                val data = JSONObject().put("name", trigger.name).put("connected", connected)
+                fireAutomation(automation, trigger.displayName, data)
+            }
+        }
+    }
+
+    private fun registerBluetooth() {
+        bluetoothTracker = BluetoothTracker()
+        context.registerReceiver(bluetoothReceiver, IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+        })
+    }
+
+    private fun unregisterBluetooth() {
+        context.unregisterReceiver(bluetoothReceiver)
+        bluetoothSettleJobs.values.forEach { it.cancel() }
+        bluetoothSettleJobs.clear()
+        bluetoothTracker = null
+    }
+
     // — Firing —
 
     /** A foreground service doesn't keep the CPU on, so hold a wake lock while [block] runs. */
@@ -580,7 +701,7 @@ class TriggerManager(
         return scope.launch(block = block).apply { invokeOnCompletion { wakeLock.release() } }
     }
 
-    /** Fire all enabled automations that have exactly this [trigger] (used for network, Wi-Fi and charger). */
+    /** Fire all enabled automations that have exactly this [trigger] (used for network, Wi-Fi, charger and headphones). */
     private fun fireAll(trigger: Trigger, data: JSONObject) {
         automations
             .filter { it.enabled && trigger in it.triggers }
@@ -771,6 +892,18 @@ class TriggerManager(
         private val USER_EVENTS = setOf(EVENT_MANUAL, Trigger.Share.displayName)
         private const val NETWORK_SETTLE_MS = 2_000L
         private const val CHARGER_SETTLE_MS = 2_000L
+        private const val HEADPHONES_SETTLE_MS = 2_000L  // also for other Bluetooth devices
+        private const val EXTRA_TRANSPORT = "android.bluetooth.device.extra.TRANSPORT"
+
+        @SuppressLint("InlinedApi") // Older versions never report a BLE headset
+        private val HEADPHONE_TYPES = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_HEARING_AID
+        )
         private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L
         private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer
         private const val LOAD_WAKE_MS = 30_000L  // wake lock allowance for loading, sandbox startup etc.

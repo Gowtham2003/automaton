@@ -148,6 +148,56 @@ class TriggerLogicTest {
         assertTrue(edges.update("a", true))
     }
 
+    @Test
+    fun `a Bluetooth device is connected while it has either link`() {
+        val tracker = BluetoothTracker()
+        tracker.record("buds", 1, connected = true)
+        assertEquals(true, tracker.settle("buds"))
+        tracker.record("buds", 2, connected = true)
+        assertEquals("the second link", null, tracker.settle("buds"))
+        tracker.record("buds", 2, connected = false)
+        assertEquals("still has the first", null, tracker.settle("buds"))
+        tracker.record("buds", 1, connected = false)
+        assertEquals(false, tracker.settle("buds"))
+    }
+
+    @Test
+    fun `brief Bluetooth changes are ignored, and devices from before Pulse started are noticed leaving`() {
+        val tracker = BluetoothTracker()
+        tracker.record("car", 1, connected = true)
+        tracker.record("car", 1, connected = false)
+        assertEquals("came and went", null, tracker.settle("car"))
+        tracker.record("watch", 1, connected = false)
+        assertEquals("was already connected", false, tracker.settle("watch"))
+        tracker.record("watch", 1, connected = true)
+        assertEquals(true, tracker.settle("watch"))
+        tracker.record("watch", 1, connected = false)
+        tracker.record("watch", 1, connected = true)
+        assertEquals("dropped out briefly", null, tracker.settle("watch"))
+    }
+
+    @Test
+    fun `turning Bluetooth off disconnects every device once`() {
+        val tracker = BluetoothTracker()
+        tracker.record("car", 1, connected = true)
+        tracker.record("buds", 1, connected = true)
+        listOf("car", "buds").forEach { tracker.settle(it) }
+        tracker.record("buds", 1, connected = false)
+        assertEquals(listOf("car"), tracker.recordAllGone())
+        assertEquals(false, tracker.settle("car"))
+        assertEquals(false, tracker.settle("buds"))
+        assertEquals(emptyList<String>(), tracker.recordAllGone())
+    }
+
+    @Test
+    fun `a Bluetooth trigger is for its own device or any`() {
+        val car = Trigger.Bluetooth("AA", "Car", connected = true)
+        assertTrue(car.isFor("AA", true))
+        assertFalse(car.isFor("AA", false))
+        assertFalse(car.isFor("BB", true))
+        assertTrue(Trigger.Bluetooth("", "", connected = true).isFor("BB", true))
+    }
+
     /** The events for each reading after the first; "" is a network whose name can't be read. */
     private fun wifiEvents(first: String?, vararg then: String?): List<List<String>> {
         val tracker = WifiTracker()

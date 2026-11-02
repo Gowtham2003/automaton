@@ -143,6 +143,7 @@ private fun AccessHint(access: Access, onAllow: () -> Unit) {
                     Access.BACKGROUND -> "Android may stop your automations until you let Pulse run in the background."
                     Access.WIFI_NAMES -> "To recognise a Wi-Fi network by name, Android needs location switched on and " +
                         "allowed all the time. Pulse only reads the network's name."
+                    Access.BLUETOOTH -> "To notice your Bluetooth devices, Pulse needs access to nearby devices."
                     Access.EXACT_ALARMS -> "Daily automations may run late until you allow exact alarms."
                     Access.NOTIFICATIONS -> "Your automations can't show notifications until you allow them."
                 },

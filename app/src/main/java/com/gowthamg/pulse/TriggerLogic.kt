@@ -145,6 +145,35 @@ class WifiTracker {
     }
 }
 
+/**
+ * Turns the links that Bluetooth devices make and lose into one change per device. A device can have
+ * two links, classic and low energy, and is connected while it has either.
+ */
+class BluetoothTracker {
+    private val links = mutableMapOf<String, Set<Int>>()
+    private val reported = mutableMapOf<String, Boolean>()
+
+    fun record(address: String, transport: Int, connected: Boolean) {
+        // Before its first change a device was in the other state, such as connected before Pulse started
+        reported.putIfAbsent(address, !connected)
+        val before = links[address].orEmpty()
+        links[address] = if (connected) before + transport else before - transport
+    }
+
+    /** For when Bluetooth is turned off. Returns the devices that were connected. */
+    fun recordAllGone(): List<String> {
+        val gone = links.filterValues { it.isNotEmpty() }.keys.toList()
+        gone.forEach { links[it] = emptySet() }
+        return gone
+    }
+
+    /** Call once the device's links have settled. Returns whether it is connected, or null if that isn't new. */
+    fun settle(address: String): Boolean? {
+        val connected = !links[address].isNullOrEmpty()
+        return if (reported.put(address, connected) == connected) null else connected
+    }
+}
+
 /** The name in an Android SSID, which is in quotes unless it isn't text or can't be read. */
 fun ssidName(raw: String?): String = when {
     raw == null || raw == "<unknown ssid>" -> WifiTracker.UNREADABLE

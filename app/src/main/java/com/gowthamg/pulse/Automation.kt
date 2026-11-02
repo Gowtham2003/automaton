@@ -63,6 +63,22 @@ sealed class Trigger {
         override val displayName = if (connected) "Charger connected" else "Charger disconnected"
         override val typeName    = "Charger"
     }
+
+    /** Wired, USB or Bluetooth. Android can't tell Bluetooth headphones from a speaker or a car. */
+    data class Headphones(val connected: Boolean) : Trigger() {
+        override val displayName = if (connected) "Headphones connected" else "Headphones disconnected"
+        override val typeName    = "Headphones"
+    }
+
+    /** An empty [address] means any device. [name] is only for showing. */
+    data class Bluetooth(val address: String, val name: String, val connected: Boolean) : Trigger() {
+        val device get() = name.ifEmpty { "a Bluetooth device" }
+        override val displayName = if (connected) "Connected to $device" else "Disconnected from $device"
+        override val typeName    = "Bluetooth device"
+
+        fun isFor(address: String, connected: Boolean) =
+            this.connected == connected && (this.address.isEmpty() || this.address == address)
+    }
 }
 
 enum class BatteryCondition(val label: String) {
@@ -82,7 +98,9 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.DailyTime(8, 0),
     Trigger.Interval(60),
     Trigger.BatteryLevel(20, BatteryCondition.BELOW),
-    Trigger.Charger(connected = true)
+    Trigger.Charger(connected = true),
+    Trigger.Headphones(connected = true),
+    Trigger.Bluetooth("", "", connected = true)
 )
 
 data class Automation(

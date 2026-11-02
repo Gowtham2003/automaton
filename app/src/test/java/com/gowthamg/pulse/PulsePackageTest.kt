@@ -159,6 +159,14 @@ class PulsePackageTest {
     }
 
     @Test
+    fun `a Bluetooth device is saved but never exported`() {
+        val car = Automation(name = "Car", triggers = listOf(Trigger.Bluetooth("AA:BB", "My car", false)), script = "")
+        assertEquals(listOf(car), AutomationJson.decode(AutomationJson.encode(listOf(car))))
+        val exported = PulsePackage.write(car, PluginInfo("a.b", 1), Permissions())
+        assertEquals(listOf(Trigger.Bluetooth("", "", false)), read(exported).triggers)
+    }
+
+    @Test
     fun `a package can name a Wi-Fi network but an export never does`() {
         val eduroam = Trigger.Wifi("eduroam", connected = true)
         val named = zip("manifest.json" to manifest {

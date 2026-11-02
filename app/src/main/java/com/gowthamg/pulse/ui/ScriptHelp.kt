@@ -127,6 +127,8 @@ val SCRIPT_EXAMPLES = listOf(
             notify('Battery', data.level + '% is ' + data.condition + ' ' + data.threshold + '%');
         } else if ('level' in data) {
             notify(event, 'The battery is at ' + data.level + '%');
+        } else if ('connected' in data) {
+            notify(event, 'Headphones or a Bluetooth device');
         } else {
             notify('Scheduled run', event);
         }
@@ -183,7 +185,9 @@ private val CONTEXT_VALUES = listOf(
             "• Daily time: hour, minute\n" +
             "• Repeat: minutes\n" +
             "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +
-            "• Charger: connected, level"
+            "• Charger: connected, level\n" +
+            "• Headphones: connected\n" +
+            "• Bluetooth: name (of the device you chose, empty for any device), connected"
     ),
     HelpEntry("context.settings", "The values you filled in, for plugins and copies of them."),
     HelpEntry("context.appForeground", "true if Pulse was open when the script started.")

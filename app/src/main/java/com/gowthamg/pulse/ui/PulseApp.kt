@@ -195,6 +195,8 @@ fun PulseApp(
                         automation = automation,
                         newScript = if (route.fromPlayground) playgroundCode else DEFAULT_AUTOMATION_SCRIPT,
                         isSetup = route.isSetup,
+                        missingAccess = missingAccess,
+                        onAllow = onAllow,
                         onSave = { saved, secrets ->
                             triggerManager.save(saved, secrets)
                             if (route.fromPlayground) {

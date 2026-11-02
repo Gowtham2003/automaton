@@ -85,6 +85,12 @@ object AutomationJson {
                                                .put("condition", condition.name)
         is Trigger.Charger      -> JSONObject().put("type", "Charger")
                                                .put("connected", connected)
+        is Trigger.Headphones   -> JSONObject().put("type", "Headphones")
+                                               .put("connected", connected)
+        is Trigger.Bluetooth    -> JSONObject().put("type", "Bluetooth")
+                                               .put("address", address)
+                                               .put("name", name)
+                                               .put("connected", connected)
     }
 
     private fun JSONObject.toAutomation(): Automation? = runCatching {
@@ -138,6 +144,8 @@ object AutomationJson {
                             .getOrDefault(BatteryCondition.BELOW)
         )
         "Charger"       -> Trigger.Charger(getBoolean("connected"))
+        "Headphones"    -> Trigger.Headphones(getBoolean("connected"))
+        "Bluetooth"     -> Trigger.Bluetooth(getString("address"), getString("name"), getBoolean("connected"))
         else -> null  // unknown type: skip gracefully
     }
 }

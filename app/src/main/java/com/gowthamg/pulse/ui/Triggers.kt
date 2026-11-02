@@ -34,6 +34,8 @@ private val Trigger.icon: ImageVector
         is Trigger.Interval -> PulseIcons.Repeat
         is Trigger.BatteryLevel -> PulseIcons.Battery
         is Trigger.Charger -> PulseIcons.Plug
+        is Trigger.Headphones -> PulseIcons.Headphones
+        is Trigger.Bluetooth -> PulseIcons.Bluetooth
     }
 
 internal val Trigger.colors: TriggerColors
@@ -47,6 +49,8 @@ internal val Trigger.colors: TriggerColors
             is Trigger.Interval -> it.repeat
             is Trigger.BatteryLevel -> it.battery
             is Trigger.Charger -> it.charger
+            is Trigger.Headphones -> it.headphones
+            is Trigger.Bluetooth -> it.bluetooth
         }
     }
 
@@ -96,6 +100,8 @@ internal fun Trigger.sentence(): String = when (this) {
     is Trigger.Interval -> displayName
     is Trigger.BatteryLevel -> "When the battery is ${condition.label} $threshold%"
     is Trigger.Charger -> if (connected) "When the charger is connected" else "When the charger is disconnected"
+    is Trigger.Headphones -> if (connected) "When headphones are connected" else "When headphones are disconnected"
+    is Trigger.Bluetooth -> if (connected) "When connected to $device" else "When disconnected from $device"
 }
 
 @Composable
