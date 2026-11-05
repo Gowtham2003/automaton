@@ -167,6 +167,14 @@ class PulsePackageTest {
     }
 
     @Test
+    fun `an NFC tag is saved but never exported`() {
+        val desk = Automation(name = "Desk", triggers = listOf(Trigger.Nfc("04A1", "Desk")), script = "")
+        assertEquals(listOf(desk), AutomationJson.decode(AutomationJson.encode(listOf(desk))))
+        val exported = PulsePackage.write(desk, PluginInfo("a.b", 1), Permissions())
+        assertEquals(listOf(Trigger.Nfc("", "")), read(exported).triggers)
+    }
+
+    @Test
     fun `a package can name a Wi-Fi network but an export never does`() {
         val eduroam = Trigger.Wifi("eduroam", connected = true)
         val named = zip("manifest.json" to manifest {

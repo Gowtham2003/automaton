@@ -119,6 +119,8 @@ val SCRIPT_EXAMPLES = listOf(
             console.log('Started by hand, so there is no trigger data');
         } else if (event === 'share') {
             notify('Shared to Pulse', data.url || data.text);
+        } else if (event === 'nfc') {
+            toast('Tag: ' + data.tag);
         } else if ('type' in data) {
             notify('Network changed', 'Now on: ' + data.type);
         } else if ('ssid' in data) {
@@ -175,7 +177,7 @@ private val FUNCTIONS = listOf(
 )
 
 private val CONTEXT_VALUES = listOf(
-    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, and \"share\" for something shared to Pulse."),
+    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, \"share\" for something shared to Pulse, and \"nfc\" for an NFC tag."),
     HelpEntry(
         "context.data",
         "Details from the trigger, empty for \"manual\":\n" +
@@ -187,7 +189,8 @@ private val CONTEXT_VALUES = listOf(
             "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +
             "• Charger: connected, level\n" +
             "• Headphones: connected\n" +
-            "• Bluetooth: name (of the device you chose, empty for any device), connected"
+            "• Bluetooth: name (of the device you chose, empty for any device), connected\n" +
+            "• NFC tag: tag (the name you gave it)"
     ),
     HelpEntry("context.settings", "The values you filled in, for plugins and copies of them."),
     HelpEntry("context.appForeground", "true if Pulse was open when the script started.")

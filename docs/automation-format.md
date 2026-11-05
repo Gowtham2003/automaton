@@ -97,6 +97,7 @@ A package can come from anyone, so Pulse:
 | `charger` | `connected` (`true` when plugged in, `false` when unplugged) | `connected`, `level` |
 | `headphones` | `connected`. Wired, USB or Bluetooth, including Bluetooth speakers and cars | `connected` |
 | `bluetooth` | `connected`. For any device until the user chooses one | `name` (of the chosen device, empty for any), `connected` |
+| `nfc` | None. The user scans their own tag before turning it on | `tag` (the name the user gave it, may be empty) |
 
 The user can start any automation with "Run now", a Quick Settings tile or a widget, whatever its triggers. Those with the `manual` trigger can also appear when the user presses and holds the Pulse icon. Then `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
 
@@ -172,4 +173,4 @@ Each has a `key`, a `label` and an optional `default`. A setting without a defau
 - **One copy:** a plugin can be installed once, since updates are matched by `id`.
 - **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger and condition changes, and storage. If it asks for new permissions, Pulse shows them and turns the automation off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
 - **Impersonation:** an `id` proves nothing about who made a package, so Pulse always asks before replacing an installed automation and shows the script changes. A package from a file or link can't use the `id` of an official plugin.
-- **Export:** automations written in the app, and copies of plugins, can be saved as a package. Setting values, Wi-Fi network names and Bluetooth devices are left out. Pulse suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.
+- **Export:** automations written in the app, and copies of plugins, can be saved as a package. Setting values, Wi-Fi network names, Bluetooth devices and NFC tags are left out. Pulse suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.

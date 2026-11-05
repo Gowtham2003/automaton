@@ -235,6 +235,7 @@ class PulsePackage(
             is Trigger.Headphones -> JSONObject().put("type", "headphones").put("connected", trigger.connected)
             // Without the device, which means nothing on another phone
             is Trigger.Bluetooth -> JSONObject().put("type", "bluetooth").put("connected", trigger.connected)
+            is Trigger.Nfc -> JSONObject().put("type", "nfc")
         }
 
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
@@ -252,6 +253,7 @@ class PulsePackage(
             "charger" -> Trigger.Charger(json.requireBoolean("connected"))
             "headphones" -> Trigger.Headphones(json.requireBoolean("connected"))
             "bluetooth" -> Trigger.Bluetooth("", "", json.requireBoolean("connected"))
+            "nfc" -> Trigger.Nfc("", "")
             else -> throw IllegalArgumentException("Unknown trigger type: $type")
         }
 

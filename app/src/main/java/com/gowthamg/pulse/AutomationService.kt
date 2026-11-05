@@ -76,6 +76,7 @@ class AutomationService : Service() {
                     it, intent.getStringExtra(EXTRA_TEXT).orEmpty(), intent.getStringExtra(EXTRA_TITLE).orEmpty()
                 )
             }
+            ACTION_TAG -> intent.getStringExtra(EXTRA_TAG_ID)?.let { triggerManager.runForTag(it) }
             ACTION_STOP_ALARM -> alarmRinger.stop()
             ACTION_ANSWER -> if (!questions.answer(intent) && intent.hasExtra(Questions.EXTRA_ANSWER)) {
                 Toast.makeText(this, "The automation is no longer waiting for an answer", Toast.LENGTH_SHORT).show()
@@ -176,11 +177,13 @@ class AutomationService : Service() {
         const val ACTION_RESYNC_ALARMS   = "com.gowthamg.pulse.ACTION_RESYNC_ALARMS"
         const val ACTION_RUN             = "com.gowthamg.pulse.ACTION_RUN"
         const val ACTION_RUN_SHARED      = "com.gowthamg.pulse.ACTION_RUN_SHARED"
+        const val ACTION_TAG             = "com.gowthamg.pulse.ACTION_TAG"
         const val ACTION_STOP_ALARM      = "com.gowthamg.pulse.ACTION_STOP_ALARM"
         const val ACTION_ANSWER          = "com.gowthamg.pulse.ACTION_ANSWER"
         const val EXTRA_AUTOMATION_ID    = "automation_id"
         private const val EXTRA_TEXT     = "text"
         private const val EXTRA_TITLE    = "title"
+        private const val EXTRA_TAG_ID   = "tag_id"
 
         private const val CHANNEL_ID = "pulse_automations"
         const val ALERTS_CHANNEL_ID = "alerts"
@@ -203,5 +206,10 @@ class AutomationService : Service() {
                 .putExtra(EXTRA_AUTOMATION_ID, automationId)
                 .putExtra(EXTRA_TEXT, text)
                 .putExtra(EXTRA_TITLE, title)
+
+        /** Start it as a foreground service to run the automations for an NFC tag, see [tagId]. */
+        fun tagIntent(context: Context, tagId: String): Intent = Intent(context, AutomationService::class.java)
+            .setAction(ACTION_TAG)
+            .putExtra(EXTRA_TAG_ID, tagId)
     }
 }

@@ -117,8 +117,13 @@ fun EditAutomationScreen(
 
     val chosenTriggers = triggers.map { draft ->
         // Keyboards like to add a space
-        draft.trigger.let { if (it is Trigger.Wifi) it.copy(ssid = it.ssid.trim()) else it }
+        when (val trigger = draft.trigger) {
+            is Trigger.Wifi -> trigger.copy(ssid = trigger.ssid.trim())
+            is Trigger.Nfc -> trigger.copy(name = trigger.name.trim())
+            else -> trigger
+        }
     }.distinct()
+    val needsTag = chosenTriggers.any { it is Trigger.Nfc && it.tagId.isEmpty() }
     val isChanged = name != automation?.name.orEmpty() ||
         script != (automation?.script ?: newScript) ||
         chosenTriggers != initialTriggers || conditions.cleaned() != initialConditions || inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
@@ -134,7 +139,7 @@ fun EditAutomationScreen(
     }.toMap()
 
     fun save() {
-        if (name.isBlank() || problems.isNotEmpty()) {
+        if (name.isBlank() || needsTag || problems.isNotEmpty()) {
             showProblems = true
             return
         }
@@ -226,6 +231,7 @@ fun EditAutomationScreen(
                 key(draft) {
                     TriggerEditor(
                         draft = draft,
+                        showProblems = showProblems,
                         missingAccess = missingAccess,
                         onAllow = onAllow,
                         onRemove = if (triggers.size > 1) ({ triggers.remove(draft) }) else null
@@ -279,6 +285,7 @@ private val InputsSaver = Saver<SnapshotStateMap<String, String>, HashMap<String
 @Composable
 private fun TriggerEditor(
     draft: TriggerDraft,
+    showProblems: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
     onRemove: (() -> Unit)?
@@ -345,6 +352,7 @@ private fun TriggerEditor(
                     onAllow = { onAllow(Access.BLUETOOTH) },
                     onChange = { draft.trigger = it }
                 )
+                is Trigger.Nfc -> NfcFields(trigger, showProblems) { draft.trigger = it }
             }
         }
     }

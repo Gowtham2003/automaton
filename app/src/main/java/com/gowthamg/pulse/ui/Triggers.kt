@@ -36,6 +36,7 @@ private val Trigger.icon: ImageVector
         is Trigger.Charger -> PulseIcons.Plug
         is Trigger.Headphones -> PulseIcons.Headphones
         is Trigger.Bluetooth -> PulseIcons.Bluetooth
+        is Trigger.Nfc -> PulseIcons.Nfc
     }
 
 internal val Trigger.colors: TriggerColors
@@ -51,6 +52,7 @@ internal val Trigger.colors: TriggerColors
             is Trigger.Charger -> it.charger
             is Trigger.Headphones -> it.headphones
             is Trigger.Bluetooth -> it.bluetooth
+            is Trigger.Nfc -> it.nfc
         }
     }
 
@@ -102,6 +104,11 @@ internal fun Trigger.sentence(): String = when (this) {
     is Trigger.Charger -> if (connected) "When the charger is connected" else "When the charger is disconnected"
     is Trigger.Headphones -> if (connected) "When headphones are connected" else "When headphones are disconnected"
     is Trigger.Bluetooth -> if (connected) "When connected to $device" else "When disconnected from $device"
+    is Trigger.Nfc -> when {
+        tagId.isEmpty() -> "When you tap an NFC tag (not scanned yet)"
+        name.isEmpty() -> "When you tap your NFC tag"
+        else -> "When you tap the NFC tag $name"
+    }
 }
 
 @Composable

@@ -198,6 +198,23 @@ class TriggerLogicTest {
         assertTrue(Trigger.Bluetooth("", "", connected = true).isFor("BB", true))
     }
 
+    @Test
+    fun `an NFC trigger is only for the tag that was scanned`() {
+        val desk = Automation(name = "Desk", triggers = listOf(Trigger.Manual, Trigger.Nfc("04A1", "Desk")), script = "")
+        assertEquals(Trigger.Nfc("04A1", "Desk"), desk.nfcTrigger("04A1"))
+        assertEquals(null, desk.nfcTrigger("04A2"))
+        assertEquals(null, desk.copy(enabled = false).nfcTrigger("04A1"))
+        assertEquals("not scanned yet", null, desk.copy(triggers = listOf(Trigger.Nfc("", ""))).nfcTrigger(""))
+    }
+
+    @Test
+    fun `NFC tag IDs are kept as hex and random ones recognised`() {
+        assertEquals("04A1FF00", tagId(byteArrayOf(0x04, 0xA1.toByte(), 0xFF.toByte(), 0)))
+        assertTrue(isRandomTagId("08A1FF00"))
+        assertFalse(isRandomTagId("04A1FF00"))
+        assertFalse("longer IDs are fixed", isRandomTagId("08A1FF00112233"))
+    }
+
     /** The events for each reading after the first; "" is a network whose name can't be read. */
     private fun wifiEvents(first: String?, vararg then: String?): List<List<String>> {
         val tracker = WifiTracker()

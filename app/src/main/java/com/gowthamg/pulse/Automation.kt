@@ -79,6 +79,12 @@ sealed class Trigger {
         fun isFor(address: String, connected: Boolean) =
             this.connected == connected && (this.address.isEmpty() || this.address == address)
     }
+
+    /** An empty [tagId], as in a new plugin, never fires: the user has to scan a tag first. [name] is only for showing. */
+    data class Nfc(val tagId: String, val name: String) : Trigger() {
+        override val displayName = "nfc"
+        override val typeName    = "NFC tag"
+    }
 }
 
 enum class BatteryCondition(val label: String) {
@@ -100,7 +106,8 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.BatteryLevel(20, BatteryCondition.BELOW),
     Trigger.Charger(connected = true),
     Trigger.Headphones(connected = true),
-    Trigger.Bluetooth("", "", connected = true)
+    Trigger.Bluetooth("", "", connected = true),
+    Trigger.Nfc("", "")
 )
 
 data class Automation(
@@ -126,6 +133,10 @@ data class Automation(
 ) {
     /** Whether it can be chosen for text shared to Pulse. */
     val takesShares get() = enabled && Trigger.Share in triggers
+
+    /** The trigger for this tag, if a tap should run the automation. */
+    fun nfcTrigger(tagId: String): Trigger.Nfc? = triggers.filterIsInstance<Trigger.Nfc>()
+        .firstOrNull { enabled && tagId.isNotEmpty() && it.tagId == tagId }
 
     val usesWifi get() = triggers.any { it is Trigger.Wifi } || conditions.flatten().any { it is Condition.Wifi }
 

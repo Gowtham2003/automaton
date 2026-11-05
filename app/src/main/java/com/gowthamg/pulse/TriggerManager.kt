@@ -206,6 +206,19 @@ class TriggerManager(
         }
     }
 
+    /** Runs every automation for an NFC tag the user tapped. */
+    fun runForTag(tagId: String) {
+        launchAwake(LOAD_WAKE_MS) {
+            loading.join()
+            val matches = automations.mapNotNull { a -> a.nfcTrigger(tagId)?.let { a to it } }
+            // Pulse took the tag from Android, so say why nothing happens
+            if (matches.isEmpty()) onToast?.invoke("No automation uses this NFC tag", true)
+            matches.filter { (automation) -> automation.id !in runningIds }.forEach { (automation, trigger) ->
+                fireAutomation(automation, trigger.displayName, JSONObject().put("tag", trigger.name))
+            }
+        }
+    }
+
     /** The service may have just been created and not finished loading, so this falls back to the store. */
     private suspend fun find(id: String): Automation? =
         automations.firstOrNull { it.id == id } ?: store.load().firstOrNull { it.id == id }
@@ -255,6 +268,9 @@ class TriggerManager(
         syncBluetooth()
         Tiles.enableOnly(context, automations.mapNotNull { it.tileSlot }.toSet())
         ShareActivity.offer(context, automations.any { it.takesShares })
+        NfcActivity.offer(context, automations.any { a ->
+            a.enabled && a.triggers.any { it is Trigger.Nfc && it.tagId.isNotEmpty() }
+        })
         Shortcuts.sync(context, automations)
         publishStates()
     }
@@ -728,7 +744,10 @@ class TriggerManager(
             .put("data", data)
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            if (event !in USER_EVENTS && !conditionsMet(automation)) return@launchAwake
+            if (event !in USER_EVENTS && !conditionsMet(automation)) {
+                if (event in SEEN_EVENTS) onToast?.invoke("${automation.name}: its conditions aren't met", true)
+                return@launchAwake
+            }
             runningIds.add(automation.id)
             publishStates()
             val lines = try {
@@ -753,7 +772,7 @@ class TriggerManager(
             scope.launch { runLogStore.append(record) }
             onAutomationRan?.invoke(automation.name)
             // In the app, the screen already shows the result
-            if (event in USER_EVENTS && !isAppForeground()) {
+            if (event in SEEN_EVENTS && !isAppForeground()) {
                 lines.firstOrNull { it.isError }?.let { onToast?.invoke(failureMessage(automation.name, it.text), true) }
             }
         }
@@ -814,7 +833,7 @@ class TriggerManager(
         return try {
             val (sandbox, isolate) = openIsolate()
             isolate.use {
-                val byUser = ctx.optString("event") in USER_EVENTS
+                val byUser = ctx.optString("event") in SEEN_EVENTS
                 val endsAt = SystemClock.elapsedRealtime() + SCRIPT_TIMEOUT_MS
                 val bridge = JsBridge(
                     context, scope, onToast?.let { show -> { msg -> show(msg, byUser) } }, onNotify,
@@ -888,8 +907,11 @@ class TriggerManager(
     companion object {
         private val EVENT_MANUAL = Trigger.Manual.displayName
 
-        /** Runs the user just started, so they should see the result. */
+        /** Runs the user just started by choosing the automation, so its conditions don't matter. */
         private val USER_EVENTS = setOf(EVENT_MANUAL, Trigger.Share.displayName)
+
+        /** Runs that follow something the user just did with the phone, so they should see the result. */
+        private val SEEN_EVENTS = USER_EVENTS + Trigger.Nfc("", "").displayName
         private const val NETWORK_SETTLE_MS = 2_000L
         private const val CHARGER_SETTLE_MS = 2_000L
         private const val HEADPHONES_SETTLE_MS = 2_000L  // also for other Bluetooth devices
