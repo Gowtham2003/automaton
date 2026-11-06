@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import androidx.core.content.edit
 import androidx.javascriptengine.JavaScriptConsoleCallback
 import androidx.javascriptengine.JavaScriptIsolate
 import androidx.javascriptengine.JavaScriptSandbox
@@ -91,6 +92,9 @@ class TriggerManager(
     private var wifiCallback: WifiCallback? = null
     private var latestWifi: String? = null
     private var wifiSettleJob: Job? = null
+
+    /** The time each automation's alarm is set for, by ID. Saved, since the alarm outlives the process. */
+    private val alarmTimes = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
 
     private val batteryEdges = EdgeDetector()
     private var batteryReceiverRegistered = false
@@ -312,8 +316,16 @@ class TriggerManager(
 
     /** Also called when the clock, time zone or exact-alarm permission may have changed. */
     fun syncAlarms() {
-        automations.forEach { scheduleAlarm(it) }
+        automations.forEach { automation ->
+            val overdue = alarmTime(automation.id)?.takeIf { automation.enabled }
+                ?.let { overdueTrigger(automation.triggers, it, System.currentTimeMillis()) }
+            // First, so that the overdue alarm is ignored if it arrives after all
+            scheduleAlarm(automation)
+            if (overdue != null) fireTimed(automation, overdue)
+        }
     }
+
+    private fun alarmTime(id: String): Long? = alarmTimes.getLong(id, 0).takeIf { it > 0 }
 
     /** Each automation has at most one alarm, set for the earliest of its daily and repeat triggers. */
     private fun scheduleAlarm(automation: Automation) {
@@ -323,6 +335,7 @@ class TriggerManager(
             cancelAlarm(automation)
             return
         }
+        alarmTimes.edit { putLong(automation.id, at) }
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = buildAlarmPendingIntent(automation.id)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
@@ -339,6 +352,7 @@ class TriggerManager(
     }
 
     private fun cancelAlarm(automation: Automation) {
+        alarmTimes.edit { remove(automation.id) }
         val am = context.getSystemService(AlarmManager::class.java)
         // FLAG_NO_CREATE returns null if no matching PendingIntent exists — nothing to cancel
         val pi = PendingIntent.getBroadcast(
@@ -368,16 +382,22 @@ class TriggerManager(
         launchAwake(LOAD_WAKE_MS) {
             val automation = find(id)
             if (automation == null || !automation.enabled) return@launchAwake
-            val trigger = dueTrigger(automation.triggers, System.currentTimeMillis()) ?: return@launchAwake
-            val data = JSONObject()
-            when (trigger) {
-                is Trigger.DailyTime -> data.put("hour", trigger.hour).put("minute", trigger.minute)
-                is Trigger.Interval -> data.put("minutes", trigger.minutes)
-                else -> {}
-            }
-            fireAutomation(automation, trigger.displayName, data)
+            val now = System.currentTimeMillis()
+            // MIUI can deliver an alarm minutes early. It is also "early" if syncAlarms already ran it as overdue.
+            val isEarly = (alarmTime(id) ?: now) > now
             scheduleAlarm(automation)
+            if (!isEarly) dueTrigger(automation.triggers, now)?.let { fireTimed(automation, it) }
         }
+    }
+
+    private fun fireTimed(automation: Automation, trigger: Trigger) {
+        val data = JSONObject()
+        when (trigger) {
+            is Trigger.DailyTime -> data.put("hour", trigger.hour).put("minute", trigger.minute)
+            is Trigger.Interval -> data.put("minutes", trigger.minutes)
+            else -> {}
+        }
+        fireAutomation(automation, trigger.displayName, data)
     }
 
     private fun syncCharger() {

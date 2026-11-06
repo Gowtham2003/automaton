@@ -202,7 +202,7 @@ fun AutomationScreen(
             }
 
             SectionTitle("Runs when")
-            automation.triggers.forEach { TriggerRow(it) }
+            TriggerRows(automation.triggers)
             ConditionSection(automation.conditions)
 
             TileSection(automation.tileSlot, hasFreeTile, onAddTile, onRemoveTile)

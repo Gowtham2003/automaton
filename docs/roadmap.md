@@ -5,13 +5,14 @@
 Unit tests cover the decisions behind most of these, but nobody has seen them work on a phone. Remove a line once it has been checked.
 
 - Triggers other than repeat after hours with the screen off. A repeat trigger ran all night on Android 13 (MIUI 14) without missing a run, usually 4 minutes late.
-- "Exactly on time" for a daily time, on a phone that has been idle for hours.
+- "Exactly on time" for a daily time, on a phone that has been idle for hours. It ran to the second on Android 13 (MIUI 14) over one morning.
+- Alarms that MIUI delivers early or holds back, which made a daily time run twice or not at all. The fix works on an Android 17 emulator with such alarms imitated.
 - Wi-Fi: the "any network" option, and moving directly from one network to another.
 - Wi-Fi names on Android 10 and 11, which are read in a different way (`WifiManager.connectionInfo`).
 - Refusing a permission: battery, notifications or location.
 - Charger: plugging in a real cable. Only a simulated battery state was used.
-- Headphones: any real ones, with a cable or Bluetooth. The emulator can't pretend to have them, so this trigger has never fired.
-- Bluetooth: a real device connecting and disconnecting, choosing one from the paired devices, and Android 10 and 11, which need no permission. On an Android 17 emulator, connection messages handed straight to Pulse ran the right automations.
+- Headphones: both a cable and Bluetooth. One real pair works on Android 13 (MIUI 14).
+- Bluetooth: Android 10 and 11, which need no permission, and MIUI. Real earbuds chosen from the paired devices work on Android 17 (Samsung).
 - NFC: a card with random IDs, a tag that already holds a link, NFC turned off, a card that another app also reads (Android may ask which to open), and Pulse being refused tags in Android's own NFC settings (Android 15+). Scanning a card and tapping it works on a Samsung with Android 17.
 - The instrumented test `chargerFiresOncePerSettledChange`, which compiles but has not been run.
 - Quick Settings tiles: a tap while the phone is locked, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14), which doesn't show the subtitle ("Off", "Last run failed").

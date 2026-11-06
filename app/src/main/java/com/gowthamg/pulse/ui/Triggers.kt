@@ -83,11 +83,14 @@ internal fun TriggerIcon(trigger: Trigger) {
     Icon(trigger.icon, contentDescription = null, modifier = Modifier.size(36.dp))
 }
 
+/** A row for each trigger, with all daily times in one. */
 @Composable
-internal fun TriggerRow(trigger: Trigger) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        TriggerTile(trigger, size = 36.dp)
-        Text(trigger.sentence())
+internal fun TriggerRows(triggers: List<Trigger>) {
+    triggers.withOneDaily().forEach { trigger ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TriggerTile(trigger, size = 36.dp)
+            Text(if (trigger is Trigger.DailyTime) dailySentence(triggers.dailyTimes()) else trigger.sentence())
+        }
     }
 }
 
@@ -111,11 +114,33 @@ internal fun Trigger.sentence(): String = when (this) {
     }
 }
 
+/** All the triggers in one sentence, short enough for a list: many daily times are only counted. */
 @Composable
 internal fun List<Trigger>.sentence(): String {
-    val sentences = map { it.sentence() }
+    val sentences = withOneDaily().map {
+        if (it is Trigger.DailyTime) dailySentence(dailyTimes(), maxListed = 3) else it.sentence()
+    }
     return sentences.mapIndexed { i, text -> if (i == 0) text else text.replaceFirstChar { it.lowercase() } }
         .joinToString(", or ")
+}
+
+/** Only the first daily time, which stands for all of them. */
+private fun List<Trigger>.withOneDaily(): List<Trigger> {
+    val first = indexOfFirst { it is Trigger.DailyTime }
+    return filterIndexed { i, trigger -> trigger !is Trigger.DailyTime || i == first }
+}
+
+/** In order, each with a space that keeps "8:00 am" on one line. */
+@Composable
+private fun List<Trigger>.dailyTimes(): List<String> = filterIsInstance<Trigger.DailyTime>()
+    .map { it.hour * 60 + it.minute }.distinct().sorted()
+    .map { timeOfDay(it / 60, it % 60).replace(' ', '\u00A0') }
+
+/** For example "Every day at 8:00 am and 6:00 pm". More [times] than [maxListed] are counted instead. */
+internal fun dailySentence(times: List<String>, maxListed: Int = Int.MAX_VALUE): String = when {
+    times.size > maxListed -> "${times.size} times a day, from ${times.first()} to ${times.last()}"
+    times.size == 1 -> "Every day at ${times.first()}"
+    else -> "Every day at ${times.dropLast(1).joinToString()} and ${times.last()}"
 }
 
 /** Follows the phone's 12 or 24 hour setting, like the time picker. */

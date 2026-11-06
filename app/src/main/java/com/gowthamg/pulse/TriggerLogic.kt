@@ -70,6 +70,23 @@ fun dueTrigger(
     .sortedBy { it.first !is Trigger.DailyTime }
     .maxByOrNull { it.second }?.first
 
+/**
+ * The trigger to run now because the alarm set for [dueAt] still hasn't arrived, or null. Phones can
+ * hold alarms back for minutes, and setting the next one would drop it. After [MAX_OVERDUE_MS] it is
+ * too late, for example because the phone was off.
+ */
+fun overdueTrigger(
+    triggers: List<Trigger>,
+    dueAt: Long,
+    nowMs: Long,
+    zone: TimeZone = TimeZone.getDefault()
+): Trigger? = if (nowMs - dueAt !in 0..MAX_OVERDUE_MS) null else {
+    // The triggers or the time zone may have changed since it was set
+    dueTrigger(triggers.filter { lastOccurrence(it, nowMs, zone) == dueAt }, nowMs, zone)
+}
+
+private const val MAX_OVERDUE_MS = 15 * 60_000L
+
 private fun lastOccurrence(trigger: Trigger, nowMs: Long, zone: TimeZone): Long? = when (trigger) {
     is Trigger.DailyTime -> Calendar.getInstance(zone).apply {
         timeInMillis = nextDailyOccurrence(trigger.hour, trigger.minute, nowMs, zone)

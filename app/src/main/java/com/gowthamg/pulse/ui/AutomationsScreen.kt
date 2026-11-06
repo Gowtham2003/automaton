@@ -182,7 +182,9 @@ private fun AutomationRow(
             Text(
                 automation.triggers.sentence() + if (automation.conditions == NO_CONDITIONS) "" else ", with conditions",
                 style = MaterialTheme.typography.bodyMedium,
-                color = quiet
+                color = quiet,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
             )
             if (automation.missingSettings().isNotEmpty()) {
                 Text("Needs setup", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)

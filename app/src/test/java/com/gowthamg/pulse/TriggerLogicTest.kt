@@ -1,5 +1,6 @@
 package com.gowthamg.pulse
 
+import com.gowthamg.pulse.ui.dailySentence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -117,6 +118,32 @@ class TriggerLogicTest {
         assertEquals(hourly, dueTrigger(listOf(hourly, later), at("09:00:01"), utc))
         assertEquals("both due", morning, dueTrigger(listOf(hourly, morning), at("08:00:01"), utc))
         assertEquals(null, dueTrigger(listOf(Trigger.NetworkChange), at("08:00:00"), utc))
+    }
+
+    @Test
+    fun `an alarm that is held back is run late, but not much too late`() {
+        val utc = TimeZone.getTimeZone("UTC")
+        fun at(time: String) = java.time.Instant.parse("2026-12-25T${time}Z").toEpochMilli()
+        val morning = Trigger.DailyTime(8, 0)
+        val triggers = listOf(Trigger.Interval(60), morning, Trigger.DailyTime(20, 0))
+        fun overdue(dueAt: String, now: String, of: List<Trigger> = triggers) = overdueTrigger(of, at(dueAt), at(now), utc)
+
+        assertEquals(morning, overdue("08:00:00", now = "08:00:43"))
+        assertEquals(morning, overdue("08:00:00", now = "08:15:00"))
+        assertEquals("too late", null, overdue("08:00:00", now = "08:15:01"))
+        assertEquals("not due yet", null, overdue("08:00:00", now = "07:56:12"))
+        assertEquals("no longer has that time", null, overdue("08:00:00", "08:01:00", listOf(Trigger.DailyTime(7, 0))))
+        assertEquals(null, overdue("08:00:00", "08:01:00", listOf(Trigger.NetworkChange)))
+    }
+
+    @Test
+    fun `many daily times are counted instead of listed`() {
+        assertEquals("Every day at 8:00", dailySentence(listOf("8:00"), maxListed = 3))
+        assertEquals("Every day at 8:00 and 9:00", dailySentence(listOf("8:00", "9:00"), maxListed = 3))
+        assertEquals("Every day at 8:00, 9:00 and 10:00", dailySentence(listOf("8:00", "9:00", "10:00"), maxListed = 3))
+        val four = listOf("8:00", "9:00", "10:00", "11:00")
+        assertEquals("4 times a day, from 8:00 to 11:00", dailySentence(four, maxListed = 3))
+        assertEquals("Every day at 8:00, 9:00, 10:00 and 11:00", dailySentence(four))
     }
 
     @Test
