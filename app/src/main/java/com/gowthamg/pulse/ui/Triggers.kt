@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ private val Trigger.icon: ImageVector
         is Trigger.Headphones -> PulseIcons.Headphones
         is Trigger.Bluetooth -> PulseIcons.Bluetooth
         is Trigger.Nfc -> PulseIcons.Nfc
+        is Trigger.AppNotification -> Icons.Filled.Notifications
     }
 
 internal val Trigger.colors: TriggerColors
@@ -53,6 +55,7 @@ internal val Trigger.colors: TriggerColors
             is Trigger.Headphones -> it.headphones
             is Trigger.Bluetooth -> it.bluetooth
             is Trigger.Nfc -> it.nfc
+            is Trigger.AppNotification -> it.notification
         }
     }
 
@@ -111,6 +114,12 @@ internal fun Trigger.sentence(): String = when (this) {
         tagId.isEmpty() -> "When you tap an NFC tag (not scanned yet)"
         name.isEmpty() -> "When you tap your NFC tag"
         else -> "When you tap the NFC tag $name"
+    }
+    is Trigger.AppNotification -> when {
+        !isChosen -> "When an app shows a notification (not chosen yet)"
+        words.isEmpty() -> "When ${appName(app)} shows a notification"
+        app.isEmpty() -> "When a notification contains “$words”"
+        else -> "When a notification from ${appName(app)} contains “$words”"
     }
 }
 

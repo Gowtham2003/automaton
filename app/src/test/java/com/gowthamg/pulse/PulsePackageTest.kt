@@ -153,7 +153,8 @@ class PulsePackageTest {
     fun `every trigger type survives being exported`() {
         val triggers = TRIGGER_TYPES + Trigger.Charger(connected = false) + Trigger.DailyTime(6, 45, exact = true)
         val exported = PulsePackage.write(
-            Automation(name = "All", triggers = triggers, script = ""), PluginInfo("a.b", 1), Permissions()
+            Automation(name = "All", triggers = triggers, script = ""), PluginInfo("a.b", 1),
+            Permissions(readNotifications = true)
         )
         assertEquals(triggers, read(exported).triggers)
     }
@@ -172,6 +173,19 @@ class PulsePackageTest {
         assertEquals(listOf(desk), AutomationJson.decode(AutomationJson.encode(listOf(desk))))
         val exported = PulsePackage.write(desk, PluginInfo("a.b", 1), Permissions())
         assertEquals(listOf(Trigger.Nfc("", "")), read(exported).triggers)
+    }
+
+    @Test
+    fun `an export names the app whose notifications it needs, but not the words`() {
+        val rent = Automation(name = "Rent", triggers = listOf(Trigger.AppNotification("com.bank", "Priya")), script = "")
+        assertEquals(listOf(rent), AutomationJson.decode(AutomationJson.encode(listOf(rent))))
+        val exported = PulsePackage.write(rent, PluginInfo("a.b", 1), Permissions(readNotifications = true))
+        assertEquals(listOf(Trigger.AppNotification("com.bank", "")), read(exported).triggers)
+    }
+
+    @Test
+    fun `a notification trigger needs its permission`() {
+        assertMentions("readNotifications", errorOf { put("triggers", JSONArray("""[{"type":"notification"}]""")) })
     }
 
     @Test

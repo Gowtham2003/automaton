@@ -94,7 +94,8 @@ internal class TriggerPalette(
     val charger: TriggerColors,
     val headphones: TriggerColors,
     val bluetooth: TriggerColors,
-    val nfc: TriggerColors
+    val nfc: TriggerColors,
+    val notification: TriggerColors
 )
 
 internal val LightTriggers = TriggerPalette(
@@ -108,7 +109,8 @@ internal val LightTriggers = TriggerPalette(
     charger = TriggerColors(Color(0xFFE6DBFF), Color(0xFF3D2470)),
     headphones = TriggerColors(Color(0xFFFFD6D6), Color(0xFF641420)),
     bluetooth = TriggerColors(Color(0xFFCFD8FF), Color(0xFF17286E)),
-    nfc = TriggerColors(Color(0xFFEBDCCB), Color(0xFF46301A))
+    nfc = TriggerColors(Color(0xFFEBDCCB), Color(0xFF46301A)),
+    notification = TriggerColors(Color(0xFFF6D5FB), Color(0xFF4C1457))
 )
 
 internal val DarkTriggers = TriggerPalette(
@@ -122,5 +124,6 @@ internal val DarkTriggers = TriggerPalette(
     charger = TriggerColors(Color(0xFF4A3580), Color(0xFFE6DBFF)),
     headphones = TriggerColors(Color(0xFF7A2430), Color(0xFFFFD6D6)),
     bluetooth = TriggerColors(Color(0xFF2B3C8A), Color(0xFFCFD8FF)),
-    nfc = TriggerColors(Color(0xFF5B4632), Color(0xFFEBDCCB))
+    nfc = TriggerColors(Color(0xFF5B4632), Color(0xFFEBDCCB)),
+    notification = TriggerColors(Color(0xFF63296F), Color(0xFFF6D5FB))
 )

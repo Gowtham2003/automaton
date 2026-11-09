@@ -9,6 +9,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -42,6 +43,13 @@ fun linkScheme(url: String): String {
     requireNotNull(scheme) { "openUrl() needs a full address, such as https://example.com" }
     require(scheme !in BLOCKED_SCHEMES) { "openUrl() can't open $scheme: links" }
     return scheme
+}
+
+/** The name of an app, or null if it isn't installed or Android hides it from Pulse. */
+fun Context.appLabel(packageName: String): String? = try {
+    packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+} catch (_: PackageManager.NameNotFoundException) {
+    null
 }
 
 /** The volume step for [percent], where 0 is as quiet as Android allows. */
@@ -125,9 +133,7 @@ class ScriptActions(private val context: Context, private val scope: CoroutineSc
             .firstOrNull { it.loadLabel(packages).toString().equals(app.trim(), ignoreCase = true) }
             ?.let { packages.getLaunchIntentForPackage(it.activityInfo.packageName) }
         requireNotNull(intent) { "There is no app called \"$app\"" }
-        open(intent, intent.component?.packageName?.let {
-            packages.getApplicationLabel(packages.getApplicationInfo(it, 0)).toString()
-        } ?: app)
+        open(intent, intent.component?.packageName?.let { context.appLabel(it) } ?: app)
     }
 
     /**

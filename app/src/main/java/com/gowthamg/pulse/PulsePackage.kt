@@ -85,7 +85,7 @@ class PulsePackage(
 
         /**
          * A package of [automation] to share, described by [info]. Leaves out the user's setting
-         * values, Wi-Fi names and Bluetooth devices. Throws [InvalidPackageException] if it couldn't be installed again.
+         * values, Wi-Fi names, Bluetooth devices and the words to look for in notifications. Throws [InvalidPackageException] if it couldn't be installed again.
          */
         fun write(automation: Automation, info: PluginInfo, permissions: Permissions): ByteArray {
             val manifest = JSONObject()
@@ -186,6 +186,9 @@ class PulsePackage(
             val permissions =
                 if (json.has("permissions")) Permissions.fromJson(json.getJSONObject("permissions")) else Permissions()
             val urlKeys = settings.filter { it.type == SettingType.URL }.map { it.key }.toSet()
+            require(permissions.readNotifications || triggers.none { it is Trigger.AppNotification }) {
+                "The notification trigger needs the \"readNotifications\" permission"
+            }
             val badKeys = permissions.settingKeys - urlKeys
             require(badKeys.isEmpty()) {
                 "The network permission refers to ${badKeys.joinToString()}, which isn't a setting of type \"url\""
@@ -236,6 +239,9 @@ class PulsePackage(
             // Without the device, which means nothing on another phone
             is Trigger.Bluetooth -> JSONObject().put("type", "bluetooth").put("connected", trigger.connected)
             is Trigger.Nfc -> JSONObject().put("type", "nfc")
+            // Without the words, which can be the name of someone the user knows
+            is Trigger.AppNotification -> JSONObject().put("type", "notification")
+                .apply { if (trigger.app.isNotEmpty()) put("app", trigger.app) }
         }
 
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
@@ -254,6 +260,7 @@ class PulsePackage(
             "headphones" -> Trigger.Headphones(json.requireBoolean("connected"))
             "bluetooth" -> Trigger.Bluetooth("", "", json.requireBoolean("connected"))
             "nfc" -> Trigger.Nfc("", "")
+            "notification" -> Trigger.AppNotification(json.optionalString("app"), json.optionalString("words"))
             else -> throw IllegalArgumentException("Unknown trigger type: $type")
         }
 

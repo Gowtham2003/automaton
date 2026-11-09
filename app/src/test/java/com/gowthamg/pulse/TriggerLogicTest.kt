@@ -289,6 +289,37 @@ class TriggerLogicTest {
     }
 
     @Test
+    fun `a notification matches its app and words, but never an unfinished trigger`() {
+        val shown = ShownNotification("com.chat", "Priya", "Running late, sorry")
+        assertTrue(Trigger.AppNotification("com.chat", "").isFor(shown))
+        assertTrue(Trigger.AppNotification("", "priya").isFor(shown))
+        assertTrue(Trigger.AppNotification("com.chat", " LATE ").isFor(shown))
+        assertFalse(Trigger.AppNotification("com.bank", "late").isFor(shown))
+        assertFalse(Trigger.AppNotification("com.chat", "early").isFor(shown))
+        assertFalse(Trigger.AppNotification("", " ").isFor(shown))
+    }
+
+    @Test
+    fun `a notification shown again only counts if it says something new`() {
+        val tracker = NotificationTracker()
+        val first = ShownNotification("com.chat", "Priya", "ok", sentAt = 1)
+        assertTrue(tracker.update("a", first))
+        assertFalse(tracker.update("a", first.copy()))
+        assertTrue("the same words sent again", tracker.update("a", first.copy(sentAt = 2)))
+        assertTrue(tracker.update("b", first))
+        tracker.remove("b")
+        assertTrue(tracker.update("b", first))
+    }
+
+    @Test
+    fun `a script only sees what a notification says if it is allowed to`() {
+        val shown = ShownNotification("com.chat", "Priya", "ok")
+        assertEquals("Priya", notificationData(shown, "Chat", null).getString("title"))
+        assertEquals("ok", notificationData(shown, "Chat", Permissions(readNotifications = true)).getString("text"))
+        assertEquals(0, notificationData(shown, "Chat", Permissions(notify = true)).length())
+    }
+
+    @Test
     fun `change detector ignores repeats and the initial value`() {
         val changes = ChangeDetector("wifi")
         assertEquals(

@@ -39,6 +39,13 @@ class AccessTest {
         assertNull(listOf(network, network.copy(triggers = listOf(Trigger.Headphones(true)))).neededAccess(missing))
     }
 
+    @Test fun notificationAccessIsOnlyNeededToReadThem() {
+        val missing = setOf(Access.READ_NOTIFICATIONS)
+        val chat = network.copy(triggers = listOf(Trigger.AppNotification("com.chat", "")))
+        assertEquals(Access.READ_NOTIFICATIONS, listOf(chat).neededAccess(missing))
+        assertNull(listOf(notifying, network.copy(triggers = listOf(Trigger.AppNotification("", "")))).neededAccess(missing))
+    }
+
     @Test fun notificationsAreOnlyNeededByAutomationsThatShowThem() {
         val missing = setOf(Access.NOTIFICATIONS)
         assertEquals(Access.NOTIFICATIONS, listOf(notifying).neededAccess(missing))

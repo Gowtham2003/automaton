@@ -7,7 +7,8 @@ fun Permissions.addedIn(newer: Permissions) = Permissions(
     deviceInfo = newer.deviceInfo && !deviceInfo,
     sound = newer.sound && !sound,
     open = newer.open && !open,
-    clipboard = newer.clipboard && !clipboard
+    clipboard = newer.clipboard && !clipboard,
+    readNotifications = newer.readNotifications && !readNotifications
 )
 
 /**
@@ -32,7 +33,7 @@ fun Automation.updatedTo(newer: PulsePackage): Automation {
     return updated.copy(enabled = enabled && !asksForMore && updated.missingSettings().isEmpty())
 }
 
-/** The permissions [script] seems to need, as a starting point for the author. */
+/** The permissions [script] seems to need, as a starting point for the author. Its triggers can need more. */
 fun suggestPermissions(script: String) = Permissions(
     network = Regex("https?://[A-Za-z0-9._-]+").findAll(script).mapNotNull { match ->
         Permissions.hostOf(match.value)?.let { if (match.value.startsWith("http://")) "http://$it" else it }

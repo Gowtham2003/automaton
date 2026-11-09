@@ -57,6 +57,21 @@
                 android:value="Continuously monitors device state (network, battery, time of day) to run automation scripts the user has created and enabled."/>
         </service>
 
+        <!-- For the notification trigger. Android only binds it once the user allows it -->
+        <service
+            android:name=".NotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+            <!-- Such as music and downloads, which it ignores anyway -->
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="ongoing"/>
+        </service>
+
         <!-- Quick Settings tiles, enabled by Tiles.enableOnly when an automation is assigned to one -->
         <service
             android:name=".TileService1"

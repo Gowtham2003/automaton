@@ -85,6 +85,20 @@ sealed class Trigger {
         override val displayName = "nfc"
         override val typeName    = "NFC tag"
     }
+
+    /**
+     * Another app shows a notification. [app] is a package name, empty for any app, and [words] have to be
+     * in it, empty for any. With neither, as in a new plugin, it never fires: it would run all the time.
+     */
+    data class AppNotification(val app: String, val words: String) : Trigger() {
+        override val displayName = "notification"
+        override val typeName    = "Notification"
+
+        val isChosen get() = app.isNotEmpty() || words.isNotBlank()
+
+        fun isFor(shown: ShownNotification) = isChosen && (app.isEmpty() || app == shown.app) &&
+            "${shown.title}\n${shown.text}".contains(words.trim(), ignoreCase = true)
+    }
 }
 
 enum class BatteryCondition(val label: String) {
@@ -107,7 +121,8 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.Charger(connected = true),
     Trigger.Headphones(connected = true),
     Trigger.Bluetooth("", "", connected = true),
-    Trigger.Nfc("", "")
+    Trigger.Nfc("", ""),
+    Trigger.AppNotification("", "")
 )
 
 data class Automation(
@@ -137,6 +152,9 @@ data class Automation(
     /** The trigger for this tag, if a tap should run the automation. */
     fun nfcTrigger(tagId: String): Trigger.Nfc? = triggers.filterIsInstance<Trigger.Nfc>()
         .firstOrNull { enabled && tagId.isNotEmpty() && it.tagId == tagId }
+
+    /** Needs [Access.READ_NOTIFICATIONS]. */
+    val readsNotifications get() = triggers.any { it is Trigger.AppNotification && it.isChosen }
 
     val usesWifi get() = triggers.any { it is Trigger.Wifi } || conditions.flatten().any { it is Condition.Wifi }
 

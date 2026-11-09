@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isGranted(Manifest.permission.BLUETOOTH_CONNECT)) {
             add(Access.BLUETOOTH)
         }
+        if (!NotificationListener.isAllowed(this@MainActivity)) add(Access.READ_NOTIFICATIONS)
     }
 
     private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -136,6 +137,7 @@ class MainActivity : ComponentActivity() {
                 val permission = Manifest.permission.BLUETOOTH_CONNECT
                 if (canAsk(permission, KEY_ASKED_BLUETOOTH)) askForBluetooth.launch(permission) else openAppSettings()
             }
+            Access.READ_NOTIFICATIONS -> askToReadNotifications()
             Access.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             }
@@ -186,12 +188,28 @@ class MainActivity : ComponentActivity() {
     private fun askForBackground() {
         val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
         // Xiaomi adds its own screens for this request, so without a package Android asks which app to use
-        val attempts = listOf(
+        startFirst(
             Intent(request).setPackage("com.android.settings"),
             request,
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         )
-        for (intent in attempts) {
+    }
+
+    /** Opens Pulse's own switch where Android has one, else the list of apps. */
+    private fun askToReadNotifications() {
+        val list = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return startFirst(list)
+        val component = NotificationListener.component(this).flattenToString()
+        startFirst(
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component),
+            list
+        )
+    }
+
+    /** Starts the first of these that this phone has. */
+    private fun startFirst(vararg intents: Intent) {
+        for (intent in intents) {
             try {
                 startActivity(intent)
                 return

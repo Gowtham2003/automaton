@@ -120,10 +120,13 @@ fun EditAutomationScreen(
         when (val trigger = draft.trigger) {
             is Trigger.Wifi -> trigger.copy(ssid = trigger.ssid.trim())
             is Trigger.Nfc -> trigger.copy(name = trigger.name.trim())
+            is Trigger.AppNotification -> trigger.copy(words = trigger.words.trim())
             else -> trigger
         }
     }.distinct()
-    val needsTag = chosenTriggers.any { it is Trigger.Nfc && it.tagId.isEmpty() }
+    val isUnfinished = chosenTriggers.any {
+        it is Trigger.Nfc && it.tagId.isEmpty() || it is Trigger.AppNotification && !it.isChosen
+    }
     val isChanged = name != automation?.name.orEmpty() ||
         script != (automation?.script ?: newScript) ||
         chosenTriggers != initialTriggers || conditions.cleaned() != initialConditions || inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
@@ -139,7 +142,7 @@ fun EditAutomationScreen(
     }.toMap()
 
     fun save() {
-        if (name.isBlank() || needsTag || problems.isNotEmpty()) {
+        if (name.isBlank() || isUnfinished || problems.isNotEmpty()) {
             showProblems = true
             return
         }
@@ -353,6 +356,7 @@ private fun TriggerEditor(
                     onChange = { draft.trigger = it }
                 )
                 is Trigger.Nfc -> NfcFields(trigger, showProblems) { draft.trigger = it }
+                is Trigger.AppNotification -> NotificationFields(trigger, showProblems) { draft.trigger = it }
             }
         }
     }

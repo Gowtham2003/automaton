@@ -70,7 +70,9 @@ class PermissionsTest {
 
     @Test
     fun `every permission survives saving`() {
-        val all = Permissions(setOf("a.com"), notify = true, deviceInfo = true, sound = true, open = true, clipboard = true)
+        val all = Permissions(
+            setOf("a.com"), notify = true, deviceInfo = true, sound = true, open = true, clipboard = true, readNotifications = true
+        )
         assertEquals(all, Permissions.fromJson(all.toJson()))
         val some = Permissions(sound = true)
         assertEquals(some, Permissions.fromJson(some.toJson()))

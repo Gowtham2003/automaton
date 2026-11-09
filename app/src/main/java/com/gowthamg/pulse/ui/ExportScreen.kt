@@ -43,6 +43,7 @@ import com.gowthamg.pulse.InvalidPackageException
 import com.gowthamg.pulse.Permissions
 import com.gowthamg.pulse.PluginInfo
 import com.gowthamg.pulse.PulsePackage
+import com.gowthamg.pulse.Trigger
 import com.gowthamg.pulse.suggestPermissions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -71,6 +72,9 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     var sound by rememberSaveable { mutableStateOf(suggested.sound) }
     var open by rememberSaveable { mutableStateOf(suggested.open) }
     var clipboard by rememberSaveable { mutableStateOf(suggested.clipboard) }
+    var readNotifications by rememberSaveable {
+        mutableStateOf(suggested.readNotifications || automation.triggers.any { it is Trigger.AppNotification })
+    }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun info() = PluginInfo(
@@ -85,7 +89,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     /** Null, with [problem] set, if something in the form is wrong. */
     fun build(): ByteArray? = try {
         val network = hosts.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.toSet()
-        val permissions = Permissions(network, notify, deviceInfo, sound, open, clipboard)
+        val permissions = Permissions(network, notify, deviceInfo, sound, open, clipboard, readNotifications)
         PulsePackage.write(automation, info(), permissions).also { problem = null }
     } catch (e: InvalidPackageException) {
         problem = e.message
@@ -182,6 +186,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             SwitchRow("Ring an alarm, speak and change the volume", sound) { sound = it }
             SwitchRow("Open apps and any website", open) { open = it }
             SwitchRow("Copy text", clipboard) { clipboard = it }
+            SwitchRow("Read the notifications that start it", readNotifications) { readNotifications = it }
 
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(

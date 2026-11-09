@@ -111,6 +111,15 @@ val SCRIPT_EXAMPLES = listOf(
         """.trimIndent()
     ),
     ScriptExample(
+        "Read messages aloud",
+        "Says who wrote and what. Save it as an automation with a Notification trigger for your messaging app.",
+        """
+        const { app, title, text } = context.data;
+        await speak(title ? title + ' says: ' + text : 'No message yet');
+        console.log(app + ': ' + title);
+        """.trimIndent()
+    ),
+    ScriptExample(
         "React to the trigger",
         "Does something different for each kind of trigger. Save it as an automation to see it work.",
         """
@@ -121,6 +130,8 @@ val SCRIPT_EXAMPLES = listOf(
             notify('Shared to Pulse', data.url || data.text);
         } else if (event === 'nfc') {
             toast('Tag: ' + data.tag);
+        } else if (event === 'notification') {
+            console.log(data.app + ': ' + data.title);
         } else if ('type' in data) {
             notify('Network changed', 'Now on: ' + data.type);
         } else if ('ssid' in data) {
@@ -177,7 +188,7 @@ private val FUNCTIONS = listOf(
 )
 
 private val CONTEXT_VALUES = listOf(
-    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, \"share\" for something shared to Pulse, and \"nfc\" for an NFC tag."),
+    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, \"share\" for something shared to Pulse, \"nfc\" for an NFC tag, and \"notification\" for one from another app."),
     HelpEntry(
         "context.data",
         "Details from the trigger, empty for \"manual\":\n" +
@@ -190,7 +201,8 @@ private val CONTEXT_VALUES = listOf(
             "• Charger: connected, level\n" +
             "• Headphones: connected\n" +
             "• Bluetooth: name (of the device you chose, empty for any device), connected\n" +
-            "• NFC tag: tag (the name you gave it)"
+            "• NFC tag: tag (the name you gave it)\n" +
+            "• Notification: app (its name), package, title, text"
     ),
     HelpEntry("context.settings", "The values you filled in, for plugins and copies of them."),
     HelpEntry("context.appForeground", "true if Pulse was open when the script started.")

@@ -191,6 +191,37 @@ class BluetoothTracker {
     }
 }
 
+/** What another app's notification says. */
+data class ShownNotification(
+    /** Package name. */
+    val app: String,
+    val title: String,
+    val text: String,
+    /** When the message in it was sent, or 0 if it isn't a chat. Tells the same words sent twice apart. */
+    val sentAt: Long = 0
+)
+
+/** Apps often show a notification again without changing what it says, which isn't a new one. */
+class NotificationTracker {
+    private val shown = mutableMapOf<String, ShownNotification>()
+
+    /** Whether this is new, or says something else than before. */
+    fun update(key: String, notification: ShownNotification): Boolean = shown.put(key, notification) != notification
+
+    fun remove(key: String) { shown.remove(key) }
+}
+
+/**
+ * `context.data` for a notification from the app called [appName]. An imported script only sees what
+ * it says with the permission for that, since the user can add this trigger to any plugin.
+ */
+fun notificationData(shown: ShownNotification, appName: String, permissions: Permissions?): JSONObject =
+    if (permissions?.readNotifications == false) JSONObject() else JSONObject()
+        .put("app", appName)
+        .put("package", shown.app)
+        .put("title", shown.title)
+        .put("text", shown.text)
+
 /** The name in an Android SSID, which is in quotes unless it isn't text or can't be read. */
 fun ssidName(raw: String?): String = when {
     raw == null || raw == "<unknown ssid>" -> WifiTracker.UNREADABLE

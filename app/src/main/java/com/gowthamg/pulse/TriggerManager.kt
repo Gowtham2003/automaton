@@ -125,7 +125,7 @@ class TriggerManager(
             StorageStore.migrateShared(context, saved.map { it.id } + StorageStore.EDITOR)
             automations.addAll(saved)
             automations.forEach { primeBattery(it) }
-            if (saved.isNotEmpty()) syncTriggers()
+            if (saved.isNotEmpty()) syncTriggers() else syncNotifications()
             // An automation may already have run and logged while this was loading
             val known = runLogs.map { it.id }.toSet()
             runLogs.addAll(runLogStore.load().filter { it.id !in known })
@@ -250,6 +250,7 @@ class TriggerManager(
 
     fun close() {
         RunStates.current.value = null
+        NotificationListener.pause()
         if (networkChanges != null) unregisterNetworkCallback()
         unregisterWifiCallback()
         if (batteryReceiverRegistered) unregisterBatteryReceiver()
@@ -270,6 +271,7 @@ class TriggerManager(
         syncBatteryReceiver()
         syncHeadphones()
         syncBluetooth()
+        syncNotifications()
         Tiles.enableOnly(context, automations.mapNotNull { it.tileSlot }.toSet())
         ShareActivity.offer(context, automations.any { it.takesShares })
         NfcActivity.offer(context, automations.any { a ->
@@ -430,6 +432,22 @@ class TriggerManager(
         val needed = automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Bluetooth } }
         if (needed && bluetoothTracker == null) registerBluetooth()
         else if (!needed && bluetoothTracker != null) unregisterBluetooth()
+    }
+
+    // — Notification trigger —
+
+    private fun syncNotifications() {
+        val needed = automations.any { it.enabled && it.readsNotifications }
+        NotificationListener.listen(context, if (needed) ::onNotification else null)
+    }
+
+    private fun onNotification(shown: ShownNotification) {
+        automations.filter { it.enabled }.forEach { automation ->
+            val trigger = automation.triggers.filterIsInstance<Trigger.AppNotification>()
+                .firstOrNull { it.isFor(shown) } ?: return@forEach
+            val data = notificationData(shown, context.appLabel(shown.app) ?: shown.app, automation.permissions)
+            fireAutomation(automation, trigger.displayName, data)
+        }
     }
 
     // — Network trigger —

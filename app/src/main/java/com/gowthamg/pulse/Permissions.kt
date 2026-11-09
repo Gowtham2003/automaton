@@ -25,7 +25,9 @@ data class Permissions(
     val sound: Boolean = false,
     /** Opening apps and links. A link can carry data to any website, whatever [network] says. */
     val open: Boolean = false,
-    val clipboard: Boolean = false
+    val clipboard: Boolean = false,
+    /** What the notification that started the script says. */
+    val readNotifications: Boolean = false
 ) {
     /** Settings whose host the script may use. */
     val settingKeys: Set<String>
@@ -66,6 +68,13 @@ data class Permissions(
         if (sound) add(PermissionSummary("Ring an alarm, speak and change the volume"))
         if (open) add(PermissionSummary("Open apps and any website", isWarning = true))
         if (clipboard) add(PermissionSummary("Replace the text you last copied"))
+        if (readNotifications) {
+            val canSend = network.isNotEmpty() || open
+            add(PermissionSummary(
+                "Read the notifications that start it" + if (canSend) ", and send them to the places above" else "",
+                isWarning = true
+            ))
+        }
     }
 
     fun requireNotify(function: String) {
@@ -116,6 +125,7 @@ data class Permissions(
         .put("sound", sound)
         .put("open", open)
         .put("clipboard", clipboard)
+        .put("readNotifications", readNotifications)
 
     companion object {
         const val ANY_HOST = "*"
@@ -134,7 +144,7 @@ data class Permissions(
         /** Throws, naming the problem, on anything it doesn't understand. */
         fun fromJson(json: JSONObject): Permissions {
             val unknown = json.keys().asSequence().toSet() -
-                setOf("network", "notify", "deviceInfo", "sound", "open", "clipboard")
+                setOf("network", "notify", "deviceInfo", "sound", "open", "clipboard", "readNotifications")
             require(unknown.isEmpty()) { "Unknown permission: ${unknown.joinToString()}" }
             return Permissions(
                 network = if (json.has("network")) hosts(json.getJSONArray("network")) else emptySet(),
@@ -142,7 +152,8 @@ data class Permissions(
                 deviceInfo = json.flag("deviceInfo"),
                 sound = json.flag("sound"),
                 open = json.flag("open"),
-                clipboard = json.flag("clipboard")
+                clipboard = json.flag("clipboard"),
+                readNotifications = json.flag("readNotifications")
             )
         }
 

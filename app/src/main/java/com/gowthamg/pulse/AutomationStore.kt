@@ -94,6 +94,9 @@ object AutomationJson {
         is Trigger.Nfc          -> JSONObject().put("type", "Nfc")
                                                .put("tagId", tagId)
                                                .put("name", name)
+        is Trigger.AppNotification -> JSONObject().put("type", "AppNotification")
+                                               .put("app", app)
+                                               .put("words", words)
     }
 
     private fun JSONObject.toAutomation(): Automation? = runCatching {
@@ -150,6 +153,7 @@ object AutomationJson {
         "Headphones"    -> Trigger.Headphones(getBoolean("connected"))
         "Bluetooth"     -> Trigger.Bluetooth(getString("address"), getString("name"), getBoolean("connected"))
         "Nfc"           -> Trigger.Nfc(getString("tagId"), getString("name"))
+        "AppNotification" -> Trigger.AppNotification(getString("app"), getString("words"))
         else -> null  // unknown type: skip gracefully
     }
 }
