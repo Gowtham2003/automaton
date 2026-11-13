@@ -145,6 +145,14 @@ class JsBridge(
                 // Null if the script passed something that isn't a number
                 actions.setVolume(args.optInt("percent", -1), args.getString("stream"))
             }
+            "setSoundMode" -> {
+                permissions?.requireSound("setSoundMode")
+                actions.setSoundMode(args.getString("mode"))
+            }
+            "setDoNotDisturb" -> {
+                permissions?.requireSound("setDoNotDisturb")
+                actions.setDoNotDisturb(args.getBoolean("on"))
+            }
             "copyText" -> {
                 permissions?.requireClipboard()
                 actions.copyText(args.getString("text"))

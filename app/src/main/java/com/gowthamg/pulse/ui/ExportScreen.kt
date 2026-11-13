@@ -183,7 +183,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             )
             SwitchRow("Show notifications", notify) { notify = it }
             SwitchRow("Read the battery level and network type", deviceInfo) { deviceInfo = it }
-            SwitchRow("Ring an alarm, speak and change the volume", sound) { sound = it }
+            SwitchRow("Ring an alarm, speak, change the volume and silence the phone", sound) { sound = it }
             SwitchRow("Open apps and any website", open) { open = it }
             SwitchRow("Copy text", clipboard) { clipboard = it }
             SwitchRow("Read the notifications that start it", readNotifications) { readNotifications = it }

@@ -34,6 +34,12 @@ private val STREAMS = mapOf(
     "alarm" to AudioManager.STREAM_ALARM
 )
 
+private val SOUND_MODES = mapOf(
+    "normal" to AudioManager.RINGER_MODE_NORMAL,
+    "vibrate" to AudioManager.RINGER_MODE_VIBRATE,
+    "silent" to AudioManager.RINGER_MODE_SILENT
+)
+
 /** These reach files or parts of apps that a link in a browser can't. */
 private val BLOCKED_SCHEMES = setOf("file", "content", "intent", "android-app", "javascript", "data")
 
@@ -79,6 +85,29 @@ class ScriptActions(private val context: Context, private val scope: CoroutineSc
         } catch (_: SecurityException) {
             error("Android doesn't let Pulse change the $stream volume while it would affect Do Not Disturb")
         }
+    }
+
+    /** Android turns Do Not Disturb on for silent and off for the others, so it needs the same access. */
+    fun setSoundMode(mode: String) {
+        val ringerMode =
+            requireNotNull(SOUND_MODES[mode]) { "Unknown sound mode \"$mode\". Use ${SOUND_MODES.keys.joinToString()}" }
+        try {
+            context.getSystemService(AudioManager::class.java).ringerMode = ringerMode
+        } catch (_: SecurityException) {
+            error(NO_DND_ACCESS)
+        }
+    }
+
+    /**
+     * What still gets through is what the user chose in Android's settings. Since Android 15 this is Pulse's
+     * own switch: turning it off leaves on what the user or another app turned on.
+     */
+    fun setDoNotDisturb(on: Boolean) {
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        check(notifications.isNotificationPolicyAccessGranted) { NO_DND_ACCESS }
+        notifications.setInterruptionFilter(
+            if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL
+        )
     }
 
     /** Android turns it off again if Pulse stops running. */
@@ -172,6 +201,8 @@ class ScriptActions(private val context: Context, private val scope: CoroutineSc
     }
 
     private companion object {
+        const val NO_DND_ACCESS = "Pulse needs Do Not Disturb access for this. Allow it in Android's settings: " +
+            "search there for \"Do Not Disturb access\""
         const val OPEN_WAIT_MS = 1_500L
         const val SPEECH_START_MS = 10_000L
         const val SPEECH_MAX_MS = 4 * 60_000L

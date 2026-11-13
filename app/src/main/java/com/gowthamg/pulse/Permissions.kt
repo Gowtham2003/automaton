@@ -21,7 +21,7 @@ data class Permissions(
     val network: Set<String> = emptySet(),
     val notify: Boolean = false,
     val deviceInfo: Boolean = false,
-    /** Alarms, speech and the volume. */
+    /** Alarms, speech, the volume and silencing the phone. */
     val sound: Boolean = false,
     /** Opening apps and links. A link can carry data to any website, whatever [network] says. */
     val open: Boolean = false,
@@ -65,7 +65,7 @@ data class Permissions(
         }
         if (notify) add(PermissionSummary("Show notifications"))
         if (deviceInfo) add(PermissionSummary("Read the battery level and network type"))
-        if (sound) add(PermissionSummary("Ring an alarm, speak and change the volume"))
+        if (sound) add(PermissionSummary("Ring an alarm, speak, change the volume and silence the phone"))
         if (open) add(PermissionSummary("Open apps and any website", isWarning = true))
         if (clipboard) add(PermissionSummary("Replace the text you last copied"))
         if (readNotifications) {

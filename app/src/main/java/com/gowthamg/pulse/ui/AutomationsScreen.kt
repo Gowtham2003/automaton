@@ -146,6 +146,8 @@ private fun AccessHint(access: Access, onAllow: () -> Unit) {
                     Access.BLUETOOTH -> "To notice your Bluetooth devices, Pulse needs access to nearby devices."
                     Access.READ_NOTIFICATIONS -> "To notice notifications from other apps, Pulse needs notification " +
                         "access. It only looks at them while an automation needs it."
+                    Access.DO_NOT_DISTURB -> "To silence your phone, Pulse needs Do Not Disturb access. Choose Pulse in " +
+                        "the list that opens."
                     Access.EXACT_ALARMS -> "Daily automations may run late until you allow exact alarms."
                     Access.NOTIFICATIONS -> "Your automations can't show notifications until you allow them."
                 },

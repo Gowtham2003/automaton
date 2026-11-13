@@ -11,7 +11,10 @@ enum class Access {
     BLUETOOTH,
 
     /** "Notification access": what other apps' notifications say. */
-    READ_NOTIFICATIONS
+    READ_NOTIFICATIONS,
+
+    /** Lets scripts silence the phone. */
+    DO_NOT_DISTURB
 }
 
 /** The most important of the [missing] access that these automations need now, or null. */
@@ -23,6 +26,8 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
         Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames } -> Access.WIFI_NAMES
         Access.BLUETOOTH in missing && enabled.any { a -> a.triggers.any { it is Trigger.Bluetooth } } -> Access.BLUETOOTH
         Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications } -> Access.READ_NOTIFICATIONS
+        Access.DO_NOT_DISTURB in missing &&
+            enabled.any { it.script.calls("setSoundMode", "setDoNotDisturb") } -> Access.DO_NOT_DISTURB
         Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime } } ->
             Access.EXACT_ALARMS
         Access.NOTIFICATIONS in missing &&

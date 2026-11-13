@@ -22,6 +22,7 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - "Share to Pulse": the sheet in light theme, and refusing text that is too long. The rest works on Android 13 (MIUI 14).
 - `alarm()`, `openUrl()`, `openApp()`, `copyText()`, `setVolume()`, `torch()`, `speak()` and `showOnWidget()` on a real phone. They work on an Android 17 emulator. On Xiaomi, check opening apps from the background, which MIUI has its own permission for.
 - `alarm()`: vibration, and stopping it from a locked screen.
+- `setSoundMode()` and `setDoNotDisturb()` on a real phone, particularly MIUI, which has its own silent mode. They work on an Android 17 emulator.
 - `setVolume()` while Do Not Disturb is on.
 - The plugins Website check, Exchange rate, Wi-Fi volume and Morning briefing on a real phone, and Wi-Fi volume with a chosen network. Their scripts work on an Android 17 emulator.
 - `ask()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Pulse was stopped work on an Android 17 emulator.

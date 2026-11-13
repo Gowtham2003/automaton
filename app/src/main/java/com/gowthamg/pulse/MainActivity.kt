@@ -124,6 +124,9 @@ class MainActivity : ComponentActivity() {
             add(Access.BLUETOOTH)
         }
         if (!NotificationListener.isAllowed(this@MainActivity)) add(Access.READ_NOTIFICATIONS)
+        if (!getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) {
+            add(Access.DO_NOT_DISTURB)
+        }
     }
 
     private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -138,6 +141,8 @@ class MainActivity : ComponentActivity() {
                 if (canAsk(permission, KEY_ASKED_BLUETOOTH)) askForBluetooth.launch(permission) else openAppSettings()
             }
             Access.READ_NOTIFICATIONS -> askToReadNotifications()
+            // A list of apps: Android has no public way to open Pulse's own switch
+            Access.DO_NOT_DISTURB -> startFirst(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
             Access.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             }

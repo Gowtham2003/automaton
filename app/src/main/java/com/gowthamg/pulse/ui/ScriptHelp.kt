@@ -76,6 +76,16 @@ val SCRIPT_EXAMPLES = listOf(
         """.trimIndent()
     ),
     ScriptExample(
+        "Silence the phone at night",
+        "Turns Do Not Disturb on in the evening and off in the morning. Save it as an automation with two Time of day triggers.",
+        """
+        const hour = new Date().getHours();
+        const night = hour >= 20 || hour < 5;
+        setDoNotDisturb(night);
+        console.log('Do Not Disturb is ' + (night ? 'on' : 'off'));
+        """.trimIndent()
+    ),
+    ScriptExample(
         "Ring an alarm",
         "Rings until you stop it. Save it as an automation with a Battery trigger to know when to unplug.",
         """
@@ -168,6 +178,12 @@ private val FUNCTIONS = listOf(
     HelpEntry("openApp(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like openUrl."),
     HelpEntry("copyText(text)", "Copies text, ready to paste in any app."),
     HelpEntry("setVolume(percent, type)", "Sets a volume from 0 to 100. The type is \"media\" if you leave it out, or \"ring\", \"notification\" or \"alarm\"."),
+    HelpEntry("setSoundMode(mode)", "Sets the phone to \"silent\", \"vibrate\" or \"normal\". Android turns Do Not Disturb on with \"silent\" and off with the others. Needs Do Not Disturb access, which Pulse asks for in the list of automations."),
+    HelpEntry(
+        "setDoNotDisturb(on)",
+        "Turns Do Not Disturb on with true and off with false. Who can still reach you is up to your phone's settings. " +
+            "On Android 15 and newer, it can't turn off what you turned on yourself. Needs the same access as setSoundMode."
+    ),
     HelpEntry("torch(on)", "Turns the torch on with true and off with false."),
     HelpEntry("await speak(text)", "Says the text aloud at the media volume, and waits until it is finished."),
     HelpEntry("vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time."),

@@ -40,12 +40,13 @@ fun suggestPermissions(script: String) = Permissions(
     }.toSet(),
     notify = script.calls("notify", "ask"),
     deviceInfo = script.calls("getDeviceInfo"),
-    sound = script.calls("alarm", "speak", "setVolume"),
+    sound = script.calls("alarm", "speak", "setVolume", "setSoundMode", "setDoNotDisturb"),
     open = script.calls("openUrl", "openApp"),
     clipboard = script.calls("copyText")
 )
 
-private fun String.calls(vararg functions: String) =
+/** Whether a script calls any of these [functions], as far as can be told without running it. */
+internal fun String.calls(vararg functions: String) =
     Regex("\\b(${functions.joinToString("|")})\\s*\\(").containsMatchIn(this)
 
 enum class Change { NONE, ADDED, REMOVED }

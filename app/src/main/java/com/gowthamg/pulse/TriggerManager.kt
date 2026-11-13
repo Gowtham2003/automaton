@@ -1003,6 +1003,8 @@ class TriggerManager(
     function notify(title, body)  { __send('notify', { title: String(title), body: String(body) }); }
     function alarm(title = 'Alarm', body = '') { __send('alarm', { title: String(title), body: String(body) }); }
     function setVolume(percent, stream = 'media') { __send('setVolume', { percent: Number(percent), stream: String(stream) }); }
+    function setSoundMode(mode)   { __send('setSoundMode', { mode: String(mode) }); }
+    function setDoNotDisturb(on = true) { __send('setDoNotDisturb', { on: Boolean(on) }); }
     function torch(on = true)     { __send('torch', { on: Boolean(on) }); }
     function copyText(text)       { __send('copyText', { text: String(text) }); }
     function openUrl(url)         { __send('openUrl', { url: String(url) }); }

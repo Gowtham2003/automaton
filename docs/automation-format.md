@@ -137,7 +137,7 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | `network` | list of hosts, or `"setting:<key>"` | `fetch` to those hosts |
 | `notify` | `true` | `notify()` and `ask()` |
 | `deviceInfo` | `true` | `getDeviceInfo()` |
-| `sound` | `true` | `alarm()`, `speak()` and `setVolume()` |
+| `sound` | `true` | `alarm()`, `speak()`, `setVolume()`, `setSoundMode()` and `setDoNotDisturb()` |
 | `open` | `true` | `openUrl()` and `openApp()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
 | `clipboard` | `true` | `copyText()` |
 | `readNotifications` | `true` | What the notification that started the script says, in `context.data`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, `context.data` is empty |

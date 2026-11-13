@@ -111,6 +111,8 @@ class PluginUpdateTest {
         assertEquals(Permissions(), suggestPermissions("console.log('hi')"))
         assertEquals(Permissions(notify = true), suggestPermissions("if (await ask('Ready?') === 'Yes') toast('Go')"))
         assertEquals(Permissions(sound = true), suggestPermissions("await speak('hi')"))
+        assertEquals(Permissions(sound = true), suggestPermissions("setDoNotDisturb(true)"))
+        assertEquals(Permissions(sound = true), suggestPermissions("setSoundMode('vibrate')"))
         assertEquals(Permissions(open = true, clipboard = true), suggestPermissions("copyText('a'); openApp('Clock')"))
     }
 
