@@ -27,6 +27,15 @@ class StorageStore(private val context: Context, owner: String) {
         }
     }
 
+    suspend fun getAll(): Map<String, String> {
+        val obj = context.storageDataStore.data.first()[dataKey].toJsonObject()
+        return obj.keys().asSequence().associateWith { obj.getString(it) }
+    }
+
+    suspend fun replaceAll(values: Map<String, String>) {
+        context.storageDataStore.edit { it[dataKey] = JSONObject(values).toString() }
+    }
+
     suspend fun clear() {
         context.storageDataStore.edit { it.remove(dataKey) }
     }

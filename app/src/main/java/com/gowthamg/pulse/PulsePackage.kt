@@ -119,14 +119,16 @@ class PulsePackage(
             return out.toByteArray().also { read(it.inputStream()) }
         }
 
-        fun readLimited(input: InputStream): ByteArray {
+        fun readLimited(input: InputStream, maxBytes: Int = MAX_BYTES, what: String = "package"): ByteArray {
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) return out.toByteArray()
                 out.write(buffer, 0, count)
-                if (out.size() > MAX_BYTES) throw InvalidPackageException("The package is larger than 1 MB")
+                if (out.size() > maxBytes) {
+                    throw InvalidPackageException("The $what is larger than ${maxBytes / (1024 * 1024)} MB")
+                }
             }
         }
 

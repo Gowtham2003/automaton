@@ -187,6 +187,24 @@ class TriggerManager(
         }
     }
 
+    suspend fun createBackup(): Backup {
+        loading.join()
+        val saved = automations.toList()
+        val storage = saved.associate { it.id to StorageStore(context, it.id).getAll() }.filterValues { it.isNotEmpty() }
+        return Backup(System.currentTimeMillis(), saved, storage)
+    }
+
+    /** Adds the automations in [backup], replacing those that are already here. Others stay as they are. */
+    suspend fun restore(backup: Backup) {
+        loading.join()
+        backup.automations.forEach { saved ->
+            val restored = saved.restoredOver(automations.replacedBy(saved))
+            // First, since a trigger may run it as soon as it is added
+            StorageStore(context, restored.id).replaceAll(backup.storage[saved.id].orEmpty())
+            save(restored)
+        }
+    }
+
     /** Works for disabled automations too. */
     fun runNow(automation: Automation) = fireAutomation(automation, EVENT_MANUAL, JSONObject())
 

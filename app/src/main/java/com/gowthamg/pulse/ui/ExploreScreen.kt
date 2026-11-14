@@ -50,7 +50,8 @@ fun ExploreScreen(
     installedVersions: Map<String, Int>,
     onOpen: (PulsePackage) -> Unit,
     /** A package was read and is ready as [PluginImport.pending]. */
-    onImported: () -> Unit
+    onImported: () -> Unit,
+    onBackup: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -116,6 +117,13 @@ fun ExploreScreen(
                         FilledTonalButton(onClick = { showLink = true }, enabled = !isImporting) { Text("Use a link") }
                     }
                     if (isImporting) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+            item(key = "backup") {
+                Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle("Your automations")
+                    SecondaryText("Save them all to a file, or bring them back on another phone.")
+                    FilledTonalButton(onClick = onBackup) { Text("Back up or restore") }
                 }
             }
         }

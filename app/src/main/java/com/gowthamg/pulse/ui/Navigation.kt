@@ -29,6 +29,9 @@ data object ActivityRoute : NavKey
 data object PlaygroundRoute : NavKey
 
 @Serializable
+data object BackupRoute : NavKey
+
+@Serializable
 data class AutomationRoute(val id: String) : NavKey
 
 /**

@@ -53,7 +53,8 @@ fun AutomationsScreen(
     onOpen: (Automation) -> Unit,
     onNewAutomation: () -> Unit,
     onOpenPlayground: () -> Unit,
-    onBrowsePlugins: () -> Unit
+    onBrowsePlugins: () -> Unit,
+    onRestore: () -> Unit
 ) {
     val automations = triggerManager.automations
     val neededAccess = automations.neededAccess(missingAccess)
@@ -69,6 +70,7 @@ fun AutomationsScreen(
                 Modifier.padding(innerPadding)
             ) {
                 Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
+                TextButton(onClick = onRestore) { Text("Restore a backup") }
             }
         } else {
             LazyColumn(

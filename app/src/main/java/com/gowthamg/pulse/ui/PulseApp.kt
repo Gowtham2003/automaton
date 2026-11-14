@@ -98,7 +98,8 @@ fun PulseApp(
                         onOpen = { navigator.open(AutomationRoute(it.id)) },
                         onNewAutomation = { navigator.open(EditAutomationRoute(null)) },
                         onOpenPlayground = { navigator.open(PlaygroundRoute) },
-                        onBrowsePlugins = { navigator.openInTab(ExploreRoute) }
+                        onBrowsePlugins = { navigator.openInTab(ExploreRoute) },
+                        onRestore = { navigator.open(BackupRoute) }
                     )
                 }
                 entry<ExploreRoute> {
@@ -107,7 +108,8 @@ fun PulseApp(
                         installedVersions = triggerManager.automations.mapNotNull { it.plugin }
                             .associate { it.id to it.version },
                         onOpen = { navigator.open(PluginRoute(it.info.id)) },
-                        onImported = { navigator.open(ImportRoute(System.currentTimeMillis())) }
+                        onImported = { navigator.open(ImportRoute(System.currentTimeMillis())) },
+                        onBackup = { navigator.open(BackupRoute) }
                     )
                 }
                 entry<PluginRoute> { route ->
@@ -204,6 +206,16 @@ fun PulseApp(
                             } else {
                                 navigator.goBack()
                             }
+                        },
+                        onBack = navigator::goBack
+                    )
+                }
+                entry<BackupRoute> {
+                    BackupScreen(
+                        triggerManager = triggerManager,
+                        onRestored = {
+                            navigator.goBack()
+                            navigator.openInTab(AutomationsRoute)
                         },
                         onBack = navigator::goBack
                     )
