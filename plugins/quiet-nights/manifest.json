@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.pulse.quiet-nights",
+  "name": "Quiet nights",
+  "description": "Silences the phone at bedtime and turns the sound back on in the morning. Change its two times to suit you: a time between 5 PM and 5 AM silences the phone, any other time ends the silence. Needs Do Not Disturb access, which Pulse helps you allow.",
+  "version": 1,
+  "author": "Pulse",
+  "triggers": [
+    { "type": "dailyTime", "hour": 22, "minute": 0 },
+    { "type": "dailyTime", "hour": 7, "minute": 0 }
+  ],
+  "permissions": { "sound": true },
+  "settings": [
+    { "key": "mode", "type": "choice", "label": "At night", "options": ["Do Not Disturb", "Vibrate", "Silent"], "default": "Do Not Disturb" }
+  ]
+}
