@@ -80,6 +80,7 @@ object AutomationJson {
                                                .put("exact", exact)
         is Trigger.Interval     -> JSONObject().put("type", "Interval")
                                                .put("minutes", minutes)
+        is Trigger.PhoneStart   -> JSONObject().put("type", "PhoneStart")
         is Trigger.BatteryLevel -> JSONObject().put("type", "BatteryLevel")
                                                .put("threshold", threshold)
                                                .put("condition", condition.name)
@@ -144,6 +145,7 @@ object AutomationJson {
         "Wifi"          -> Trigger.Wifi(getString("ssid"), getBoolean("connected"))
         "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"), optBoolean("exact"))
         "Interval"      -> Trigger.Interval(getInt("minutes"))
+        "PhoneStart"    -> Trigger.PhoneStart
         "BatteryLevel"  -> Trigger.BatteryLevel(
             threshold = getInt("threshold"),
             condition = runCatching { BatteryCondition.valueOf(getString("condition")) }

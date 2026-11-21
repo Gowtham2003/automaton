@@ -140,6 +140,8 @@ val SCRIPT_EXAMPLES = listOf(
             notify('Shared to Pulse', data.url || data.text);
         } else if (event === 'nfc') {
             toast('Tag: ' + data.tag);
+        } else if (event === 'start') {
+            notify('Welcome back', 'The phone has started');
         } else if (event === 'notification') {
             console.log(data.app + ': ' + data.title);
         } else if ('type' in data) {
@@ -204,10 +206,10 @@ private val FUNCTIONS = listOf(
 )
 
 private val CONTEXT_VALUES = listOf(
-    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, \"share\" for something shared to Pulse, \"nfc\" for an NFC tag, and \"notification\" for one from another app."),
+    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, \"share\" for something shared to Pulse, \"nfc\" for an NFC tag, \"start\" after the phone started, and \"notification\" for one from another app."),
     HelpEntry(
         "context.data",
-        "Details from the trigger, empty for \"manual\":\n" +
+        "Details from the trigger, empty for \"manual\" and \"start\":\n" +
             "• Shared to Pulse: text, url (the first link in the text, or empty), title (often empty)\n" +
             "• Network: type, connected\n" +
             "• Wi-Fi: ssid (the name you entered, empty for any network), connected\n" +

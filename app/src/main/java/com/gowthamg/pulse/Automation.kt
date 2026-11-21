@@ -54,6 +54,12 @@ sealed class Trigger {
         override val typeName    = "Repeat"
     }
 
+    /** After the phone was turned on or restarted and unlocked for the first time, since nothing can be read before. */
+    object PhoneStart : Trigger() {
+        override val displayName = "start"
+        override val typeName    = "Phone starts"
+    }
+
     data class BatteryLevel(val threshold: Int, val condition: BatteryCondition) : Trigger() {
         override val displayName = "Battery ${condition.label} $threshold%"
         override val typeName    = "Battery level"
@@ -117,6 +123,7 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.Wifi("", connected = true),
     Trigger.DailyTime(8, 0),
     Trigger.Interval(60),
+    Trigger.PhoneStart,
     Trigger.BatteryLevel(20, BatteryCondition.BELOW),
     Trigger.Charger(connected = true),
     Trigger.Headphones(connected = true),

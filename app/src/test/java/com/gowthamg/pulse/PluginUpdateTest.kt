@@ -67,7 +67,8 @@ class PluginUpdateTest {
 
     @Test fun exportedPackageCanBeReadAgainWithoutTheUsersValues() {
         val triggers = listOf(
-            Trigger.NetworkChange, Trigger.DailyTime(7, 5), Trigger.DailyTime(9, 0, exact = true), Trigger.BatteryLevel(20, BatteryCondition.BELOW)
+            Trigger.NetworkChange, Trigger.DailyTime(7, 5), Trigger.DailyTime(9, 0, exact = true), Trigger.BatteryLevel(20, BatteryCondition.BELOW),
+            Trigger.PhoneStart
         )
         val threshold = Setting("threshold", SettingType.NUMBER, "Threshold", 50.0)
         val own = installed.copy(plugin = null, triggers = triggers, settings = listOf(city, token, threshold))

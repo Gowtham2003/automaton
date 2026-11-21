@@ -81,8 +81,12 @@ class AutomationService : Service() {
             ACTION_ANSWER -> if (!questions.answer(intent) && intent.hasExtra(Questions.EXTRA_ANSWER)) {
                 Toast.makeText(this, "The automation is no longer waiting for an answer", Toast.LENGTH_SHORT).show()
             }
-            // No-op on a freshly created service, which schedules its alarms once loaded
+            // syncAlarms is a no-op on a freshly created service, which schedules its alarms once loaded
             ACTION_RESYNC_ALARMS -> triggerManager.syncAlarms()
+            ACTION_PHONE_STARTED -> {
+                triggerManager.syncAlarms()
+                triggerManager.phoneStarted()
+            }
         }
         return START_STICKY
     }
@@ -175,6 +179,7 @@ class AutomationService : Service() {
     companion object {
         const val ACTION_FIRE_DAILY_TIME = "com.gowthamg.pulse.ACTION_FIRE_DAILY_TIME"
         const val ACTION_RESYNC_ALARMS   = "com.gowthamg.pulse.ACTION_RESYNC_ALARMS"
+        const val ACTION_PHONE_STARTED   = "com.gowthamg.pulse.ACTION_PHONE_STARTED"
         const val ACTION_RUN             = "com.gowthamg.pulse.ACTION_RUN"
         const val ACTION_RUN_SHARED      = "com.gowthamg.pulse.ACTION_RUN_SHARED"
         const val ACTION_TAG             = "com.gowthamg.pulse.ACTION_TAG"

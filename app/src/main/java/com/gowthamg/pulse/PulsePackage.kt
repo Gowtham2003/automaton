@@ -233,6 +233,7 @@ class PulsePackage(
                 JSONObject().put("type", "dailyTime").put("hour", trigger.hour).put("minute", trigger.minute)
                     .apply { if (trigger.exact) put("exact", true) }
             is Trigger.Interval -> JSONObject().put("type", "interval").put("minutes", trigger.minutes)
+            is Trigger.PhoneStart -> JSONObject().put("type", "start")
             is Trigger.BatteryLevel -> JSONObject().put("type", "battery")
                 .put("condition", trigger.condition.label)
                 .put("threshold", trigger.threshold)
@@ -256,6 +257,7 @@ class PulsePackage(
                 exact = json.has("exact") && json.requireBoolean("exact")
             )
             "interval" -> Trigger.Interval(json.requireInt("minutes"))
+            "start" -> Trigger.PhoneStart
             "battery" ->
                 Trigger.BatteryLevel(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
             "charger" -> Trigger.Charger(json.requireBoolean("connected"))

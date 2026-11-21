@@ -15,7 +15,7 @@ class BackupTest {
 
     private val own = Automation(
         id = "own", name = "Desk", script = "log()",
-        triggers = listOf(Trigger.Nfc("04A1", "Desk"), Trigger.AppNotification("com.chat", "Priya")),
+        triggers = listOf(Trigger.Nfc("04A1", "Desk"), Trigger.AppNotification("com.chat", "Priya"), Trigger.PhoneStart),
         conditions = Condition.Group(conditions = listOf(Condition.Wifi("Home", connected = true)))
     )
     private val plugin = Automation(

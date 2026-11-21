@@ -93,6 +93,7 @@ A package can come from anyone, so Pulse:
 | `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `ssid` (empty for any network), `connected` |
 | `dailyTime` | `hour`, `minute`, optional `exact` (`true` to run on time on phones that delay alarms; Android then shows it as the user's next alarm) | `hour`, `minute` |
 | `interval` | `minutes`: 15, 30, 60, 120, 180, 240, 360, 480 or 720. Counted from midnight, so 30 runs at :00 and :30 | `minutes` |
+| `start` | none. Runs after the phone was turned on or restarted, once the user has unlocked it; `context.event` is `"start"` | empty |
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
 | `charger` | `connected` (`true` when plugged in, `false` when unplugged) | `connected`, `level` |
 | `headphones` | `connected`. Wired, USB or Bluetooth, including Bluetooth speakers and cars | `connected` |

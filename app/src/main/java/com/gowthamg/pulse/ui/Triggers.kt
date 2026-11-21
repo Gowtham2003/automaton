@@ -33,6 +33,7 @@ private val Trigger.icon: ImageVector
         is Trigger.Wifi -> PulseIcons.Router
         is Trigger.DailyTime -> PulseIcons.Clock
         is Trigger.Interval -> PulseIcons.Repeat
+        is Trigger.PhoneStart -> PulseIcons.Power
         is Trigger.BatteryLevel -> PulseIcons.Battery
         is Trigger.Charger -> PulseIcons.Plug
         is Trigger.Headphones -> PulseIcons.Headphones
@@ -50,6 +51,7 @@ internal val Trigger.colors: TriggerColors
             is Trigger.Wifi -> it.wifi
             is Trigger.DailyTime -> it.time
             is Trigger.Interval -> it.repeat
+            is Trigger.PhoneStart -> it.start
             is Trigger.BatteryLevel -> it.battery
             is Trigger.Charger -> it.charger
             is Trigger.Headphones -> it.headphones
@@ -106,6 +108,7 @@ internal fun Trigger.sentence(): String = when (this) {
     is Trigger.Wifi -> if (connected) "When connected to $network" else "When disconnected from $network"
     is Trigger.DailyTime -> "Every day at ${timeOfDay(hour, minute)}"
     is Trigger.Interval -> displayName
+    is Trigger.PhoneStart -> "When the phone starts"
     is Trigger.BatteryLevel -> "When the battery is ${condition.label} $threshold%"
     is Trigger.Charger -> if (connected) "When the charger is connected" else "When the charger is disconnected"
     is Trigger.Headphones -> if (connected) "When headphones are connected" else "When headphones are disconnected"

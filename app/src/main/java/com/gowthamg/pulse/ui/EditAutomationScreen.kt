@@ -343,6 +343,8 @@ private fun TriggerEditor(
                 is Trigger.Wifi -> WifiFields(trigger) { draft.trigger = it }
                 is Trigger.DailyTime -> DailyTimeField(trigger) { draft.trigger = it }
                 is Trigger.Interval -> IntervalField(trigger) { draft.trigger = it }
+                is Trigger.PhoneStart ->
+                    SecondaryText("After the phone is turned on or restarted, and you unlock it for the first time.")
                 is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.trigger = it }
                 is Trigger.Charger -> ChargerField(trigger) { draft.trigger = it }
                 is Trigger.Headphones -> {

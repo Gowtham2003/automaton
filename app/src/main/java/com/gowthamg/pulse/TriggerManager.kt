@@ -241,6 +241,14 @@ class TriggerManager(
         }
     }
 
+    /** Call once after the phone started. */
+    fun phoneStarted() {
+        launchAwake(LOAD_WAKE_MS) {
+            loading.join()
+            fireAll(Trigger.PhoneStart, JSONObject())
+        }
+    }
+
     /** The service may have just been created and not finished loading, so this falls back to the store. */
     private suspend fun find(id: String): Automation? =
         automations.firstOrNull { it.id == id } ?: store.load().firstOrNull { it.id == id }
