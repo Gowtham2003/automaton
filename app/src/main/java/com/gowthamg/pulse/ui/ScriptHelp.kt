@@ -258,7 +258,7 @@ fun ScriptExamplesSheet(onSelect: (ScriptExample) -> Unit, onDismiss: () -> Unit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScriptSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ScriptSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     // With a half-open state, Back would shrink the sheet before closing it
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(

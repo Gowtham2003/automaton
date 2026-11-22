@@ -204,6 +204,7 @@ fun AutomationScreen(
             SectionTitle("Runs when")
             TriggerRows(automation.triggers)
             ConditionSection(automation.conditions)
+            automation.actions?.let { ActionSection(it) }
 
             TileSection(automation.tileSlot, hasFreeTile, onAddTile, onRemoveTile)
 

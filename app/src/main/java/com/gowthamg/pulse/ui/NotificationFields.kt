@@ -63,6 +63,7 @@ internal fun NotificationFields(
 
     if (isChoosing) {
         AppDialog(
+            allowAny = true,
             onChoose = { isChoosing = false; onChange(trigger.copy(app = it)) },
             onDismiss = { isChoosing = false }
         )
@@ -76,8 +77,9 @@ internal fun appName(packageName: String): String {
     return remember(packageName) { context.appLabel(packageName) ?: packageName }
 }
 
+/** With [allowAny], the package name can be empty for any app. */
 @Composable
-private fun AppDialog(onChoose: (packageName: String) -> Unit, onDismiss: () -> Unit) {
+internal fun AppDialog(allowAny: Boolean, onChoose: (packageName: String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val apps by produceState<List<Pair<String, String>>?>(null) {
         value = withContext(Dispatchers.IO) { context.launcherApps() }
@@ -99,7 +101,7 @@ private fun AppDialog(onChoose: (packageName: String) -> Unit, onDismiss: () -> 
                 val found = apps?.filter { (_, name) -> name.contains(search.trim(), ignoreCase = true) }
                 if (found == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    if (search.isBlank()) item { AppRow("Any app") { onChoose("") } }
+                    if (allowAny && search.isBlank()) item { AppRow("Any app") { onChoose("") } }
                     items(found.orEmpty(), key = { it.first }) { (packageName, name) ->
                         AppRow(name) { onChoose(packageName) }
                     }

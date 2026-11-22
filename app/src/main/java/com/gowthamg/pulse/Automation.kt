@@ -151,7 +151,9 @@ data class Automation(
     /** The Quick Settings tile that runs this, from [Tiles.SLOTS], or null. No two automations share one. */
     val tileSlot: Int? = null,
     /** Checked when a trigger fires, but not when the user starts it. */
-    val conditions: Condition.Group = NO_CONDITIONS
+    val conditions: Condition.Group = NO_CONDITIONS,
+    /** What [script] was made from, or null if it was written as code. Set both together, with [toScript]. */
+    val actions: List<Action>? = null
 ) {
     /** Whether it can be chosen for text shared to Pulse. */
     val takesShares get() = enabled && Trigger.Share in triggers

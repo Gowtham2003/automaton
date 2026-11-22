@@ -71,13 +71,16 @@ import com.gowthamg.pulse.TRIGGER_TYPES
 import com.gowthamg.pulse.Trigger
 import com.gowthamg.pulse.cleaned
 import com.gowthamg.pulse.nextIntervalOccurrence
+import com.gowthamg.pulse.problem
+import com.gowthamg.pulse.toScript
 import kotlin.math.roundToInt
 
 const val DEFAULT_AUTOMATION_SCRIPT =
     "// context.event  — trigger name\n// context.data   — trigger payload\ntoast(context.event);"
 
 /**
- * The form for a new automation (null), which starts with [newScript], or an existing one.
+ * The form for a new automation (null) or an existing one. A new one is made of actions, or of code if
+ * there is a [newScript].
  * A plugin's script can't be edited. [isSetup] is for one that was just installed: saving also
  * turns it on. [onSave] must also close the screen.
  */
@@ -85,7 +88,7 @@ const val DEFAULT_AUTOMATION_SCRIPT =
 @Composable
 fun EditAutomationScreen(
     automation: Automation?,
-    newScript: String,
+    newScript: String?,
     isSetup: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
@@ -100,7 +103,15 @@ fun EditAutomationScreen(
     }
 
     var name by rememberSaveable { mutableStateOf(automation?.name.orEmpty()) }
-    var script by rememberSaveable { mutableStateOf(automation?.script ?: newScript) }
+    val initialScript = automation?.script ?: newScript.orEmpty()
+    var script by rememberSaveable { mutableStateOf(initialScript) }
+    // Someone else's script stays code, so that it also stays restricted
+    val canUseActions = automation?.permissions == null
+    val initialUsesActions = if (automation == null) newScript == null else automation.actions != null
+    val initialActions = automation?.actions.orEmpty()
+    var usesActions by rememberSaveable { mutableStateOf(initialUsesActions) }
+    var actions by rememberSaveable(stateSaver = ActionsSaver) { mutableStateOf(initialActions) }
+    var showReplaceCode by remember { mutableStateOf(false) }
     val triggers = rememberSaveable(saver = TriggerDraftsSaver) {
         initialTriggers.map { TriggerDraft(it) }.toMutableStateList()
     }
@@ -128,7 +139,8 @@ fun EditAutomationScreen(
         it is Trigger.Nfc && it.tagId.isEmpty() || it is Trigger.AppNotification && !it.isChosen
     }
     val isChanged = name != automation?.name.orEmpty() ||
-        script != (automation?.script ?: newScript) ||
+        usesActions != initialUsesActions ||
+        (if (usesActions) actions != initialActions else script != initialScript) ||
         chosenTriggers != initialTriggers || conditions.cleaned() != initialConditions || inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
 
     val problems = settings.mapNotNull { setting ->
@@ -142,21 +154,25 @@ fun EditAutomationScreen(
     }.toMap()
 
     fun save() {
-        if (name.isBlank() || isUnfinished || problems.isNotEmpty()) {
+        val actionsUnfinished = usesActions && (actions.problem() != null || actions.any { it.problem() != null })
+        if (name.isBlank() || isUnfinished || actionsUnfinished || problems.isNotEmpty()) {
             showProblems = true
             return
         }
         val values = settings.filter { it.type != SettingType.SECRET }
             .mapNotNull { setting -> setting.valueOf(inputs[setting.key].orEmpty())?.let { setting.key to it } }.toMap()
+        val savedActions = if (usesActions) actions.cleaned() else null
+        val savedScript = savedActions?.toScript() ?: script
         val savedSecrets = automation?.settingValues.orEmpty().filterKeys { key ->
             settings.any { it.key == key && it.type == SettingType.SECRET }
         }
         onSave(
-            (automation ?: Automation(name = name, triggers = chosenTriggers, script = script)).copy(
+            (automation ?: Automation(name = name, triggers = chosenTriggers, script = savedScript)).copy(
                 name = name.trim(),
                 triggers = chosenTriggers,
                 conditions = conditions.cleaned(),
-                script = script,
+                script = savedScript,
+                actions = savedActions,
                 enabled = isSetup || automation?.enabled ?: true,
                 settingValues = values + savedSecrets
             ),
@@ -164,11 +180,33 @@ fun EditAutomationScreen(
         )
     }
 
+    fun switchToCode() {
+        if (actions.isNotEmpty()) script = actions.cleaned().toScript()
+        else if (script.isBlank()) script = DEFAULT_AUTOMATION_SCRIPT
+        usesActions = false
+    }
+
+    fun switchToActions() {
+        val isOwnCode = script.isNotBlank() && script != DEFAULT_AUTOMATION_SCRIPT && script != actions.cleaned().toScript()
+        if (isOwnCode) showReplaceCode = true else usesActions = true
+    }
+
     fun leave() {
         if (isChanged) showDiscard = true else onBack()
     }
 
     if (showHelp) ScriptHelpSheet(onDismiss = { showHelp = false })
+    if (showReplaceCode) {
+        AlertDialog(
+            onDismissRequest = { showReplaceCode = false },
+            title = { Text("Replace your code?") },
+            text = { Text("Pulse can't turn code into actions. If you switch, saving replaces the code with your actions.") },
+            confirmButton = {
+                TextButton(onClick = { showReplaceCode = false; usesActions = true }) { Text("Use actions") }
+            },
+            dismissButton = { TextButton(onClick = { showReplaceCode = false }) { Text("Keep code") } }
+        )
+    }
     BackHandler(enabled = isChanged) { showDiscard = true }
     if (showDiscard) {
         AlertDialog(
@@ -253,17 +291,35 @@ fun EditAutomationScreen(
                     verticalAlignment = Alignment.Bottom,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    SectionTitle("Script")
-                    TextButton(onClick = { showHelp = true }) { Text("Script help") }
+                    SectionTitle(if (canUseActions) "Then" else "Script")
+                    if (!usesActions) TextButton(onClick = { showHelp = true }) { Text("Script help") }
                 }
-                OutlinedTextField(
-                    value = script,
-                    onValueChange = { script = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 240.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-                )
+                if (canUseActions) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = usesActions,
+                            onClick = { if (!usesActions) switchToActions() },
+                            label = { Text("Choose actions") }
+                        )
+                        FilterChip(
+                            selected = !usesActions,
+                            onClick = { if (usesActions) switchToCode() },
+                            label = { Text("Write code") }
+                        )
+                    }
+                }
+                if (usesActions) {
+                    ActionsEditor(actions, chosenTriggers, showProblems, onChange = { actions = it })
+                } else {
+                    OutlinedTextField(
+                        value = script,
+                        onValueChange = { script = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 240.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                    )
+                }
             }
         }
     }

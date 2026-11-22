@@ -1,0 +1,59 @@
+package com.gowthamg.pulse
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Runs what [toScript] writes in the real sandbox, but only actions that change nothing on the phone. */
+@RunWith(AndroidJUnit4::class)
+class ActionScriptTest {
+
+    private fun run(script: String, data: JSONObject = JSONObject()): String = runBlocking {
+        withContext(Dispatchers.Main) {
+            val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+            val manager = TriggerManager(InstrumentationRegistry.getInstrumentation().targetContext, scope)
+            try {
+                val context = JSONObject().put("event", "test").put("data", data).put("settings", JSONObject())
+                manager.runScript(script, context).joinToString("\n") { it.text }
+            } finally {
+                manager.close()
+                scope.cancel()
+            }
+        }
+    }
+
+    @Test
+    fun everyActionIsValidJavaScript() {
+        val actions = listOf(
+            Action.Notify("{battery}%", "a"), Action.Alarm("a", ""), Action.Speak("a"), Action.Ask("a"),
+            Action.ShowOnWidget(""), Action.SetSound(SoundMode.SILENT), Action.DoNotDisturb(true),
+            Action.SetVolume(VolumeType.RING, 40), Action.Torch(true), Action.Vibrate, Action.OpenApp("a"),
+            Action.OpenLink("https://example.com/{text}"), Action.CopyText("{link}"), Action.Wait(5)
+        )
+        // Defined but never called
+        assertEquals("ok", run("const all = async () => {\n${actions.toScript()}\n};\nconsole.log('ok');"))
+    }
+
+    @Test
+    fun textArrivesExactlyAsWritten() {
+        val text = "it's \"quoted\" \\ \${x} ` \\n\nnext\u2028line 😀 {other}"
+        // showOnWidget only prints its text when there is no widget, as in the Playground
+        assertEquals("On the widget: $text", run(listOf(Action.ShowOnWidget(text)).toScript()))
+    }
+
+    @Test
+    fun placeholdersComeFromTheTriggerOrAreEmpty() {
+        val script = listOf(Action.ShowOnWidget("{app}: {text}")).toScript()
+        assertEquals("On the widget: Mail: Hi", run(script, JSONObject().put("app", "Mail").put("text", "Hi")))
+        assertEquals("On the widget: : ", run(script))
+    }
+}

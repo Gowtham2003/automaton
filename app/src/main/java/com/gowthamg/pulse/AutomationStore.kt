@@ -50,6 +50,7 @@ object AutomationJson {
         .put("triggers", JSONArray(triggers.map { it.toJson() }))
         .put("conditions", ConditionJson.encode(conditions))
         .put("script", script)
+        .putOpt("actions", actions?.let { ActionJson.encode(it) })
         .put("enabled", enabled)
         .putOpt("permissions", permissions?.toJson())
         .put("settings", JSONArray(settings.map { it.toJson() }))
@@ -101,11 +102,14 @@ object AutomationJson {
     }
 
     private fun JSONObject.toAutomation(): Automation? = runCatching {
+        // With actions this version doesn't know, the saved script still works as code
+        val actions = optJSONArray("actions")?.let { runCatching { ActionJson.decode(it) }.getOrNull() }
         Automation(
             id       = getString("id"),
             name     = getString("name"),
             triggers = triggerObjects().map { it.toTrigger() ?: return null },
-            script   = getString("script"),
+            script   = actions?.toScript() ?: getString("script"),
+            actions  = actions,
             enabled  = optBoolean("enabled", true),
             // Unreadable permissions must drop the automation, not leave it unrestricted
             permissions = if (has("permissions")) Permissions.fromJson(getJSONObject("permissions")) else null,

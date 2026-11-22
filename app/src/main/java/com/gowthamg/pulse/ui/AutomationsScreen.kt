@@ -66,7 +66,7 @@ fun AutomationsScreen(
         if (automations.isEmpty()) {
             EmptyMessage(
                 "No automations yet",
-                "Install a ready-made one, or tap Add to write your own.",
+                "Install a ready-made one, or tap Add to make your own.",
                 Modifier.padding(innerPadding)
             ) {
                 Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
@@ -102,7 +102,8 @@ private fun AddButton(onBrowsePlugins: () -> Unit, onNewAutomation: () -> Unit, 
     Box {
         ExtendedFloatingActionButton(
             onClick = { expanded = true },
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            // The button hides its text from screen readers
+            icon = { Icon(Icons.Filled.Add, contentDescription = "Add") },
             text = { Text("Add", style = MaterialTheme.typography.titleMedium) },
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer
@@ -114,7 +115,7 @@ private fun AddButton(onBrowsePlugins: () -> Unit, onNewAutomation: () -> Unit, 
                 onClick = { expanded = false; onBrowsePlugins() }
             )
             DropdownMenuItem(
-                text = { Text("Write an automation") },
+                text = { Text("Make an automation") },
                 leadingIcon = { Icon(PulseIcons.Bolt, contentDescription = null) },
                 onClick = { expanded = false; onNewAutomation() }
             )

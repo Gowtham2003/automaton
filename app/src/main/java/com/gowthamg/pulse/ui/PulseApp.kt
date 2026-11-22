@@ -195,7 +195,7 @@ fun PulseApp(
                     if (route.id != null && automation == null) return@entry  // still loading
                     EditAutomationScreen(
                         automation = automation,
-                        newScript = if (route.fromPlayground) playgroundCode else DEFAULT_AUTOMATION_SCRIPT,
+                        newScript = if (route.fromPlayground) playgroundCode else null,
                         isSetup = route.isSetup,
                         missingAccess = missingAccess,
                         onAllow = onAllow,

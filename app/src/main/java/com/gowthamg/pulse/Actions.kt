@@ -1,0 +1,223 @@
+package com.gowthamg.pulse
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * One step of an automation made without code. [toScript] turns a list of them into its script.
+ * Texts can contain a [Placeholder].
+ */
+sealed class Action {
+    data class Notify(val title: String, val text: String) : Action()
+    data class Alarm(val title: String, val text: String) : Action()
+    data class Speak(val text: String) : Action()
+
+    /** What comes after it only happens if the user answers yes. */
+    data class Ask(val question: String) : Action()
+
+    /** An empty [text] removes what is shown. */
+    data class ShowOnWidget(val text: String) : Action()
+
+    data class SetSound(val mode: SoundMode) : Action()
+    data class DoNotDisturb(val on: Boolean) : Action()
+    data class SetVolume(val type: VolumeType, val percent: Int) : Action()
+    data class Torch(val on: Boolean) : Action()
+    object Vibrate : Action()
+
+    /** [app] is a package name, empty until one is chosen. */
+    data class OpenApp(val app: String) : Action()
+    data class OpenLink(val url: String) : Action()
+    data class CopyText(val text: String) : Action()
+    data class Wait(val seconds: Int) : Action()
+}
+
+/** The names are what `setSoundMode` takes, in capitals. */
+enum class SoundMode { SILENT, VIBRATE, NORMAL }
+
+/** The names are what `setVolume` takes, in capitals. */
+enum class VolumeType { MEDIA, RING, NOTIFICATION, ALARM }
+
+/** The user writes it as its [key] in braces, and the run fills in [code]. */
+enum class Placeholder(val label: String, internal val code: String) {
+    BATTERY("Battery level (0 to 100)", "info.battery"),
+    APP("App that sent it", "(context.data.app || '')"),
+    TITLE("Notification title", "(context.data.title || '')"),
+    TEXT("Text", "(context.data.text || '')"),
+    LINK("Link", "(context.data.url || '')");
+
+    val key = "{${name.lowercase()}}"
+
+    companion object {
+        /** Those that at least one of these [triggers] has a value for. */
+        fun offeredFor(triggers: List<Trigger>): List<Placeholder> = entries.filter { placeholder ->
+            when (placeholder) {
+                BATTERY -> true
+                APP, TITLE -> triggers.any { it is Trigger.AppNotification }
+                TEXT -> triggers.any { it is Trigger.AppNotification || it is Trigger.Share }
+                LINK -> Trigger.Share in triggers
+            }
+        }
+    }
+}
+
+/** In seconds. */
+val WAITS = listOf(5, 10, 30, 60, 120, 180)
+
+/** Leaves the rest of a script's 5 minutes for the other actions. */
+private const val MAX_WAIT_SECONDS = 240
+
+/** What has to be filled in or corrected before this can be saved, or null. */
+fun Action.problem(): String? = when (this) {
+    is Action.Notify -> "Enter a title".takeIf { title.isBlank() }
+    is Action.Alarm -> "Enter a title".takeIf { title.isBlank() }
+    is Action.Speak -> "Enter what to say".takeIf { text.isBlank() }
+    is Action.Ask -> "Enter a question".takeIf { question.isBlank() }
+    is Action.CopyText -> "Enter what to copy".takeIf { text.isBlank() }
+    is Action.OpenApp -> "Choose an app".takeIf { app.isEmpty() }
+    is Action.OpenLink -> when {
+        url.isBlank() -> "Enter a link"
+        // Only known when it runs
+        startsWithPlaceholder(url) -> null
+        runCatching { linkScheme(withScheme(url)) }.isFailure -> "Pulse can't open this kind of link"
+        else -> null
+    }
+    is Action.ShowOnWidget, is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch,
+    is Action.Vibrate, is Action.Wait -> null
+}
+
+/** What is wrong with the list itself, or null. */
+fun List<Action>.problem(): String? = when {
+    isEmpty() -> "Add at least one action"
+    last() is Action.Ask -> "Add what to do after you tap Yes"
+    filterIsInstance<Action.Wait>().sumOf { it.seconds } > MAX_WAIT_SECONDS ->
+        "All waits together can take at most ${MAX_WAIT_SECONDS / 60} minutes"
+    else -> null
+}
+
+/** With what the user left out of links. */
+fun List<Action>.cleaned(): List<Action> = map { action ->
+    if (action is Action.OpenLink && action.url.isNotBlank() && !startsWithPlaceholder(action.url)) {
+        Action.OpenLink(withScheme(action.url))
+    } else action
+}
+
+private fun startsWithPlaceholder(text: String) = Placeholder.entries.any { text.trim().startsWith(it.key) }
+
+/** A name with a dot before the colon is a website and its port. */
+private fun withScheme(url: String): String =
+    url.trim().let { if (Regex("[A-Za-z][A-Za-z0-9+-]*:.*").matches(it)) it else "https://$it" }
+
+/** The script that does these in order. It is shown to the user, so keep it readable. */
+fun List<Action>.toScript(): String {
+    val lines = map { it.toCode() }
+    val usesInfo = lines.any { it.usesInfo }
+    return (listOfNotNull("const info = await getDeviceInfo();".takeIf { usesInfo }) + lines.map { it.code })
+        .joinToString("\n")
+}
+
+private class Code(val code: String, val usesInfo: Boolean)
+
+private fun Action.toCode(): Code {
+    var usesInfo = false
+    fun text(text: String, isLink: Boolean = false): String {
+        if (Placeholder.BATTERY.key in text) usesInfo = true
+        return textCode(text, isLink)
+    }
+    val code = when (this) {
+        is Action.Notify -> "notify(${text(title)}, ${text(text)});"
+        is Action.Alarm -> "alarm(${text(title)}, ${text(text)});"
+        is Action.Speak -> "await speak(${text(text)});"
+        is Action.Ask -> "if (await ask(${text(question)}) !== 'Yes') return;"
+        is Action.ShowOnWidget -> "showOnWidget(${text(text)});"
+        is Action.SetSound -> "setSoundMode('${mode.name.lowercase()}');"
+        is Action.DoNotDisturb -> "setDoNotDisturb($on);"
+        is Action.SetVolume -> "setVolume($percent, '${type.name.lowercase()}');"
+        is Action.Torch -> "torch($on);"
+        is Action.Vibrate -> "vibrate(500);"
+        is Action.OpenApp -> "openApp(${quoted(app)});"
+        is Action.OpenLink -> "openUrl(${text(url, isLink = true)});"
+        is Action.CopyText -> "copyText(${text(text)});"
+        is Action.Wait -> "await sleep(${seconds * 1000});"
+    }
+    return Code(code, usesInfo)
+}
+
+private val PLACEHOLDER = Regex(Placeholder.entries.joinToString("|") { Regex.escape(it.key) })
+
+/** A JavaScript expression for [text] with its placeholders filled in. */
+private fun textCode(text: String, isLink: Boolean): String {
+    val parts = buildList {
+        var end = 0
+        PLACEHOLDER.findAll(text).forEach { match ->
+            if (match.range.first > end) add(quoted(text.substring(end, match.range.first)))
+            val code = Placeholder.entries.first { it.key == match.value }.code
+            // Inside a link, spaces and symbols would break it. At the start it is the link itself.
+            add(if (isLink && match.range.first > 0) "encodeURIComponent($code)" else code)
+            end = match.range.last + 1
+        }
+        if (end < text.length || isEmpty()) add(quoted(text.substring(end)))
+    }
+    return parts.joinToString(" + ")
+}
+
+private fun quoted(text: String): String = buildString {
+    append('\'')
+    text.forEach { char ->
+        when (char) {
+            '\\' -> append("\\\\")
+            '\'' -> append("\\'")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\u2028', '\u2029' -> append("\\u%04x".format(java.util.Locale.ROOT, char.code))
+            else -> append(char)
+        }
+    }
+    append('\'')
+}
+
+/** The form used in saved automations. Packages only have the script. */
+object ActionJson {
+
+    fun encode(actions: List<Action>): JSONArray = JSONArray(actions.map { encodeOne(it) })
+
+    /** Throws on anything it doesn't understand, since leaving out a step would change what the rest does. */
+    fun decode(array: JSONArray): List<Action> = List(array.length()) { decodeOne(array.getJSONObject(it)) }
+
+    private fun encodeOne(action: Action): JSONObject = when (action) {
+        is Action.Notify -> typed("notify").put("title", action.title).put("text", action.text)
+        is Action.Alarm -> typed("alarm").put("title", action.title).put("text", action.text)
+        is Action.Speak -> typed("speak").put("text", action.text)
+        is Action.Ask -> typed("ask").put("question", action.question)
+        is Action.ShowOnWidget -> typed("showOnWidget").put("text", action.text)
+        is Action.SetSound -> typed("setSound").put("mode", action.mode.name)
+        is Action.DoNotDisturb -> typed("doNotDisturb").put("on", action.on)
+        is Action.SetVolume -> typed("setVolume").put("volume", action.type.name).put("percent", action.percent)
+        is Action.Torch -> typed("torch").put("on", action.on)
+        is Action.Vibrate -> typed("vibrate")
+        is Action.OpenApp -> typed("openApp").put("app", action.app)
+        is Action.OpenLink -> typed("openLink").put("url", action.url)
+        is Action.CopyText -> typed("copyText").put("text", action.text)
+        is Action.Wait -> typed("wait").put("seconds", action.seconds)
+    }
+
+    private fun typed(type: String) = JSONObject().put("type", type)
+
+    private fun decodeOne(json: JSONObject): Action = when (val type = json.getString("type")) {
+        "notify" -> Action.Notify(json.getString("title"), json.getString("text"))
+        "alarm" -> Action.Alarm(json.getString("title"), json.getString("text"))
+        "speak" -> Action.Speak(json.getString("text"))
+        "ask" -> Action.Ask(json.getString("question"))
+        "showOnWidget" -> Action.ShowOnWidget(json.getString("text"))
+        "setSound" -> Action.SetSound(SoundMode.valueOf(json.getString("mode")))
+        "doNotDisturb" -> Action.DoNotDisturb(json.getBoolean("on"))
+        "setVolume" ->
+            Action.SetVolume(VolumeType.valueOf(json.getString("volume")), json.requireInt("percent", 0..100))
+        "torch" -> Action.Torch(json.getBoolean("on"))
+        "vibrate" -> Action.Vibrate
+        "openApp" -> Action.OpenApp(json.getString("app"))
+        "openLink" -> Action.OpenLink(json.getString("url"))
+        "copyText" -> Action.CopyText(json.getString("text"))
+        "wait" -> Action.Wait(json.requireInt("seconds", 1..MAX_WAIT_SECONDS))
+        else -> throw IllegalArgumentException("Unknown action type: $type")
+    }
+}
