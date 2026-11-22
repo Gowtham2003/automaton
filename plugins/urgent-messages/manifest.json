@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.pulse.urgent-messages",
+  "name": "Urgent messages",
+  "description": "Rings an alarm when a notification contains the word \"urgent\", or another word you choose, even if the phone is silent.",
+  "version": 1,
+  "author": "Pulse",
+  "triggers": [
+    { "type": "notification", "words": "urgent" }
+  ],
+  "permissions": { "readNotifications": true, "notify": true, "sound": true },
+  "settings": [
+    { "key": "showMessage", "type": "boolean", "label": "Show the message in the alarm, also on the lock screen", "default": false }
+  ]
+}

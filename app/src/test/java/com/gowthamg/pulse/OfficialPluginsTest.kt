@@ -32,7 +32,9 @@ class OfficialPluginsTest {
             assertEquals(plugin.name, emptyList<String>(), plugin.warnings)
             assertTrue(plugin.name, plugin.info.id.startsWith("com.gowthamg.pulse."))
             assertTrue(plugin.name, plugin.info.description.isNotEmpty())
-            assertTrue(plugin.name, plugin.permissions.summarize(plugin.settings).none { it.isWarning })
+            // Reading notifications always warns, and its trigger can't do without
+            val others = plugin.permissions.copy(readNotifications = false)
+            assertTrue(plugin.name, others.summarize(plugin.settings).none { it.isWarning })
         }
         assertEquals(plugins.size, plugins.distinctBy { it.info.id }.size)
     }
