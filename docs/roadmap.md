@@ -28,7 +28,7 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - The plugins Quiet nights, Urgent messages, Website check, Exchange rate, Wi-Fi volume and Morning briefing on a real phone, the alarms of Battery alert, and Wi-Fi volume with a chosen network. Their scripts work on an Android 17 emulator.
 - `ask()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Pulse was stopped work on an Android 17 emulator.
 - Conditions on a real phone, and a Wi-Fi condition with a chosen network. Groups, battery, days, any Wi-Fi network and an alarm that restarts Pulse work on an Android 17 emulator.
-- Automations made from actions on a real phone. Making, reordering, saving and running them works on an Android 17 emulator.
+- Automations made from actions on a real phone. Making, trying, reordering, saving and running them, and the offer to undo them, work on an Android 17 emulator.
 - Backup: restoring on another phone, saving to a cloud folder such as Drive, and entering a plugin's keys again after a restore. Saving to and restoring from Downloads work on an Android 17 emulator, including over automations that are already there.
 - App icon shortcuts: one dragged to the home screen, after its automation is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).
 

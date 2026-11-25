@@ -274,6 +274,21 @@ class TriggerManager(
         }
     }
 
+    /** Does a single action straight away, with sample values from the trigger. [onDone] gets what went wrong, or null. */
+    fun tryAction(action: Action, onDone: (problem: String?) -> Unit) {
+        val data = JSONObject()
+            .put("app", "App").put("title", "Title").put("text", "Text").put("url", "https://example.com")
+        val contextJson = JSONObject()
+            .put("event", EVENT_MANUAL)
+            .put("data", data)
+            .put("settings", JSONObject())
+            .put("appForeground", isAppForeground())
+        launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
+            val lines = runScript(listOf(action).cleaned().toScript(), contextJson)
+            onDone(lines.firstOrNull { it.isError }?.text)
+        }
+    }
+
     fun close() {
         RunStates.current.value = null
         NotificationListener.pause()

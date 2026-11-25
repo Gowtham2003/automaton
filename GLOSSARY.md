@@ -28,6 +28,10 @@ _Avoid_: Code (except in the app, where "Write code" is the alternative to choos
 A name in braces inside an **Action**'s text, such as `{battery}`, that each **Run** replaces with a value from the phone or the **Trigger**.
 _Avoid_: Variable, magic text, template
 
+**Idea**:
+A ready-made combination of a **Trigger** and **Actions** that a new **Automation** can start from. Unlike a **Plugin**, it is only a start: nothing connects the result to it.
+_Avoid_: Template, preset, example
+
 **Run**:
 One time an **Automation** was carried out, with its result.
 _Avoid_: Execution, job

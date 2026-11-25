@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gowthamg.pulse.Access
 import com.gowthamg.pulse.Action
 import com.gowthamg.pulse.ActionJson
 import com.gowthamg.pulse.Placeholder
@@ -169,10 +171,30 @@ private fun duration(seconds: Int) = when {
     else -> "$seconds seconds"
 }
 
+/** For example "Silence the phone when the charger is connected", or null without any actions. */
+@Composable
+internal fun suggestedName(triggers: List<Trigger>, actions: List<Action>): String? {
+    val main = actions.firstOrNull { it !is Action.Ask && it !is Action.Wait } ?: actions.firstOrNull() ?: return null
+    val what = when (main) {
+        is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch, is Action.Vibrate -> main.sentence()
+        is Action.OpenApp -> if (main.app.isEmpty()) main.typeName else main.sentence()
+        // The user's own text could be long
+        else -> main.typeName
+    }
+    val trigger = triggers.firstOrNull { it !is Trigger.Manual } ?: return what
+    if (trigger is Trigger.DailyTime) return "$what at ${timeOfDay(trigger.hour, trigger.minute)}"
+    return "$what ${trigger.sentence().replaceFirstChar { it.lowercase() }}"
+}
+
 /** The actions on an automation's page. */
 @Composable
 internal fun ActionSection(actions: List<Action>) {
     SectionTitle("Then")
+    ActionRows(actions)
+}
+
+@Composable
+internal fun ActionRows(actions: List<Action>) {
     actions.forEach { action ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionTile(action)
@@ -181,12 +203,15 @@ internal fun ActionSection(actions: List<Action>) {
     }
 }
 
-/** [triggers] decide which values can be put into texts. */
+/** [triggers] decide which values can be put into texts. [onTry] does one action now and reports what went wrong. */
 @Composable
 internal fun ActionsEditor(
     actions: List<Action>,
     triggers: List<Trigger>,
     showProblems: Boolean,
+    missingAccess: Set<Access>,
+    onAllow: (Access) -> Unit,
+    onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit,
     onChange: (List<Action>) -> Unit
 ) {
     var isAdding by remember { mutableStateOf(false) }
@@ -198,6 +223,9 @@ internal fun ActionsEditor(
             action = action,
             placeholders = placeholders,
             showProblem = showProblems,
+            missingAccess = missingAccess,
+            onAllow = onAllow,
+            onTry = onTry,
             onChange = { changed -> onChange(actions.toMutableList().apply { set(index, changed) }) },
             // Enough to put them in any order
             onMoveUp = if (index == 0) null else {
@@ -246,10 +274,17 @@ private fun ActionCard(
     action: Action,
     placeholders: List<Placeholder>,
     showProblem: Boolean,
+    missingAccess: Set<Access>,
+    onAllow: (Access) -> Unit,
+    onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit,
     onChange: (Action) -> Unit,
     onMoveUp: (() -> Unit)?,
     onRemove: () -> Unit
 ) {
+    var isTrying by remember { mutableStateOf(false) }
+    // Forgotten when the action changes
+    var tryProblem by remember(action) { mutableStateOf<String?>(null) }
+
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
@@ -265,6 +300,21 @@ private fun ActionCard(
                         .weight(1f)
                         .padding(start = 12.dp)
                 )
+                // The others show nothing here
+                if (action !is Action.Wait && action !is Action.ShowOnWidget) {
+                    IconButton(
+                        onClick = {
+                            tryProblem = action.problem()
+                            if (tryProblem == null) {
+                                isTrying = true
+                                onTry(action) { isTrying = false; tryProblem = it }
+                            }
+                        },
+                        enabled = !isTrying
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = "Try ${action.typeName}")
+                    }
+                }
                 if (onMoveUp != null) {
                     IconButton(onClick = onMoveUp) {
                         Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${action.typeName} up")
@@ -275,7 +325,12 @@ private fun ActionCard(
                 }
             }
             ActionFields(action, placeholders, onChange)
-            if (showProblem) action.problem()?.let { ProblemText(it) }
+            val silences = action is Action.SetSound || action is Action.DoNotDisturb
+            if (silences && Access.DO_NOT_DISTURB in missingAccess) {
+                SecondaryText("Pulse needs Do Not Disturb access for this. Choose Pulse in the list that opens.")
+                TextButton(onClick = { onAllow(Access.DO_NOT_DISTURB) }) { Text("Allow") }
+            }
+            (tryProblem ?: action.problem().takeIf { showProblem })?.let { ProblemText(it) }
         }
     }
 }
@@ -306,11 +361,11 @@ private fun ActionFields(action: Action, placeholders: List<Placeholder>, onChan
         }
         is Action.SetSound -> {
             Choice(SoundMode.entries, action.mode, { it.label }) { onChange(Action.SetSound(it)) }
-            SecondaryText("$STAYS $NEEDS_ACCESS")
+            SecondaryText(STAYS)
         }
         is Action.DoNotDisturb -> {
             OnOffChips(action.on) { onChange(Action.DoNotDisturb(it)) }
-            SecondaryText("$STAYS $NEEDS_ACCESS")
+            SecondaryText(STAYS)
         }
         is Action.SetVolume -> {
             Choice(VolumeType.entries, action.type, { it.label }) { onChange(action.copy(type = it)) }
@@ -357,7 +412,6 @@ private val SoundMode.label
     }
 
 private const val STAYS = "It stays like this until something changes it, such as another automation."
-private const val NEEDS_ACCESS = "Android needs Do Not Disturb access for this, which you can allow after saving."
 private const val OPENS_LATER = "If Android doesn't allow this in the background, Pulse shows a notification to tap."
 
 /** A text field with a button that puts one of the [placeholders] where the cursor is. */

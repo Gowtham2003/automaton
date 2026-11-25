@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -61,10 +62,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.gowthamg.pulse.Access
+import com.gowthamg.pulse.Action
 import com.gowthamg.pulse.Automation
 import com.gowthamg.pulse.AutomationJson
 import com.gowthamg.pulse.BatteryCondition
+import com.gowthamg.pulse.IDEAS
 import com.gowthamg.pulse.INTERVALS
+import com.gowthamg.pulse.Idea
 import com.gowthamg.pulse.NO_CONDITIONS
 import com.gowthamg.pulse.SettingType
 import com.gowthamg.pulse.TRIGGER_TYPES
@@ -92,6 +96,7 @@ fun EditAutomationScreen(
     isSetup: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
+    onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit,
     onSave: (Automation, secrets: Map<String, String>) -> Unit,
     onBack: () -> Unit
 ) {
@@ -153,9 +158,28 @@ fun EditAutomationScreen(
         problem?.let { setting.key to it }
     }.toMap()
 
+    // With actions, the name can be left out
+    val suggestedName = if (usesActions) suggestedName(chosenTriggers, actions) else null
+
+    // Only while there is nothing to lose: the form is empty, or still exactly an idea
+    val chosenIdea = IDEAS.firstOrNull {
+        name == it.name && chosenTriggers == listOf(it.trigger) && actions == it.actions && conditions == it.conditions
+    }
+    val showIdeas = automation == null && newScript == null && usesActions && (!isChanged || chosenIdea != null)
+
+    fun use(idea: Idea) {
+        name = idea.name
+        triggers.clear()
+        triggers.add(TriggerDraft(idea.trigger))
+        conditions = idea.conditions
+        actions = idea.actions
+        showProblems = false
+    }
+
     fun save() {
+        val savedName = name.trim().ifEmpty { suggestedName.orEmpty() }
         val actionsUnfinished = usesActions && (actions.problem() != null || actions.any { it.problem() != null })
-        if (name.isBlank() || isUnfinished || actionsUnfinished || problems.isNotEmpty()) {
+        if (savedName.isEmpty() || isUnfinished || actionsUnfinished || problems.isNotEmpty()) {
             showProblems = true
             return
         }
@@ -167,8 +191,8 @@ fun EditAutomationScreen(
             settings.any { it.key == key && it.type == SettingType.SECRET }
         }
         onSave(
-            (automation ?: Automation(name = name, triggers = chosenTriggers, script = savedScript)).copy(
-                name = name.trim(),
+            (automation ?: Automation(name = savedName, triggers = chosenTriggers, script = savedScript)).copy(
+                name = savedName,
                 triggers = chosenTriggers,
                 conditions = conditions.cleaned(),
                 script = savedScript,
@@ -242,14 +266,25 @@ fun EditAutomationScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val nameMissing = showProblems && name.isBlank()
+            if (showIdeas) IdeaChips(chosenIdea, onChoose = ::use)
+
+            val nameMissing = showProblems && name.isBlank() && !usesActions
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text("Name") },
                 singleLine = true,
                 isError = nameMissing,
-                supportingText = if (nameMissing) ({ Text("Must be filled in") }) else null,
+                supportingText = when {
+                    nameMissing -> ({ Text("Must be filled in") })
+                    name.isBlank() && usesActions -> ({
+                        Text(
+                            if (suggestedName == null) "Leave it empty and Pulse picks a name"
+                            else "Leave it empty for “$suggestedName”"
+                        )
+                    })
+                    else -> null
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -309,7 +344,9 @@ fun EditAutomationScreen(
                     }
                 }
                 if (usesActions) {
-                    ActionsEditor(actions, chosenTriggers, showProblems, onChange = { actions = it })
+                    ActionsEditor(
+                        actions, chosenTriggers, showProblems, missingAccess, onAllow, onTry, onChange = { actions = it }
+                    )
                 } else {
                     OutlinedTextField(
                         value = script,
@@ -321,6 +358,24 @@ fun EditAutomationScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun IdeaChips(chosen: Idea?, onChoose: (Idea) -> Unit) {
+    SecondaryText("Start from an idea and change what you like, or fill in your own.")
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState())
+    ) {
+        IDEAS.forEach { idea ->
+            FilterChip(
+                selected = idea == chosen,
+                onClick = { onChoose(idea) },
+                label = { Text(idea.name) },
+                leadingIcon = { TriggerTile(idea.trigger, size = 24.dp) }
+            )
         }
     }
 }

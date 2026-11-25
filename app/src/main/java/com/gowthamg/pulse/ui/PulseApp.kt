@@ -37,6 +37,7 @@ import com.gowthamg.pulse.Tiles
 import com.gowthamg.pulse.TriggerManager
 import com.gowthamg.pulse.freeTileSlot
 import com.gowthamg.pulse.missingSettings
+import com.gowthamg.pulse.undoing
 import com.gowthamg.pulse.updatedTo
 import java.util.UUID
 
@@ -60,6 +61,18 @@ fun PulseApp(
     var activityFilterId by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val officialPlugins by produceState(emptyList<PulsePackage>()) { value = OfficialPlugins.load(context) }
+
+    /** The automation that was just saved, if Pulse should offer to undo it. */
+    var undoForId by rememberSaveable { mutableStateOf<String?>(null) }
+    triggerManager.automations.firstOrNull { it.id == undoForId }?.let { saved ->
+        val undo = saved.undoing(triggerManager.automations) ?: return@let
+        UndoDialog(
+            name = saved.name,
+            undo = undo,
+            onAdd = { undoForId = null; triggerManager.add(it) },
+            onDismiss = { undoForId = null }
+        )
+    }
 
     fun toggle(automation: Automation) {
         if (!automation.enabled && automation.missingSettings().isNotEmpty()) {
@@ -199,8 +212,12 @@ fun PulseApp(
                         isSetup = route.isSetup,
                         missingAccess = missingAccess,
                         onAllow = onAllow,
+                        onTry = triggerManager::tryAction,
                         onSave = { saved, secrets ->
                             triggerManager.save(saved, secrets)
+                            // Not again after a small change, such as the name
+                            val isNew = saved.actions != automation?.actions || saved.triggers != automation?.triggers
+                            undoForId = saved.id.takeIf { isNew }
                             if (route.fromPlayground) {
                                 navigator.openInTab(AutomationsRoute, AutomationRoute(saved.id))
                             } else {
