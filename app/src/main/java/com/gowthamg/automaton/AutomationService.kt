@@ -1,0 +1,220 @@
+package com.gowthamg.automaton
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Binder
+import android.os.Build
+import android.os.IBinder
+import android.widget.Toast
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+
+class AutomationService : Service() {
+
+    inner class LocalBinder : Binder() {
+        val triggerManager get() = this@AutomationService.triggerManager
+
+        /** Android drops the service's notification if it was posted before the user allowed notifications. */
+        fun showNotification() = updateNotification()
+    }
+
+    private val binder = LocalBinder()
+    private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val alarmRinger by lazy { AlarmRinger(this, serviceScope) }
+    private val questions by lazy { Questions(this) }
+    lateinit var triggerManager: TriggerManager
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        triggerManager = TriggerManager(
+            context = this,
+            scope = serviceScope,
+            isAppForeground = { isAppForeground },
+            onToast = { msg, byUser ->
+                serviceScope.launch(Dispatchers.Main) {
+                    // Outside the app, Android only shows toasts if notifications are allowed
+                    if (isAppForeground || byUser) {
+                        Toast.makeText(this@AutomationService, msg, Toast.LENGTH_SHORT).show()
+                    } else {
+                        updateNotification(msg)
+                    }
+                }
+            },
+            onNotify = { title, body -> postNotification(title, body) },
+            onAutomationRan = { name ->
+                if (!isAppForeground) updateNotification("Ran: $name")
+            },
+            onAlarm = { title, body -> alarmRinger.ring(title, body) },
+            onAsk = questions::ask
+        )
+        createNotificationChannels()
+        updateNotification()
+        serviceScope.launch {
+            RunStates.current.filterNotNull().collect { AutomationWidget.updateAll(this@AutomationService) }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_FIRE_DAILY_TIME ->
+                intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.fireAlarmById(it) }
+            ACTION_RUN -> intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.runById(it) }
+            ACTION_RUN_SHARED -> intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let {
+                triggerManager.runShared(
+                    it, intent.getStringExtra(EXTRA_TEXT).orEmpty(), intent.getStringExtra(EXTRA_TITLE).orEmpty()
+                )
+            }
+            ACTION_TAG -> intent.getStringExtra(EXTRA_TAG_ID)?.let { triggerManager.runForTag(it) }
+            ACTION_STOP_ALARM -> alarmRinger.stop()
+            ACTION_ANSWER -> if (!questions.answer(intent) && intent.hasExtra(Questions.EXTRA_ANSWER)) {
+                Toast.makeText(this, "The routine is no longer waiting for an answer", Toast.LENGTH_SHORT).show()
+            }
+            // syncAlarms is a no-op on a freshly created service, which schedules its alarms once loaded
+            ACTION_RESYNC_ALARMS -> triggerManager.syncAlarms()
+            ACTION_PHONE_STARTED -> {
+                triggerManager.syncAlarms()
+                triggerManager.phoneStarted()
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent): IBinder = binder
+
+    override fun onDestroy() {
+        alarmRinger.stop()
+        triggerManager.close()
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    fun updateNotification(status: String = "Routines are active") {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, buildNotification(status), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification(status))
+        }
+    }
+
+    fun postNotification(title: String, body: String) {
+        val nm = getSystemService(NotificationManager::class.java)
+        val notification = Notification.Builder(this, ALERTS_CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(getColor(R.color.launcher_background))
+            .setContentIntent(openAppIntent())
+            .setAutoCancel(true)
+            .build()
+        nm.notify(nextNotificationId(), notification)
+    }
+
+    private fun createNotificationChannels() {
+        val alerts = NotificationChannel(
+            ALERTS_CHANNEL_ID,
+            "From your routines",
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        val background = NotificationChannel(
+            CHANNEL_ID,
+            "Running in the background",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Keeps routines running in the background"
+            setShowBadge(false)
+        }
+        val alarms = NotificationChannel(
+            AlarmRinger.CHANNEL_ID,
+            "Alarms from your routines",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Used to stop an alarm that is ringing"
+            // AlarmRinger makes the sound
+            setSound(null, null)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        val questions = NotificationChannel(
+            Questions.CHANNEL_ID,
+            "Questions from your routines",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Routines wait a few minutes for your answer"
+        }
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannels(listOf(alerts, questions, alarms, background))
+    }
+
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        this, 0,
+        Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+        },
+        PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun buildNotification(status: String): Notification {
+        return Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("Automaton")
+            .setContentText(status)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(getColor(R.color.launcher_background))
+            .setContentIntent(openAppIntent())
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        const val ACTION_FIRE_DAILY_TIME = "com.gowthamg.automaton.ACTION_FIRE_DAILY_TIME"
+        const val ACTION_RESYNC_ALARMS   = "com.gowthamg.automaton.ACTION_RESYNC_ALARMS"
+        const val ACTION_PHONE_STARTED   = "com.gowthamg.automaton.ACTION_PHONE_STARTED"
+        const val ACTION_RUN             = "com.gowthamg.automaton.ACTION_RUN"
+        const val ACTION_RUN_SHARED      = "com.gowthamg.automaton.ACTION_RUN_SHARED"
+        const val ACTION_TAG             = "com.gowthamg.automaton.ACTION_TAG"
+        const val ACTION_STOP_ALARM      = "com.gowthamg.automaton.ACTION_STOP_ALARM"
+        const val ACTION_ANSWER          = "com.gowthamg.automaton.ACTION_ANSWER"
+        const val EXTRA_AUTOMATION_ID    = "automation_id"
+        private const val EXTRA_TEXT     = "text"
+        private const val EXTRA_TITLE    = "title"
+        private const val EXTRA_TAG_ID   = "tag_id"
+
+        private const val CHANNEL_ID = "automaton_automations"
+        const val ALERTS_CHANNEL_ID = "alerts"
+        private const val NOTIFICATION_ID = 1
+        private val notifyCounter = AtomicInteger(100)
+
+        fun nextNotificationId(): Int = notifyCounter.getAndIncrement()
+
+        @Volatile var isAppForeground = false
+
+        /** Start it as a foreground service to run an automation the user tapped outside the app. */
+        fun runIntent(context: Context, automationId: String): Intent = Intent(context, AutomationService::class.java)
+            .setAction(ACTION_RUN)
+            .putExtra(EXTRA_AUTOMATION_ID, automationId)
+
+        /** Start it as a foreground service to run an automation with text shared from another app. */
+        fun shareIntent(context: Context, automationId: String, text: String, title: String): Intent =
+            Intent(context, AutomationService::class.java)
+                .setAction(ACTION_RUN_SHARED)
+                .putExtra(EXTRA_AUTOMATION_ID, automationId)
+                .putExtra(EXTRA_TEXT, text)
+                .putExtra(EXTRA_TITLE, title)
+
+        /** Start it as a foreground service to run the automations for an NFC tag, see [tagId]. */
+        fun tagIntent(context: Context, tagId: String): Intent = Intent(context, AutomationService::class.java)
+            .setAction(ACTION_TAG)
+            .putExtra(EXTRA_TAG_ID, tagId)
+    }
+}

@@ -55,7 +55,7 @@ For beginners, Shortcuts and MacroDroid both offer picking from a list. Neither 
 - **Samsung: probably automatic, but not confirmed officially.** The support pages I read [S1] don't mention it. Forum users say routines reverse their actions when they end, with an optional different end action; others in the same thread report Do Not Disturb staying on [S2, users' reports].
 - **Shortcuts and Home Assistant:** the pages I read describe no automatic undo. That is not proof there is none.
 
-## What this means for Pulse
+## What this means for Automaton
 
 **This section is inference, not findings.**
 
@@ -65,8 +65,8 @@ For beginners, Shortcuts and MacroDroid both offer picking from a list. Neither 
 4. **Use a list, not a canvas.** Add action > category > action > a short form with working defaults. Show each action as a sentence, as triggers already are. Offer drag handles, a menu with move up and down for accessibility, and delete with Undo.
 5. **Insert trigger data from a button**, listing only what the chosen trigger provides, under plain names ("Battery level"). Leave out outputs of earlier actions at first.
 6. **Decide what happens when data is missing.** "Run now" has no trigger data, and an automation can have several triggers. Generated text needs a readable fallback, not `undefined`.
-7. **Don't promise an automatic undo.** Many Pulse triggers are moments with no end (daily time, NFC tag, notification). Say in the silence action that it stays silent, and offer a "turn sound back on" action. Where a trigger has an opposite (charger, headphones, Wi-Fi), offering to create the second automation is a possible next step.
-8. **If undo is added, remember the earlier state** and restore only what Pulse changed. The Quiet nights plugin already stores how it silenced the phone.
+7. **Don't promise an automatic undo.** Many Automaton triggers are moments with no end (daily time, NFC tag, notification). Say in the silence action that it stays silent, and offer a "turn sound back on" action. Where a trigger has an opposite (charger, headphones, Wi-Fi), offering to create the second automation is a possible next step.
+8. **If undo is added, remember the earlier state** and restore only what Automaton changed. The Quiet nights plugin already stores how it silenced the phone.
 
 ## Not confirmed
 

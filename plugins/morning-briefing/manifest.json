@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "id": "com.gowthamg.pulse.morning-briefing",
+  "id": "com.gowthamg.automaton.morning-briefing",
   "name": "Morning briefing",
   "description": "Reads out today's weather and the battery level at a set time, and shows them in a notification. It speaks at the media volume. Sends the city you enter to the weather service Open-Meteo.",
   "version": 1,
-  "author": "Pulse",
+  "author": "Automaton",
   "triggers": [
     { "type": "dailyTime", "hour": 7, "minute": 30 }
   ],

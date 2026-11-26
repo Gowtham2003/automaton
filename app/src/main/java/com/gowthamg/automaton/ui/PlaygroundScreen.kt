@@ -1,0 +1,154 @@
+package com.gowthamg.automaton.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.JsBridge
+import com.gowthamg.automaton.ui.theme.PanelColors
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlaygroundScreen(
+    code: String,
+    onCodeChange: (String) -> Unit,
+    output: List<JsBridge.OutputLine>,
+    isRunning: Boolean,
+    onRun: () -> Unit,
+    onSaveAsAutomation: () -> Unit,
+    onBack: () -> Unit
+) {
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+    var showExamples by rememberSaveable { mutableStateOf(false) }
+    var exampleToConfirm by remember { mutableStateOf<ScriptExample?>(null) }
+
+    if (showHelp) ScriptHelpSheet(onDismiss = { showHelp = false })
+    if (showExamples) {
+        ScriptExamplesSheet(
+            onSelect = { example ->
+                showExamples = false
+                // Only code the user wrote is worth asking about
+                if (code.isBlank() || SCRIPT_EXAMPLES.any { it.code == code }) onCodeChange(example.code)
+                else exampleToConfirm = example
+            },
+            onDismiss = { showExamples = false }
+        )
+    }
+    exampleToConfirm?.let { example ->
+        AlertDialog(
+            onDismissRequest = { exampleToConfirm = null },
+            title = { Text("Replace your code?") },
+            text = { Text("The code in the Playground will be replaced with \"${example.title}\".") },
+            confirmButton = {
+                TextButton(onClick = { exampleToConfirm = null; onCodeChange(example.code) }) { Text("Replace") }
+            },
+            dismissButton = { TextButton(onClick = { exampleToConfirm = null }) { Text("Cancel") } }
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Playground") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { showExamples = true }) { Text("Examples") }
+                    TextButton(onClick = { showHelp = true }) { Text("Help") }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedTextField(
+                value = code,
+                onValueChange = onCodeChange,
+                label = { Text("JavaScript") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(280.dp),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+            )
+            Button(onClick = onRun, enabled = !isRunning, modifier = Modifier.fillMaxWidth()) {
+                Text(if (isRunning) "Running…" else "Run")
+            }
+            FilledTonalButton(
+                onClick = onSaveAsAutomation,
+                enabled = code.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Save as routine")
+            }
+            if (isRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (output.isNotEmpty()) {
+                SectionTitle("Output")
+                SelectionContainer(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(PanelColors.background, RoundedCornerShape(20.dp))
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = buildAnnotatedString {
+                            output.forEachIndexed { i, line ->
+                                if (i > 0) append('\n')
+                                if (line.isError) withStyle(SpanStyle(color = PanelColors.failure)) { append(line.text) }
+                                else append(line.text)
+                            }
+                        },
+                        color = PanelColors.content,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                    )
+                }
+            }
+        }
+    }
+}

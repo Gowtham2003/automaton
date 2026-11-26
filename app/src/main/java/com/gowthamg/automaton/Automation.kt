@@ -1,0 +1,178 @@
+package com.gowthamg.automaton
+
+import java.util.UUID
+
+sealed class Trigger {
+    /** The script's `context.event`, so changing it can break scripts. */
+    abstract val displayName: String
+    abstract val typeName: String
+
+    /** Only runs when the user starts it, which works for every automation; this is for those with nothing else. */
+    object Manual : Trigger() {
+        override val displayName = "manual"
+        override val typeName    = "Manual"
+    }
+
+    /** The user shares text to Automaton from another app and chooses the automation. */
+    object Share : Trigger() {
+        override val displayName = "share"
+        override val typeName    = "Shared to Automaton"
+    }
+
+    object NetworkChange : Trigger() {
+        override val displayName = "Network Change"
+        override val typeName    = "Network change"
+    }
+
+    /** An empty [ssid] means any Wi-Fi network, which works without location access. */
+    data class Wifi(val ssid: String, val connected: Boolean) : Trigger() {
+        val network get() = ssid.ifEmpty { "Wi-Fi" }
+        override val displayName = if (connected) "Connected to $network" else "Disconnected from $network"
+        override val typeName    = "Wi-Fi network"
+    }
+
+    /**
+     * Some phones deliver ordinary exact alarms minutes late. [exact] uses the kind alarm clocks do,
+     * which Android shows to the user as their next alarm.
+     */
+    data class DailyTime(val hour: Int, val minute: Int, val exact: Boolean = false) : Trigger() {
+        override val displayName = "%02d:%02d daily".format(hour, minute)
+        override val typeName    = "Time of day"
+    }
+
+    /** Runs at fixed clock times counted from midnight, such as :00 and :30, not from when it was turned on. */
+    data class Interval(val minutes: Int) : Trigger() {
+        init {
+            require(minutes in INTERVALS) { "\"minutes\" must be one of ${INTERVALS.joinToString()}" }
+        }
+
+        override val displayName = when {
+            minutes < 60 -> "Every $minutes minutes"
+            minutes == 60 -> "Every hour"
+            else -> "Every ${minutes / 60} hours"
+        }
+        override val typeName    = "Repeat"
+    }
+
+    /** After the phone was turned on or restarted and unlocked for the first time, since nothing can be read before. */
+    object PhoneStart : Trigger() {
+        override val displayName = "start"
+        override val typeName    = "Phone starts"
+    }
+
+    data class BatteryLevel(val threshold: Int, val condition: BatteryCondition) : Trigger() {
+        override val displayName = "Battery ${condition.label} $threshold%"
+        override val typeName    = "Battery level"
+    }
+
+    data class Charger(val connected: Boolean) : Trigger() {
+        override val displayName = if (connected) "Charger connected" else "Charger disconnected"
+        override val typeName    = "Charger"
+    }
+
+    /** Wired, USB or Bluetooth. Android can't tell Bluetooth headphones from a speaker or a car. */
+    data class Headphones(val connected: Boolean) : Trigger() {
+        override val displayName = if (connected) "Headphones connected" else "Headphones disconnected"
+        override val typeName    = "Headphones"
+    }
+
+    /** An empty [address] means any device. [name] is only for showing. */
+    data class Bluetooth(val address: String, val name: String, val connected: Boolean) : Trigger() {
+        val device get() = name.ifEmpty { "a Bluetooth device" }
+        override val displayName = if (connected) "Connected to $device" else "Disconnected from $device"
+        override val typeName    = "Bluetooth device"
+
+        fun isFor(address: String, connected: Boolean) =
+            this.connected == connected && (this.address.isEmpty() || this.address == address)
+    }
+
+    /** An empty [tagId], as in a new plugin, never fires: the user has to scan a tag first. [name] is only for showing. */
+    data class Nfc(val tagId: String, val name: String) : Trigger() {
+        override val displayName = "nfc"
+        override val typeName    = "NFC tag"
+    }
+
+    /**
+     * Another app shows a notification. [app] is a package name, empty for any app, and [words] have to be
+     * in it, empty for any. With neither, as in a new plugin, it never fires: it would run all the time.
+     */
+    data class AppNotification(val app: String, val words: String) : Trigger() {
+        override val displayName = "notification"
+        override val typeName    = "Notification"
+
+        val isChosen get() = app.isNotEmpty() || words.isNotBlank()
+
+        fun isFor(shown: ShownNotification) = isChosen && (app.isEmpty() || app == shown.app) &&
+            "${shown.title}\n${shown.text}".contains(words.trim(), ignoreCase = true)
+    }
+}
+
+enum class BatteryCondition(val label: String) {
+    BELOW("below"),
+    ABOVE("above")
+}
+
+/** In minutes. Each divides a day evenly, so the clock times are the same every day. Declare before [TRIGGER_TYPES]. */
+val INTERVALS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720)
+
+/** Display-ordered list of one representative per trigger type, used by the type picker. */
+val TRIGGER_TYPES: List<Trigger> = listOf(
+    Trigger.Manual,
+    Trigger.Share,
+    Trigger.NetworkChange,
+    Trigger.Wifi("", connected = true),
+    Trigger.DailyTime(8, 0),
+    Trigger.Interval(60),
+    Trigger.PhoneStart,
+    Trigger.BatteryLevel(20, BatteryCondition.BELOW),
+    Trigger.Charger(connected = true),
+    Trigger.Headphones(connected = true),
+    Trigger.Bluetooth("", "", connected = true),
+    Trigger.Nfc("", ""),
+    Trigger.AppNotification("", "")
+)
+
+data class Automation(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    /** The script runs when any of these fires. */
+    val triggers: List<Trigger>,
+    val script: String,
+    val enabled: Boolean = true,
+    /** Null for automations written in the app, which aren't restricted. Keep it when the script is edited. */
+    val permissions: Permissions? = null,
+    val settings: List<Setting> = emptyList(),
+    /** What the user entered, by setting key. Secrets are encrypted with [SecretBox]. */
+    val settingValues: Map<String, Any> = emptyMap(),
+    /** Null for automations written in the app and for edited copies of a plugin. */
+    val plugin: PluginInfo? = null,
+    /** How the user last exported this automation, so that the next version gets the same ID. */
+    val exportedAs: PluginInfo? = null,
+    /** The Quick Settings tile that runs this, from [Tiles.SLOTS], or null. No two automations share one. */
+    val tileSlot: Int? = null,
+    /** Checked when a trigger fires, but not when the user starts it. */
+    val conditions: Condition.Group = NO_CONDITIONS,
+    /** What [script] was made from, or null if it was written as code. Set both together, with [toScript]. */
+    val actions: List<Action>? = null
+) {
+    /** Whether it can be chosen for text shared to Automaton. */
+    val takesShares get() = enabled && Trigger.Share in triggers
+
+    /** The trigger for this tag, if a tap should run the automation. */
+    fun nfcTrigger(tagId: String): Trigger.Nfc? = triggers.filterIsInstance<Trigger.Nfc>()
+        .firstOrNull { enabled && tagId.isNotEmpty() && it.tagId == tagId }
+
+    /** Needs [Access.READ_NOTIFICATIONS]. */
+    val readsNotifications get() = triggers.any { it is Trigger.AppNotification && it.isChosen }
+
+    val usesWifi get() = triggers.any { it is Trigger.Wifi } || conditions.flatten().any { it is Condition.Wifi }
+
+    /** Needs [Access.WIFI_NAMES]. */
+    val usesWifiNames
+        get() = triggers.any { it is Trigger.Wifi && it.ssid.isNotEmpty() } ||
+            conditions.flatten().any { it is Condition.Wifi && it.ssid.isNotEmpty() }
+
+    init {
+        require(plugin == null || permissions != null) { "A plugin must have permissions" }
+    }
+}

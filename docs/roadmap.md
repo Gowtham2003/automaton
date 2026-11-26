@@ -13,24 +13,24 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - Charger: plugging in a real cable. Only a simulated battery state was used.
 - Headphones: both a cable and Bluetooth. One real pair works on Android 13 (MIUI 14).
 - Bluetooth: Android 10 and 11, which need no permission, and MIUI. Real earbuds chosen from the paired devices work on Android 17 (Samsung).
-- NFC: a card with random IDs, a tag that already holds a link, NFC turned off, a card that another app also reads (Android may ask which to open), and Pulse being refused tags in Android's own NFC settings (Android 15+). Scanning a card and tapping it works on a Samsung with Android 17.
-- Notification trigger: real messaging apps, such as WhatsApp (several messages in one chat, and replying from the notification), MIUI, and Android versions before 11. When Pulse is installed from a downloaded file, Android 13+ may refuse notification access until "Allow restricted settings" is chosen in its app info. On an Android 17 emulator, notifications posted from the command line ran the right automations, also after Pulse was killed.
+- NFC: a card with random IDs, a tag that already holds a link, NFC turned off, a card that another app also reads (Android may ask which to open), and Automaton being refused tags in Android's own NFC settings (Android 15+). Scanning a card and tapping it works on a Samsung with Android 17.
+- Notification trigger: real messaging apps, such as WhatsApp (several messages in one chat, and replying from the notification), MIUI, and Android versions before 11. When Automaton is installed from a downloaded file, Android 13+ may refuse notification access until "Allow restricted settings" is chosen in its app info. On an Android 17 emulator, notifications posted from the command line ran the right routines, also after Automaton was killed.
 - The instrumented test `chargerFiresOncePerSettledChange`, which compiles but has not been run.
-- Quick Settings tiles: a tap while the phone is locked, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14), which doesn't show the subtitle ("Off", "Last run failed").
-- The one-automation widgets (2x1 and 1x1): a failed run, making the 2x1 wider, a long name, and one whose automation was turned off or deleted. Adding and running them works on Android 13 (MIUI 14).
-- The list widget: resizing, a restart of the phone, and a tap after Pulse was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14).
-- "Share to Pulse": the sheet in light theme, and refusing text that is too long. The rest works on Android 13 (MIUI 14).
+- Quick Settings tiles: a tap while the phone is locked, and a tap after Automaton was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14), which doesn't show the subtitle ("Off", "Last run failed").
+- The one-routine widgets (2x1 and 1x1): a failed run, making the 2x1 wider, a long name, and one whose routine was turned off or deleted. Adding and running them works on Android 13 (MIUI 14).
+- The list widget: resizing, a restart of the phone, and a tap after Automaton was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14).
+- "Share to Automaton": the sheet in light theme, and refusing text that is too long. The rest works on Android 13 (MIUI 14).
 - `alarm()`, `openUrl()`, `openApp()`, `copyText()`, `setVolume()`, `torch()`, `speak()` and `showOnWidget()` on a real phone. They work on an Android 17 emulator. On Xiaomi, check opening apps from the background, which MIUI has its own permission for.
 - `alarm()`: vibration, and stopping it from a locked screen.
 - `setSoundMode()` and `setDoNotDisturb()` on a real phone, particularly MIUI, which has its own silent mode. They work on an Android 17 emulator.
 - `setVolume()` while Do Not Disturb is on.
-- Phone start trigger on a real phone, particularly MIUI, which may need its "Autostart" permission for Pulse. It works on an Android 17 emulator, where Quiet nights also caught up with a time missed while the phone was off.
+- Phone start trigger on a real phone, particularly MIUI, which may need its "Autostart" permission for Automaton. It works on an Android 17 emulator, where Quiet nights also caught up with a time missed while the phone was off.
 - The plugins Quiet nights, Urgent messages, Website check, Exchange rate, Wi-Fi volume and Morning briefing on a real phone, the alarms of Battery alert, and Wi-Fi volume with a chosen network. Their scripts work on an Android 17 emulator.
-- `ask()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Pulse was stopped work on an Android 17 emulator.
-- Conditions on a real phone, and a Wi-Fi condition with a chosen network. Groups, battery, days, any Wi-Fi network and an alarm that restarts Pulse work on an Android 17 emulator.
-- Automations made from actions on a real phone. Making, trying, reordering, saving and running them, and the offer to undo them, work on an Android 17 emulator.
-- Backup: restoring on another phone, saving to a cloud folder such as Drive, and entering a plugin's keys again after a restore. Saving to and restoring from Downloads work on an Android 17 emulator, including over automations that are already there.
-- App icon shortcuts: one dragged to the home screen, after its automation is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).
+- `ask()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Automaton was stopped work on an Android 17 emulator.
+- Conditions on a real phone, and a Wi-Fi condition with a chosen network. Groups, battery, days, any Wi-Fi network and an alarm that restarts Automaton work on an Android 17 emulator.
+- Routines made from actions on a real phone. Making, trying, reordering, saving and running them, and the offer to undo them, work on an Android 17 emulator.
+- Backup: restoring on another phone, saving to a cloud folder such as Drive, and entering a plugin's keys again after a restore. Saving to and restoring from Downloads work on an Android 17 emulator, including over routines that are already there.
+- App icon shortcuts: one dragged to the home screen, after its routine is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).
 
 ## Before publishing
 

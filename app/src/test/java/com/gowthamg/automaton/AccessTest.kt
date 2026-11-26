@@ -1,0 +1,63 @@
+package com.gowthamg.automaton
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class AccessTest {
+    private val all = Access.entries.toSet()
+    private val network = Automation(name = "Log", triggers = listOf(Trigger.NetworkChange), script = "console.log(1)")
+    private val daily = network.copy(triggers = listOf(Trigger.DailyTime(7, 0)))
+    private val notifying = network.copy(script = "notify('a', 'b')")
+
+    @Test fun nothingIsNeededWhileEverythingIsOff() {
+        assertNull(emptyList<Automation>().neededAccess(all))
+        assertNull(listOf(daily.copy(enabled = false)).neededAccess(all))
+    }
+
+    @Test fun runningInTheBackgroundComesFirst() {
+        assertEquals(Access.BACKGROUND, listOf(daily).neededAccess(all))
+    }
+
+    @Test fun exactAlarmsAreOnlyNeededForDailyTimes() {
+        val missing = setOf(Access.EXACT_ALARMS)
+        assertEquals(Access.EXACT_ALARMS, listOf(network, daily).neededAccess(missing))
+        assertNull(listOf(network).neededAccess(missing))
+    }
+
+    @Test fun locationIsOnlyNeededToRecogniseANamedNetwork() {
+        val missing = setOf(Access.WIFI_NAMES)
+        val home = network.copy(triggers = listOf(Trigger.Wifi("Home", connected = true)))
+        assertEquals(Access.WIFI_NAMES, listOf(home).neededAccess(missing))
+        assertNull(listOf(network, network.copy(triggers = listOf(Trigger.Wifi("", true)))).neededAccess(missing))
+    }
+
+    @Test fun nearbyDevicesAreOnlyNeededForBluetooth() {
+        val missing = setOf(Access.BLUETOOTH)
+        val car = network.copy(triggers = listOf(Trigger.Bluetooth("AA", "Car", connected = true)))
+        assertEquals(Access.BLUETOOTH, listOf(car).neededAccess(missing))
+        assertNull(listOf(network, network.copy(triggers = listOf(Trigger.Headphones(true)))).neededAccess(missing))
+    }
+
+    @Test fun notificationAccessIsOnlyNeededToReadThem() {
+        val missing = setOf(Access.READ_NOTIFICATIONS)
+        val chat = network.copy(triggers = listOf(Trigger.AppNotification("com.chat", "")))
+        assertEquals(Access.READ_NOTIFICATIONS, listOf(chat).neededAccess(missing))
+        assertNull(listOf(notifying, network.copy(triggers = listOf(Trigger.AppNotification("", "")))).neededAccess(missing))
+    }
+
+    @Test fun doNotDisturbIsOnlyNeededByScriptsThatSilenceThePhone() {
+        val missing = setOf(Access.DO_NOT_DISTURB)
+        assertEquals(Access.DO_NOT_DISTURB, listOf(network.copy(script = "setSoundMode('silent')")).neededAccess(missing))
+        assertEquals(Access.DO_NOT_DISTURB, listOf(network.copy(script = "setDoNotDisturb(true)")).neededAccess(missing))
+        assertNull(listOf(network.copy(script = "setVolume(0); alarm('a')")).neededAccess(missing))
+    }
+
+    @Test fun notificationsAreOnlyNeededByAutomationsThatShowThem() {
+        val missing = setOf(Access.NOTIFICATIONS)
+        assertEquals(Access.NOTIFICATIONS, listOf(notifying).neededAccess(missing))
+        assertNull(listOf(network).neededAccess(missing))
+        // A restricted script can't show them, whatever it contains
+        assertNull(listOf(notifying.copy(permissions = Permissions())).neededAccess(missing))
+    }
+}

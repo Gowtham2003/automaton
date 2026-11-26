@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Pulse"
+rootProject.name = "Automaton"
 include(":app")

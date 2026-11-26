@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "id": "com.gowthamg.pulse.daily-reminder",
+  "id": "com.gowthamg.automaton.daily-reminder",
   "name": "Daily reminder",
   "description": "Shows a notification with your message at the same time every day.",
   "version": 1,
-  "author": "Pulse",
+  "author": "Automaton",
   "triggers": [
     { "type": "dailyTime", "hour": 9, "minute": 0 }
   ],

@@ -1,11 +1,11 @@
-# Pulse automation package
+# Automaton plugin package
 
-**Status: draft. Pulse can install, update and export these packages, but the format may still change.**
+**Status: draft. Automaton can install, update and export these packages, but the format may still change.**
 
-A *plugin* is one `.pulse` file; installing it creates an automation. Official plugins are the same kind of file, bundled with the app, and follow the same rules. The file is a zip archive:
+A *plugin* is one `.automaton` file; installing it creates a routine. Official plugins are the same kind of file, bundled with the app, and follow the same rules. The file is a zip archive:
 
 ```
-rain-alert.pulse
+rain-alert.automaton
 ├── manifest.json    required: metadata, triggers, permissions, settings
 ├── main.js          required: the script
 ├── README.md        optional: longer description
@@ -60,7 +60,7 @@ if (chance >= threshold) notify('Rain likely', `${chance}% chance of rain today`
 | Field | Required | Meaning |
 |---|---|---|
 | `format` | yes | Format version, currently `1` |
-| `id` | yes | Stable unique ID in reverse-domain style, lowercase. Identifies updates to the same automation |
+| `id` | yes | Stable unique ID in reverse-domain style, lowercase. Identifies updates to the same routine |
 | `name` | yes | Shown in the list, at most 60 characters |
 | `version` | yes | Whole number, increased with each release |
 | `triggers` | yes | One or more; the script runs when any of them fires |
@@ -70,13 +70,13 @@ if (chance >= threshold) notify('Rain likely', `${chance}% chance of rain today`
 | `permissions` | no | What the script may use. Missing means none |
 | `settings` | no | Values the user fills in |
 
-Unknown top-level fields are ignored with a warning. An unknown `format`, trigger type, condition type, permission or setting type blocks the import with a message naming it, because running the automation without it could behave wrongly or unsafely.
+Unknown top-level fields are ignored with a warning. An unknown `format`, trigger type, condition type, permission or setting type blocks the import with a message naming it, because running the routine without it could behave wrongly or unsafely.
 
 Only the `main` script runs. Other scripts in the archive can't be imported from it yet; authors with several source files should bundle them into one.
 
 ## Reading archives safely
 
-A package can come from anyone, so Pulse:
+A package can come from anyone, so Automaton:
 
 - reads entries in memory and never extracts them to paths taken from the archive
 - limits the package to 1 MB, both compressed and uncompressed, counting bytes as they are read
@@ -87,8 +87,8 @@ A package can come from anyone, so Pulse:
 
 | `type` | Fields | `context.data` |
 |---|---|---|
-| `manual` | none. For automations that only run when the user starts them | empty |
-| `share` | none. Runs when the user shares text or a link to Pulse from another app and chooses the automation; `context.event` is `"share"` | `text`, `url` (the first link in the text, or empty), `title` (often empty) |
+| `manual` | none. For routines that only run when the user starts them | empty |
+| `share` | none. Runs when the user shares text or a link to Automaton from another app and chooses the routine; `context.event` is `"share"` | `text`, `url` (the first link in the text, or empty), `title` (often empty) |
 | `network` | none | `type`, `connected` |
 | `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `ssid` (empty for any network), `connected` |
 | `dailyTime` | `hour`, `minute`, optional `exact` (`true` to run on time on phones that delay alarms; Android then shows it as the user's next alarm) | `hour`, `minute` |
@@ -101,7 +101,7 @@ A package can come from anyone, so Pulse:
 | `nfc` | None. The user scans their own tag before turning it on | `tag` (the name the user gave it, may be empty) |
 | `notification` | Optional `app` (a package name, such as `com.whatsapp`) and `words` (text the title or text must contain, ignoring case). Without either, the user has to choose before turning it on. Needs the `readNotifications` permission; `context.event` is `"notification"` | `app` (its name), `package`, `title`, `text` |
 
-The user can start any automation with "Run now", a Quick Settings tile or a widget, whatever its triggers. Those with the `manual` trigger can also appear when the user presses and holds the Pulse icon. Then `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
+The user can start any routine with "Run now", a Quick Settings tile or a widget, whatever its triggers. Those with the `manual` trigger can also appear when the user presses and holds the Automaton icon. Then `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
 
 These are defaults: the user can change times, thresholds and network names after installing. Recognising a Wi-Fi network by name needs location access, so leave out `ssid` unless the plugin is for one well-known network, such as `eduroam`. New trigger types are added to this table.
 
@@ -127,7 +127,7 @@ These are defaults: the user can change times, thresholds and network names afte
 | `days` | `days`: a list of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | It is one of these days |
 | `charger` | `connected` | The charger is connected, or with `false` disconnected |
 | `battery` | `condition`, `threshold`, as in the trigger | The battery is below or above the level |
-| `wifi` | `connected`, optional `ssid` | The phone is on this network (any if `ssid` is missing), or with `false` isn't. If Android doesn't let Pulse read the name, a condition with `ssid` isn't met either way |
+| `wifi` | `connected`, optional `ssid` | The phone is on this network (any if `ssid` is missing), or with `false` isn't. If Android doesn't let Automaton read the name, a condition with `ssid` isn't met either way |
 
 They are checked once, when a trigger fires; if they aren't met, nothing runs and nothing is logged. Runs the user starts ignore them. Like triggers, they are defaults that the user can change and that updates keep.
 
@@ -153,11 +153,11 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 - `fetch` can't set the `Host` header or use URLs containing a user name or backslash.
 - Permissions are enforced in the Kotlin bridge, which is the only way out of the sandbox.
 
-Automations written in the app are not restricted. An installed plugin's script can't be edited in place, because an update would overwrite the changes. "Duplicate and edit" makes a separate copy that no longer updates and stays restricted.
+Routines written in the app are not restricted. An installed plugin's script can't be edited in place, because an update would overwrite the changes. "Duplicate and edit" makes a separate copy that no longer updates and stays restricted.
 
 ## Settings
 
-Settings let people use an automation without editing code. Pulse shows them as a form, and the script reads them from `context.settings`.
+Settings let people use a routine without editing code. Automaton shows them as a form, and the script reads them from `context.settings`.
 
 | `type` | Input |
 |---|---|
@@ -168,12 +168,12 @@ Settings let people use an automation without editing code. Pulse shows them as 
 | `url` | Address starting with `http://` or `https://` |
 | `secret` | Hidden text, such as an API key. Stored encrypted and never exported |
 
-Each has a `key`, a `label` and an optional `default`. A setting without a default must be filled in before the automation can run; give an optional text setting the default `""`. A `secret` can't have a default, and has to be entered again after moving to another phone.
+Each has a `key`, a `label` and an optional `default`. A setting without a default must be filled in before the routine can run; give an optional text setting the default `""`. A `secret` can't have a default, and has to be entered again after moving to another phone.
 
 ## Installing, updating and exporting
 
-- **Install:** from a file or an `https` link. Pulse shows the description, triggers, permissions and script first, and adds the automation turned off.
+- **Install:** from a file or an `https` link. Automaton shows the description, triggers, permissions and script first, and adds the routine turned off.
 - **One copy:** a plugin can be installed once, since updates are matched by `id`.
-- **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger and condition changes, and storage. If it asks for new permissions, Pulse shows them and turns the automation off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
-- **Impersonation:** an `id` proves nothing about who made a package, so Pulse always asks before replacing an installed automation and shows the script changes. A package from a file or link can't use the `id` of an official plugin.
-- **Export:** automations written in the app, and copies of plugins, can be saved as a package. Setting values, Wi-Fi network names, Bluetooth devices, NFC tags and the words to look for in notifications are left out. Pulse suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.
+- **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger and condition changes, and storage. If it asks for new permissions, Automaton shows them and turns the routine off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
+- **Impersonation:** an `id` proves nothing about who made a package, so Automaton always asks before replacing an installed routine and shows the script changes. A package from a file or link can't use the `id` of an official plugin.
+- **Export:** routines written in the app, and copies of plugins, can be saved as a package. Setting values, Wi-Fi network names, Bluetooth devices, NFC tags and the words to look for in notifications are left out. Automaton suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.

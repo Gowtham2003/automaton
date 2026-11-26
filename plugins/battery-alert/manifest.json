@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "id": "com.gowthamg.pulse.battery-alert",
+  "id": "com.gowthamg.automaton.battery-alert",
   "name": "Battery alert",
   "description": "Rings an alarm when the battery is getting low, and when it is charged enough to unplug. You can choose a notification instead. To wait for a full battery, change \"above 80%\" to 99%.",
   "version": 3,
-  "author": "Pulse",
+  "author": "Automaton",
   "triggers": [
     { "type": "battery", "condition": "below", "threshold": 20 },
     { "type": "battery", "condition": "above", "threshold": 80 }

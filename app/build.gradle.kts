@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.gowthamg.pulse"
+    namespace = "com.gowthamg.automaton"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -16,7 +16,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.gowthamg.pulse"
+        applicationId = "com.gowthamg.automaton"
         minSdk = 29
         targetSdk = 36
         versionCode = 1
@@ -41,7 +41,7 @@ android {
     }
 }
 
-/** Zips each folder in plugins/ into a .pulse file, bundled in the app's assets as an official plugin. */
+/** Zips each folder in plugins/ into an .automaton file, bundled in the app's assets as an official plugin. */
 abstract class PackPlugins : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -56,7 +56,7 @@ abstract class PackPlugins : DefaultTask() {
         target.deleteRecursively()
         target.mkdirs()
         source.get().asFile.listFiles { file -> file.isDirectory }!!.forEach { plugin ->
-            ZipOutputStream(target.resolve("${plugin.name}.pulse").outputStream()).use { zip ->
+            ZipOutputStream(target.resolve("${plugin.name}.automaton").outputStream()).use { zip ->
                 plugin.listFiles { file -> file.isFile }!!.sortedBy { it.name }.forEach { file ->
                     // A fixed time keeps builds reproducible
                     zip.putNextEntry(ZipEntry(file.name).apply { time = 0 })

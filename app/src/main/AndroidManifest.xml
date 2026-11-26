@@ -48,7 +48,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Pulse"
+        android:theme="@style/Theme.Automaton"
         android:usesCleartextTraffic="true"> <!-- For home servers; imported scripts must declare it, see Permissions -->
         <service
             android:name=".AutomationService"
@@ -80,7 +80,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_notification"
-            android:label="Pulse 1"
+            android:label="Automaton 1"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
@@ -91,7 +91,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_notification"
-            android:label="Pulse 2"
+            android:label="Automaton 2"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
@@ -102,7 +102,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_notification"
-            android:label="Pulse 3"
+            android:label="Automaton 3"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
@@ -113,7 +113,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_notification"
-            android:label="Pulse 4"
+            android:label="Automaton 4"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
@@ -124,7 +124,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_notification"
-            android:label="Pulse 5"
+            android:label="Automaton 5"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
@@ -135,7 +135,7 @@
             android:name=".AlarmReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.gowthamg.pulse.ACTION_FIRE_DAILY_TIME"/>
+                <action android:name="com.gowthamg.automaton.ACTION_FIRE_DAILY_TIME"/>
             </intent-filter>
         </receiver>
 
@@ -191,7 +191,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.Pulse">
+            android:theme="@style/Theme.Automaton">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
             </intent-filter>
@@ -220,7 +220,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:taskAffinity=""
-            android:theme="@style/Theme.Pulse.Sheet">
+            android:theme="@style/Theme.Automaton.Sheet">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -248,7 +248,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.Pulse"
+            android:theme="@style/Theme.Automaton"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
