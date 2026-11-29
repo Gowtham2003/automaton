@@ -160,6 +160,21 @@ class TriggerManagerTest {
         assertEquals("true", outputs().last())
     }
 
+    @Test
+    fun runsAreRecordedFromTheirStart() = onMain {
+        addAutomation(listOf(Trigger.Manual), "await sleep(2000)")
+        val before = System.currentTimeMillis()
+        manager.runNow(manager.automations.single { it.id == automationId })
+        val after = System.currentTimeMillis()
+        delay(6_000)
+
+        val run = manager.runLogs.single { it.automationId == automationId }
+        assertTrue("not its start: $run", run.triggeredAt in before..after)
+        assertTrue("wrong duration: $run", run.durationMs!! in 2_000..6_000)
+        assertEquals("manual", run.event)
+        assertEquals(null, run.scheduledAt)
+    }
+
     private var automationId = ""
 
     private fun addAutomation(triggers: List<Trigger>, script: String) {

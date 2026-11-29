@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.ui
 
+import android.text.format.DateFormat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,10 +39,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.INTERVALS
 import com.gowthamg.automaton.RunRecord
+import com.gowthamg.automaton.RunStats
+import com.gowthamg.automaton.Trigger
+import com.gowthamg.automaton.durationText
+import java.text.SimpleDateFormat
+import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +62,9 @@ fun ActivityScreen(
 ) {
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
     var failedOnly by rememberSaveable { mutableStateOf(false) }
-    val shown = runs.filter { (automationId == null || it.automationId == automationId) && !(failedOnly && it.success) }
+    val selected = runs.filter { automationId == null || it.automationId == automationId }
+    // They are kept in the order they ended, which differs if a long run overlaps others
+    val shown = selected.filter { !(failedOnly && it.success) }.sortedByDescending { it.triggeredAt }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Activity") }) }) { innerPadding ->
         if (runs.isEmpty()) {
@@ -74,6 +85,9 @@ fun ActivityScreen(
                         onClick = { failedOnly = !failedOnly },
                         label = { Text("Failed only") }
                     )
+                }
+                if (selected.isNotEmpty()) {
+                    Box(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { SecondaryText(RunStats(selected).summary()) }
                 }
                 if (shown.isEmpty()) {
                     EmptyMessage("No matching runs", "Change the filters to see more.")
@@ -139,7 +153,14 @@ private fun AutomationFilter(
     }
 }
 
-/** One run, with its output; [expanded] shows all of it. */
+/** For example "42 runs, 3 failed, usually 1.2 s". */
+internal fun RunStats.summary(): String = listOfNotNull(
+    if (count == 1) "1 run" else "$count runs",
+    if (failed == 0) "none failed" else "$failed failed",
+    usualDurationMs?.let { "usually ${durationText(it)}" }
+).joinToString()
+
+/** One run, with its output; [expanded] shows all of it, and when and why it ran. */
 @Composable
 internal fun RunRow(
     run: RunRecord,
@@ -195,8 +216,67 @@ internal fun RunRow(
                 maxLines = if (expanded) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (expanded) RunDetails(run)
         }
     }
+}
+
+@Composable
+private fun RunDetails(run: RunRecord) {
+    val duration = run.durationMs
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        run.event?.let { DetailRow("Started by", startedBy(it, isDaily = run.scheduledAt != null)) }
+        run.scheduledAt?.let { DetailRow("Set for", exactTime(it)) }
+        if (duration == null) {
+            // Older runs only have the time they ended
+            DetailRow("Finished", exactTime(run.finishedAt))
+        } else {
+            val late = run.lateMs?.takeIf { it >= NOTABLE_DELAY_MS }?.let { " (${durationText(it)} late)" }.orEmpty()
+            DetailRow("Started", exactTime(run.triggeredAt) + late)
+            DetailRow("Finished", exactTime(run.finishedAt))
+            DetailRow("Took", durationText(duration))
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(88.dp)
+        )
+        Text(value, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Alarms always arrive a moment late, which isn't worth mentioning. */
+internal const val NOTABLE_DELAY_MS = 60_000L
+
+/** In words, what the script gets as `context.event`. */
+internal fun startedBy(event: String, isDaily: Boolean): String = when (event) {
+    Trigger.Manual.displayName -> "You"
+    Trigger.Share.displayName -> "Something you shared"
+    Trigger.PhoneStart.displayName -> "The phone starting"
+    NFC_EVENT -> "An NFC tag"
+    NOTIFICATION_EVENT -> "A notification"
+    in REPEAT_EVENTS -> "Repeat: ${event.replaceFirstChar { it.lowercase() }}"
+    // The event itself always has a 24-hour time
+    else -> if (isDaily) "Time of day" else event
+}
+
+private val NFC_EVENT = Trigger.Nfc("", "").displayName
+private val NOTIFICATION_EVENT = Trigger.AppNotification("", "").displayName
+private val REPEAT_EVENTS = INTERVALS.map { Trigger.Interval(it).displayName }
+
+/** With seconds, and like [timeOfDay] in the phone's 12 or 24 hour setting. */
+@Composable
+private fun exactTime(epochMs: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val skeleton = if (DateFormat.is24HourFormat(LocalContext.current)) "Hms" else "hms"
+    return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(Date(epochMs))
 }
 
 internal fun timeAgo(epochMs: Long): String {

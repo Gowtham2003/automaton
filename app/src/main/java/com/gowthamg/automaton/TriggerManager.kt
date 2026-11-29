@@ -440,7 +440,8 @@ class TriggerManager(
             is Trigger.Interval -> data.put("minutes", trigger.minutes)
             else -> {}
         }
-        fireAutomation(automation, trigger.displayName, data)
+        val scheduledAt = lastOccurrence(trigger, System.currentTimeMillis())
+        fireAutomation(automation, trigger.displayName, data, scheduledAt)
     }
 
     private fun syncCharger() {
@@ -816,8 +817,12 @@ class TriggerManager(
         )
     }
 
-    /** Run a single automation because of [event], with the given payload, and record the run. */
-    private fun fireAutomation(automation: Automation, event: String, data: JSONObject) {
+    /**
+     * Run a single automation because of [event], with the given payload, and record the run. [scheduledAt] is
+     * the time a daily or repeat trigger was set for.
+     */
+    private fun fireAutomation(automation: Automation, event: String, data: JSONObject, scheduledAt: Long? = null) {
+        val triggeredAt = System.currentTimeMillis()
         val contextJson = JSONObject()
             .put("event", event)
             .put("data", data)
@@ -829,6 +834,8 @@ class TriggerManager(
             }
             runningIds.add(automation.id)
             publishStates()
+            // Unlike the time of day, this doesn't jump when the clock is changed
+            val startedAt = SystemClock.elapsedRealtime()
             val lines = try {
                 runAutomation(automation, contextJson)
             } finally {
@@ -841,9 +848,12 @@ class TriggerManager(
             val record = RunRecord(
                 automationId   = automation.id,
                 automationName = automation.name,
-                triggeredAt    = System.currentTimeMillis(),
+                triggeredAt    = triggeredAt,
                 success        = success,
-                output         = output
+                output         = output,
+                durationMs     = SystemClock.elapsedRealtime() - startedAt,
+                event          = event,
+                scheduledAt    = scheduledAt
             )
             runLogs.add(0, record)
             if (runLogs.size > RunLogStore.CAPACITY) runLogs.removeAt(runLogs.lastIndex)

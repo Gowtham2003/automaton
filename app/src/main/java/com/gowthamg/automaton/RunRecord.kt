@@ -1,12 +1,86 @@
 package com.gowthamg.automaton
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 
 data class RunRecord(
     val id: String = UUID.randomUUID().toString(),
     val automationId: String,
     val automationName: String,  // denormalized — survives automation deletion
-    val triggeredAt: Long,       // System.currentTimeMillis()
+    /** When its trigger fired. In records without a [durationMs], which are older, it is when the run ended. */
+    val triggeredAt: Long,
     val success: Boolean,
-    val output: String           // joined output lines; error lines prefixed "Error: "
-)
+    val output: String,          // joined output lines; error lines prefixed "Error: "
+    /** How long the script took, including sleeping and waiting for answers. */
+    val durationMs: Long? = null,
+    /** What started it, as in `context.event`. */
+    val event: String? = null,
+    /** For a daily or repeat trigger, the time it was set for. */
+    val scheduledAt: Long? = null
+) {
+    val finishedAt: Long get() = triggeredAt + (durationMs ?: 0)
+
+    /** How long after its time it started, or null if it had none. */
+    val lateMs: Long? get() = scheduledAt?.let { (triggeredAt - it).coerceAtLeast(0) }
+}
+
+/** What a number of runs have in common. */
+class RunStats(runs: List<RunRecord>) {
+    val count = runs.size
+    val failed = runs.count { !it.success }
+
+    /** Rounded down, so that it is only 100 if none failed. Null without runs. */
+    val successPercent: Int? = if (runs.isEmpty()) null else (count - failed) * 100 / count
+
+    /** The median, since a single slow run would distort an average. Null if none has a duration. */
+    val usualDurationMs: Long? = runs.mapNotNull { it.durationMs }.median()
+
+    /** The median of the runs with a set time, or null if there are none. */
+    val usualLateMs: Long? = runs.mapNotNull { it.lateMs }.median()
+
+    private fun List<Long>.median(): Long? = if (isEmpty()) null else sorted().let { (it[(size - 1) / 2] + it[size / 2]) / 2 }
+}
+
+/** For example "0.4 s", "42 s" or "3 min 5 s". */
+fun durationText(ms: Long): String {
+    val seconds = ms / 1_000
+    return when {
+        seconds < 10 -> "%.1f s".format(ms / 100 / 10.0)
+        seconds < 60 -> "$seconds s"
+        seconds % 60 == 0L -> "${seconds / 60} min"
+        else -> "${seconds / 60} min ${seconds % 60} s"
+    }
+}
+
+object RunRecordJson {
+
+    fun encode(record: RunRecord): JSONObject = JSONObject()
+        .put("id", record.id)
+        .put("automationId", record.automationId)
+        .put("automationName", record.automationName)
+        .put("triggeredAt", record.triggeredAt)
+        .put("success", record.success)
+        .put("output", record.output)
+        .putOpt("durationMs", record.durationMs)
+        .putOpt("event", record.event)
+        .putOpt("scheduledAt", record.scheduledAt)
+
+    /** Entries that can't be read are skipped. */
+    fun decode(array: JSONArray): List<RunRecord> =
+        (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(::decodeOne) }
+
+    private fun decodeOne(json: JSONObject): RunRecord? = runCatching {
+        RunRecord(
+            id             = json.getString("id"),
+            automationId   = json.getString("automationId"),
+            automationName = json.getString("automationName"),
+            triggeredAt    = json.getLong("triggeredAt"),
+            success        = json.getBoolean("success"),
+            output         = json.optString("output", ""),
+            durationMs     = if (json.has("durationMs")) json.getLong("durationMs") else null,
+            event          = if (json.has("event")) json.getString("event") else null,
+            scheduledAt    = if (json.has("scheduledAt")) json.getLong("scheduledAt") else null
+        )
+    }.getOrNull()
+}

@@ -87,7 +87,8 @@ fun overdueTrigger(
 
 private const val MAX_OVERDUE_MS = 15 * 60_000L
 
-private fun lastOccurrence(trigger: Trigger, nowMs: Long, zone: TimeZone): Long? = when (trigger) {
+/** The latest time up to [nowMs] that a daily or repeat [trigger] was set for, or null for other triggers. */
+fun lastOccurrence(trigger: Trigger, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Long? = when (trigger) {
     is Trigger.DailyTime -> Calendar.getInstance(zone).apply {
         timeInMillis = nextDailyOccurrence(trigger.hour, trigger.minute, nowMs, zone)
         add(Calendar.DAY_OF_YEAR, -1)

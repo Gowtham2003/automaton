@@ -1,0 +1,91 @@
+package com.gowthamg.automaton
+
+import com.gowthamg.automaton.ui.startedBy
+import com.gowthamg.automaton.ui.summary
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import java.util.Locale
+
+class RunRecordTest {
+
+    private val defaultLocale = Locale.getDefault()
+
+    @Before
+    fun useEnglish() = Locale.setDefault(Locale.US)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(defaultLocale)
+
+    private fun run(success: Boolean = true, durationMs: Long? = null, at: Long = 0, scheduledAt: Long? = null) = RunRecord(
+        automationId = "rain", automationName = "Rain", triggeredAt = at, success = success, output = "",
+        durationMs = durationMs, scheduledAt = scheduledAt
+    )
+
+    @Test
+    fun everythingIsKeptWhenSaved() {
+        val full = run(durationMs = 1_200, at = 5_000, scheduledAt = 4_000).copy(event = "Every hour", output = "Hi")
+        val records = listOf(full, run())
+        val saved = JSONArray(records.map { RunRecordJson.encode(it) }).toString()
+        assertEquals(records, RunRecordJson.decode(JSONArray(saved)))
+    }
+
+    @Test
+    fun runsSavedByOlderVersionsCanBeRead() {
+        val old = JSONObject("""{"id":"1","automationId":"rain","automationName":"Rain","triggeredAt":7,"success":true,"output":""}""")
+        val record = RunRecordJson.decode(JSONArray(listOf(old, JSONObject()))).single()
+        assertNull(record.durationMs)
+        assertNull(record.event)
+        assertNull(record.lateMs)
+        assertEquals(7, record.finishedAt)
+    }
+
+    @Test
+    fun statsUseTheMedian() {
+        val stats = RunStats(listOf(run(durationMs = 100), run(durationMs = 300), run(durationMs = 90_000), run()))
+        assertEquals(300L, stats.usualDurationMs)
+        assertEquals(200L, RunStats(listOf(run(durationMs = 300), run(durationMs = 100))).usualDurationMs)
+    }
+
+    @Test
+    fun onlyRunsWithATimeCanBeLate() {
+        val stats = RunStats(listOf(run(at = 240_000, scheduledAt = 0), run(at = 999_999)))
+        assertEquals(240_000L, stats.usualLateMs)
+        assertNull(RunStats(listOf(run())).usualLateMs)
+        // The clock was set back
+        assertEquals(0L, run(at = 1, scheduledAt = 5).lateMs)
+    }
+
+    @Test
+    fun successIsOnlyCompleteWithoutFailures() {
+        assertEquals(99, RunStats(List(299) { run() } + run(success = false)).successPercent)
+        assertEquals(100, RunStats(listOf(run())).successPercent)
+        assertNull(RunStats(emptyList()).successPercent)
+    }
+
+    @Test
+    fun summaryLeavesOutWhatIsUnknown() {
+        assertEquals("1 run, none failed", RunStats(listOf(run())).summary())
+        assertEquals("2 runs, 1 failed, usually 1.2 s", RunStats(listOf(run(durationMs = 1_250), run(success = false))).summary())
+    }
+
+    @Test
+    fun durationsAreShort() {
+        assertEquals(
+            listOf("0.0 s", "0.4 s", "9.9 s", "42 s", "3 min", "3 min 5 s"),
+            listOf(20L, 499L, 9_999L, 42_900L, 180_000L, 185_000L).map { durationText(it) }
+        )
+    }
+
+    @Test
+    fun eventsAreShownInWords() {
+        assertEquals("You", startedBy("manual", isDaily = false))
+        assertEquals("Time of day", startedBy(Trigger.DailyTime(7, 0).displayName, isDaily = true))
+        assertEquals("Repeat: every hour", startedBy(Trigger.Interval(60).displayName, isDaily = true))
+        assertEquals("Charger connected", startedBy(Trigger.Charger(true).displayName, isDaily = false))
+    }
+}

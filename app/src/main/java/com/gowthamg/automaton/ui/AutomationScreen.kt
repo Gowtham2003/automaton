@@ -54,10 +54,12 @@ import com.gowthamg.automaton.PermissionSummary
 import com.gowthamg.automaton.Permissions
 import com.gowthamg.automaton.PluginInfo
 import com.gowthamg.automaton.RunRecord
+import com.gowthamg.automaton.RunStats
 import com.gowthamg.automaton.Setting
 import com.gowthamg.automaton.SettingType
 import com.gowthamg.automaton.Tiles
 import com.gowthamg.automaton.Trigger
+import com.gowthamg.automaton.durationText
 import com.gowthamg.automaton.missingSettings
 import com.gowthamg.automaton.nextAlarm
 import java.text.SimpleDateFormat
@@ -226,6 +228,7 @@ fun AutomationScreen(
             } else {
                 var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
                 RunStrip(runs)
+                RunFigures(RunStats(runs))
                 runs.take(RECENT_RUNS).forEach { run ->
                     val expanded = expandedId == run.id
                     RunRow(
@@ -243,6 +246,28 @@ fun AutomationScreen(
 
             ScriptSection(automation.script)
         }
+    }
+}
+
+/** How the kept runs went, in a few numbers. */
+@Composable
+private fun RunFigures(stats: RunStats) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Figure("${stats.count}", if (stats.count == 1) "run" else "runs", Modifier.weight(1f))
+        stats.successPercent?.let { Figure("$it%", "succeeded", Modifier.weight(1f)) }
+        stats.usualDurationMs?.let { Figure(durationText(it), "usual time", Modifier.weight(1f)) }
+    }
+    stats.usualLateMs?.takeIf { it >= NOTABLE_DELAY_MS }?.let {
+        SecondaryText("Your phone usually starts it ${durationText(it)} late.")
+    }
+}
+
+@Composable
+private fun Figure(value: String, label: String, modifier: Modifier) {
+    // Read out together by screen readers
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Text(value, style = MaterialTheme.typography.titleLarge)
+        SecondaryText(label)
     }
 }
 
