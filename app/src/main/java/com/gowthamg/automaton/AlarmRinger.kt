@@ -97,7 +97,7 @@ class AlarmRinger(private val context: Context, private val scope: CoroutineScop
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(context.getColor(R.color.launcher_background))
+            .setColor(context.getColor(R.color.brand_green))
             .setCategory(Notification.CATEGORY_ALARM)
             // Otherwise a lock screen that hides private content hides Stop too
             .setVisibility(Notification.VISIBILITY_PUBLIC)

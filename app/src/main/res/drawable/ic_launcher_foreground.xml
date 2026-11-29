@@ -1,15 +1,14 @@
+<!-- Same drawing as docs/icon.svg. The robot is centred in the 66dp safe zone of adaptive icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M29,57h12l7,-21l10,37l6,-16h6"
-        android:strokeWidth="5"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M54,32v13M45,45h18a12,12 0,0 1,12 12v6a12,12 0,0 1,-12 12h-18a12,12 0,0 1,-12 -12v-6a12,12 0,0 1,12 -12z"
+        android:strokeWidth="6"
+        android:strokeColor="#1F2226" />
     <path
-        android:fillColor="#FFC24A"
-        android:pathData="M77,57m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+        android:fillColor="#1F2226"
+        android:pathData="M48,32a6,6 0,1 1,12 0a6,6 0,1 1,-12 0zM42,60a4,4 0,1 1,8 0a4,4 0,1 1,-8 0zM58,60a4,4 0,1 1,8 0a4,4 0,1 1,-8 0z" />
 </vector>

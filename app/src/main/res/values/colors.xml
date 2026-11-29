@@ -2,5 +2,7 @@
 <resources>
     <!-- Shown while the app starts; the same as background in ui/theme/Color.kt -->
     <color name="window_background">#F1F5F2</color>
-    <color name="launcher_background">#00473B</color>
+    <color name="launcher_background">#FFC24A</color>
+    <!-- The accent of notifications and the background of widget previews -->
+    <color name="brand_green">#00473B</color>
 </resources>

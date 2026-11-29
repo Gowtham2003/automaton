@@ -64,7 +64,7 @@ class Questions(private val context: Context) {
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(context.getColor(R.color.launcher_background))
+            .setColor(context.getColor(R.color.brand_green))
             .setDeleteIntent(answerIntent(id, 0, null))
             // In case Android stops Automaton before the script ends
             .setTimeoutAfter(maxMs)

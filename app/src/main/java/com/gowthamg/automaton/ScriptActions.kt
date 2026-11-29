@@ -193,7 +193,7 @@ class ScriptActions(private val context: Context, private val scope: CoroutineSc
             .setContentTitle("Open $name")
             .setContentText("Tap to open it")
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(context.getColor(R.color.launcher_background))
+            .setColor(context.getColor(R.color.brand_green))
             .setContentIntent(PendingIntent.getActivity(context, id, target, PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
             .build()
