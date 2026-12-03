@@ -1,0 +1,31 @@
+Automaton runs routines on your phone: when something happens, it does what you chose. Silence the phone at night, hear your messages read aloud, or get told when the battery is charged enough.
+
+Make a routine from a list of actions, write it in JavaScript, or install a ready-made plugin.
+
+<b>What can start a routine</b>
+<ul>
+<li>A time of day, a repeat, or the phone starting</li>
+<li>The network, a Wi-Fi network, the battery level or the charger</li>
+<li>Headphones, a Bluetooth device or an NFC tag</li>
+<li>A notification from another app</li>
+<li>You: in the app, or with a Quick Settings tile, a widget, the app icon or the share menu</li>
+</ul>
+
+Add conditions, such as the time, the day or the battery level, to run it only when it makes sense.
+
+<b>What a routine can do</b>
+<ul>
+<li>Show a notification, ring an alarm, speak, or ask you before going on</li>
+<li>Silence the phone, set Do Not Disturb or change a volume</li>
+<li>Turn on the torch, open an app or link, or copy text</li>
+<li>With a script: make web requests, remember things between runs and show text on a widget</li>
+</ul>
+
+<b>Plugins you can check</b>
+Plugins are routines made by others. Before you install one, you see its script and what it is allowed to do. It can't do anything else.
+
+<b>Private</b>
+No accounts, ads or analytics. Automaton connects to the internet only when a routine does, or when you open a plugin from a link. It asks for a permission when one of your routines needs it.
+
+<b>Good to know</b>
+Scripts run in Android System WebView, so keep that up to date. Some phones delay or stop apps in the background; letting Automaton run in the background helps.

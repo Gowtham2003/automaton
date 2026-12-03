@@ -15,7 +15,6 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - Bluetooth: Android 10 and 11, which need no permission, and MIUI. Real earbuds chosen from the paired devices work on Android 17 (Samsung).
 - NFC: a card with random IDs, a tag that already holds a link, NFC turned off, a card that another app also reads (Android may ask which to open), and Automaton being refused tags in Android's own NFC settings (Android 15+). Scanning a card and tapping it works on a Samsung with Android 17.
 - Notification trigger: real messaging apps, such as WhatsApp (several messages in one chat, and replying from the notification), MIUI, and Android versions before 11. When Automaton is installed from a downloaded file, Android 13+ may refuse notification access until "Allow restricted settings" is chosen in its app info. On an Android 17 emulator, notifications posted from the command line ran the right routines, also after Automaton was killed.
-- The instrumented test `chargerFiresOncePerSettledChange`, which compiles but has not been run.
 - Quick Settings tiles: a tap while the phone is locked, and a tap after Automaton was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14), which doesn't show the subtitle ("Off", "Last run failed").
 - The one-routine widgets (2x1 and 1x1): a failed run, making the 2x1 wider, a long name, and one whose routine was turned off or deleted. Adding and running them works on Android 13 (MIUI 14).
 - The list widget: resizing, a restart of the phone, and a tap after Automaton was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14).
@@ -36,6 +35,6 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 
 Suggested, not decided:
 
-- F-Droid: a licence, a README and a release build.
+- F-Droid: a release build. The store texts and screenshots are in `fastlane/metadata/android/en-US`.
 - Google Play, if it is ever used: all-the-time location gets a strict review. A Play version could offer only "any network" and drop the location permissions.
 - Keep `.idea/deploymentTargetSelector.xml` out of commits, because Android Studio writes the connected phone's serial number into it.
