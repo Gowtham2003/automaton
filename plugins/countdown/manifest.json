@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.automaton.countdown",
+  "name": "Countdown",
+  "description": "Shows on its widget how many days are left until a date, such as a trip or a birthday.",
+  "version": 1,
+  "author": "Automaton",
+  "triggers": [
+    {"type": "dailyTime", "hour": 0, "minute": 0},
+    {"type": "start"},
+    {"type": "manual"}
+  ],
+  "permissions": {},
+  "settings": [
+    {"key": "what", "type": "text", "label": "What you are waiting for"},
+    {"key": "date", "type": "text", "label": "Date (year-month-day, such as 2027-03-14)"}
+  ]
+}

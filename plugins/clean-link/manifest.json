@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.automaton.clean-link",
+  "name": "Clean link",
+  "description": "Share a link to it, and it copies the link without the parts that track you.",
+  "version": 1,
+  "author": "Automaton",
+  "triggers": [
+    {"type": "share"}
+  ],
+  "permissions": {"clipboard": true}
+}

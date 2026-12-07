@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.automaton.release-watch",
+  "name": "Release watch",
+  "description": "Tells you when a project on GitHub publishes a new version, and shows the latest one on its widget. Asks GitHub without an account.",
+  "version": 1,
+  "author": "Automaton",
+  "triggers": [
+    {"type": "interval", "minutes": 360}
+  ],
+  "permissions": {"network": ["api.github.com"], "notify": true},
+  "settings": [
+    {"key": "project", "type": "text", "label": "Project (such as owner/name, or its address)"}
+  ]
+}

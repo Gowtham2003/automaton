@@ -67,30 +67,12 @@ val SCRIPT_EXAMPLES = listOf(
     ),
     ScriptExample(
         "Ask before doing something",
-        "Asks in a notification, and only turns the sound off if you say yes. Try it with a Daily time or Wi-Fi trigger.",
+        "Asks in a notification, and only turns the sound off if you say yes. Try it with a Time of day or Wi-Fi trigger.",
         """
         const answer = await ask('Turn the sound off?', ['Yes', 'Only media', 'No']);
         if (answer === 'Yes') setVolume(0, 'ring');
         if (answer === 'Yes' || answer === 'Only media') setVolume(0, 'media');
         console.log(answer || 'No answer');
-        """.trimIndent()
-    ),
-    ScriptExample(
-        "Silence the phone at night",
-        "Turns Do Not Disturb on in the evening and off in the morning. Save it as a routine with two Time of day triggers.",
-        """
-        const hour = new Date().getHours();
-        const night = hour >= 20 || hour < 5;
-        setDoNotDisturb(night);
-        console.log('Do Not Disturb is ' + (night ? 'on' : 'off'));
-        """.trimIndent()
-    ),
-    ScriptExample(
-        "Ring an alarm",
-        "Rings until you stop it. Save it as a routine with a Battery trigger to know when to unplug.",
-        """
-        const info = await getDeviceInfo();
-        alarm('Battery at ' + info.battery + '%', 'You can unplug the charger');
         """.trimIndent()
     ),
     ScriptExample(
@@ -121,12 +103,40 @@ val SCRIPT_EXAMPLES = listOf(
         """.trimIndent()
     ),
     ScriptExample(
-        "Read messages aloud",
-        "Says who wrote and what. Save it as a routine with a Notification trigger for your messaging app.",
+        "Send data to a web address",
+        "Posts the battery level as JSON to a test service, which sends it back. Use your own address instead.",
         """
-        const { app, title, text } = context.data;
-        await speak(title ? title + ' says: ' + text : 'No message yet');
-        console.log(app + ': ' + title);
+        const info = await getDeviceInfo();
+        const response = await fetch('https://httpbin.org/post', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ battery: info.battery })
+        });
+        if (response.error) throw new Error(response.error);
+        console.log(response.status + ': ' + JSON.parse(response.body).data);
+        """.trimIndent()
+    ),
+    ScriptExample(
+        "Turn the torch on and off",
+        "Each run does the opposite of the last. Save it as a routine and add it to Quick Settings.",
+        """
+        const on = await storage.get('on') !== 'true';
+        torch(on);
+        await storage.set('on', on);
+        console.log(on ? 'Torch on' : 'Torch off');
+        """.trimIndent()
+    ),
+    ScriptExample(
+        "Shorten a shared link",
+        "Copies a link without what follows its question mark. Save it as a routine with the Shared to Automaton trigger.",
+        """
+        const { url } = context.data;
+        if (url) {
+            const short = url.split('?')[0];
+            copyText(short);
+            toast('Copied ' + short);
+        }
+        console.log(url || 'Nothing shared yet');
         """.trimIndent()
     ),
     ScriptExample(
@@ -213,7 +223,7 @@ private val CONTEXT_VALUES = listOf(
             "• Shared to Automaton: text, url (the first link in the text, or empty), title (often empty)\n" +
             "• Network: type, connected\n" +
             "• Wi-Fi: ssid (the name you entered, empty for any network), connected\n" +
-            "• Daily time: hour, minute\n" +
+            "• Time of day: hour, minute\n" +
             "• Repeat: minutes\n" +
             "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +
             "• Charger: connected, level\n" +

@@ -24,7 +24,9 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - `setSoundMode()` and `setDoNotDisturb()` on a real phone, particularly MIUI, which has its own silent mode. They work on an Android 17 emulator.
 - `setVolume()` while Do Not Disturb is on.
 - Phone start trigger on a real phone, particularly MIUI, which may need its "Autostart" permission for Automaton. It works on an Android 17 emulator, where Quiet nights also caught up with a time missed while the phone was off.
-- The plugins Quiet nights, Urgent messages, Website check, Exchange rate, Wi-Fi volume and Morning briefing on a real phone, the alarms of Battery alert, and Wi-Fi volume with a chosen network. Their scripts work on an Android 17 emulator.
+- The plugins Quiet nights, Urgent message alarm, Website check, Exchange rate, Quiet at work and Morning briefing on a real phone, the alarms of Battery alert, and Quiet at work with a chosen network. Their scripts work on an Android 17 emulator.
+- The plugins Reminder that insists, Clean link, Tally, Send to my server, Reading list, Countdown and Release watch on a real phone. Their scripts ran in the sandbox of an Android 17 emulator, but none was installed and started by its own triggers, widgets or the share sheet. Sending to a server on a home network.
+- The ideas Find my phone, Plug in before bed, In the car, Vibrate at work and Read shared text aloud, saved and fired by their triggers.
 - `ask()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Automaton was stopped work on an Android 17 emulator.
 - Conditions on a real phone, and a Wi-Fi condition with a chosen network. Groups, battery, days, any Wi-Fi network and an alarm that restarts Automaton work on an Android 17 emulator.
 - Routines made from actions on a real phone. Making, trying, reordering, saving and running them, and the offer to undo them, work on an Android 17 emulator.

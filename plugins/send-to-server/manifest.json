@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.automaton.send-to-server",
+  "name": "Send to my server",
+  "description": "Sends what you share to it, or what started it, to your own address, such as a Home Assistant webhook or an ntfy topic. Add triggers to send when you join Wi-Fi, plug in and so on.",
+  "version": 1,
+  "author": "Automaton",
+  "triggers": [
+    {"type": "share"},
+    {"type": "manual"}
+  ],
+  "permissions": {"network": ["setting:address"]},
+  "settings": [
+    {"key": "address", "type": "url", "label": "Address"},
+    {"key": "format", "type": "choice", "label": "Send as", "options": ["JSON", "Plain text"], "default": "JSON"}
+  ]
+}

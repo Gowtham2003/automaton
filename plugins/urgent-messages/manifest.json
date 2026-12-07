@@ -1,9 +1,9 @@
 {
   "format": 1,
   "id": "com.gowthamg.automaton.urgent-messages",
-  "name": "Urgent messages",
+  "name": "Urgent message alarm",
   "description": "Rings an alarm when a notification contains the word \"urgent\", or another word you choose, even if the phone is silent.",
-  "version": 1,
+  "version": 2,
   "author": "Automaton",
   "triggers": [
     { "type": "notification", "words": "urgent" }

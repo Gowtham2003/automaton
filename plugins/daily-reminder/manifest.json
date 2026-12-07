@@ -1,15 +1,15 @@
 {
   "format": 1,
   "id": "com.gowthamg.automaton.daily-reminder",
-  "name": "Daily reminder",
-  "description": "Shows a notification with your message at the same time every day.",
-  "version": 1,
+  "name": "Reminder that insists",
+  "description": "Asks at the same time every day whether you have done something, with a Done button. If you don't answer within about 5 minutes, it rings an alarm.",
+  "version": 2,
   "author": "Automaton",
   "triggers": [
     { "type": "dailyTime", "hour": 9, "minute": 0 }
   ],
-  "permissions": { "notify": true },
+  "permissions": { "notify": true, "sound": true },
   "settings": [
-    { "key": "message", "type": "text", "label": "Message" }
+    { "key": "message", "type": "text", "label": "What to remind you of" }
   ]
 }

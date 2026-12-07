@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.automaton.reading-list",
+  "name": "Reading list",
+  "description": "Share links and text to it to keep them for later. Run it to copy the whole list.",
+  "version": 1,
+  "author": "Automaton",
+  "triggers": [
+    {"type": "share"},
+    {"type": "manual"}
+  ],
+  "permissions": {"clipboard": true},
+  "settings": [
+    {"key": "clear", "type": "boolean", "label": "Empty the list after copying it", "default": false}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "com.gowthamg.automaton.tally",
+  "name": "Tally",
+  "description": "Counts water, coffee, a habit or anything else: tap it to add one. Its widget shows today's count, which starts again at midnight.",
+  "version": 1,
+  "author": "Automaton",
+  "triggers": [
+    {"type": "manual"},
+    {"type": "dailyTime", "hour": 0, "minute": 0}
+  ],
+  "permissions": {},
+  "settings": [
+    {"key": "what", "type": "text", "label": "What you count", "default": "Water"}
+  ]
+}

@@ -1,9 +1,9 @@
 {
   "format": 1,
   "id": "com.gowthamg.automaton.rain-alert",
-  "name": "Rain alert",
+  "name": "Umbrella reminder",
   "description": "Tells you in the morning if rain is likely today, and shows the chance on its widget. Sends the city you enter to the weather service Open-Meteo.",
-  "version": 2,
+  "version": 3,
   "author": "Automaton",
   "triggers": [
     { "type": "dailyTime", "hour": 7, "minute": 0 }

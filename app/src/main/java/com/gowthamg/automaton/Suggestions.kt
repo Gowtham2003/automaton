@@ -12,13 +12,13 @@ val IDEAS = listOf(
     Idea("Silence at night", Trigger.DailyTime(22, 0), listOf(Action.DoNotDisturb(true))),
     Idea("Read messages aloud", Trigger.AppNotification("", ""), listOf(Action.Speak("{title} says: {text}"))),
     Idea(
-        "Charged enough",
+        "Unplug reminder",
         Trigger.BatteryLevel(80, BatteryCondition.ABOVE),
         listOf(Action.Alarm("Battery at {battery}%", "You can unplug the charger")),
         Condition.Group(conditions = listOf(Condition.Charger(connected = true)))
     ),
     Idea(
-        "Music with headphones",
+        "Start music with headphones",
         Trigger.Headphones(connected = true),
         listOf(Action.SetVolume(VolumeType.MEDIA, 40), Action.OpenApp(""))
     ),
@@ -26,7 +26,30 @@ val IDEAS = listOf(
         "Torch for a minute",
         Trigger.Manual,
         listOf(Action.Torch(true), Action.Wait(60), Action.Torch(false))
-    )
+    ),
+    Idea(
+        "Find my phone",
+        Trigger.AppNotification("", "find my phone"),
+        listOf(Action.Alarm("Find my phone", "{app}: {title}"))
+    ),
+    Idea(
+        "Plug in before bed",
+        Trigger.DailyTime(22, 0),
+        listOf(Action.Notify("Battery at {battery}%", "Plug in before you sleep")),
+        Condition.Group(
+            conditions = listOf(
+                Condition.Battery(40, BatteryCondition.BELOW),
+                Condition.Charger(connected = false)
+            )
+        )
+    ),
+    Idea(
+        "In the car",
+        Trigger.Bluetooth("", "", connected = true),
+        listOf(Action.SetVolume(VolumeType.MEDIA, 80), Action.OpenApp(""))
+    ),
+    Idea("Vibrate at work", Trigger.Wifi("", connected = true), listOf(Action.SetSound(SoundMode.VIBRATE))),
+    Idea("Read shared text aloud", Trigger.Share, listOf(Action.Speak("{text}")))
 )
 
 /**

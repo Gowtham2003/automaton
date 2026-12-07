@@ -2,8 +2,8 @@
   "format": 1,
   "id": "com.gowthamg.automaton.battery-alert",
   "name": "Battery alert",
-  "description": "Rings an alarm when the battery is getting low, and when it is charged enough to unplug. You can choose a notification instead. To wait for a full battery, change \"above 80%\" to 99%.",
-  "version": 3,
+  "description": "Notifies you when the battery is getting low, and rings an alarm when it is charged enough to unplug. You can change either. To wait for a full battery, change \"above 80%\" to 99%.",
+  "version": 4,
   "author": "Automaton",
   "triggers": [
     { "type": "battery", "condition": "below", "threshold": 20 },
@@ -11,7 +11,7 @@
   ],
   "permissions": { "notify": true, "sound": true },
   "settings": [
-    { "key": "alarmLow", "type": "boolean", "label": "Ring an alarm when low", "default": true },
+    { "key": "alarmLow", "type": "boolean", "label": "Ring an alarm when low", "default": false },
     { "key": "alarmCharged", "type": "boolean", "label": "Ring an alarm when charged", "default": true }
   ]
 }

@@ -1,9 +1,9 @@
 {
   "format": 1,
   "id": "com.gowthamg.automaton.wifi-volume",
-  "name": "Wi-Fi volume",
-  "description": "Turns the ringtone down when you join a Wi-Fi network, such as the one at work, and up again when you leave. After installing, change its triggers to choose the network; until then it works with any.",
-  "version": 1,
+  "name": "Quiet at work",
+  "description": "Turns the ringtone down at work and back up when you leave. After installing, choose your work network in both triggers; until then it works with any Wi-Fi.",
+  "version": 2,
   "author": "Automaton",
   "triggers": [
     { "type": "wifi", "connected": true },
