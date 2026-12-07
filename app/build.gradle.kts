@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -28,7 +29,7 @@ android {
     buildTypes {
         release {
             optimization {
-                enable = false
+                enable = true
             }
         }
     }
@@ -74,6 +75,17 @@ val packPlugins = tasks.register<PackPlugins>("packPlugins") {
 
 androidComponents.onVariants { variant ->
     variant.sources.assets?.addGeneratedSourceDirectory(packPlugins, PackPlugins::output)
+}
+
+// Crash reports from a release can only be read with its own mapping, which the next build overwrites,
+// so each release build leaves a copy named by version, to attach to the release
+androidComponents.onVariants(androidComponents.selector().withName("release")) { variant ->
+    val zipMapping = tasks.register<Zip>("zipReleaseMapping") {
+        from(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
+        archiveFileName = "automaton-${android.defaultConfig.versionName}-mapping.zip"
+        destinationDirectory = layout.buildDirectory.dir("outputs/release")
+    }
+    tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(zipMapping) }
 }
 
 // OfficialPluginsTest reads them

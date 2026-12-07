@@ -1,12 +1,10 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# AGP combines all keep rule files in src/main/keepRules and passes them to R8:
+# https://d.android.com/r/tools/r8/keep-rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Glance saves widget class names on the phone, so they must not change between releases
+-keepnames class * extends androidx.glance.appwidget.GlanceAppWidget
+
+# Glance runs on WorkManager, which creates these by name. The rules in work-runtime 2.7.1 and
+# room-runtime 2.2.5 keep the classes but not their constructors, which R8 no longer keeps by itself
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }
