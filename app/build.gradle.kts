@@ -26,8 +26,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // The release key stays outside the repository: these properties go in ~/.gradle/gradle.properties.
+    // Without them, as on F-Droid's servers, the release APK is left unsigned
+    val releaseKeystore = providers.gradleProperty("automaton.keystore").orNull
+    if (releaseKeystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseKeystore)
+            storePassword = providers.gradleProperty("automaton.keystorePassword").get()
+            keyAlias = "automaton"
+            keyPassword = storePassword
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = true
             }
