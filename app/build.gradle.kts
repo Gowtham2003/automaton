@@ -38,6 +38,12 @@ android {
         }
     }
 
+    // AGP would put a list of the dependencies in the APK's signature block, encrypted for Google Play.
+    // It differs on every build, so F-Droid couldn't reproduce the release. Bundles for Play keep it
+    dependenciesInfo {
+        includeInApk = false
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
