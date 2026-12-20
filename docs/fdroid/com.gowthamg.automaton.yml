@@ -1,0 +1,29 @@
+Categories:
+  - System
+License: GPL-3.0-or-later
+AuthorName: Gowtham2003
+SourceCode: https://github.com/Gowtham2003/automaton
+IssueTracker: https://github.com/Gowtham2003/automaton/issues
+Changelog: https://github.com/Gowtham2003/automaton/releases
+
+AutoName: Automaton
+
+RepoType: git
+Repo: https://github.com/Gowtham2003/automaton.git
+Binaries: https://github.com/Gowtham2003/automaton/releases/download/v%v/automaton-%v.apk
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: c9e0bc3809c90e98f32ac81fc8d70bf56b933c18
+    subdir: app
+    gradle:
+      - yes
+    prebuild: sed -i -e '/foojay-resolver-convention/d' ../settings.gradle.kts
+
+AllowedAPKSigningKeys: ab4d76bdf573ddcdfd1f8f4bd77e4f709d0c5f309ffc43a3e2a5aba765e2d172
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

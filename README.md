@@ -4,6 +4,8 @@
 
 Automaton runs routines on your Android phone: when something happens, it does what you chose. Make a routine from a list of actions, write it in JavaScript, or install one that someone else made.
 
+**[Download the latest APK](https://github.com/Gowtham2003/automaton/releases/latest)** (Android 10 or newer)
+
 <p>
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="24%" alt="The list of routines, below a line showing today's runs">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="24%" alt="Editing a routine's actions">
