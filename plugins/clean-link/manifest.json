@@ -2,6 +2,7 @@
   "format": 1,
   "id": "com.gowthamg.automaton.clean-link",
   "name": "Clean link",
+  "summary": "Copies links without tracking",
   "description": "Share a link to it, and it copies the link without the parts that track you.",
   "version": 1,
   "author": "Automaton",

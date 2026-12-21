@@ -2,6 +2,7 @@
   "format": 1,
   "id": "com.gowthamg.automaton.exchange-rate",
   "name": "Exchange rate",
+  "summary": "Currency and crypto prices",
   "description": "Shows the price of a currency or cryptocurrency on its widget, and can tell you when it passes a price you choose. Gets the rates from Coinbase, without an account.",
   "version": 1,
   "author": "Automaton",

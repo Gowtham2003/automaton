@@ -65,6 +65,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     var id by rememberSaveable { mutableStateOf(previous?.id.orEmpty()) }
     var version by rememberSaveable { mutableStateOf(((previous?.version ?: 0) + 1).toString()) }
     var author by rememberSaveable { mutableStateOf(previous?.author.orEmpty()) }
+    var summary by rememberSaveable { mutableStateOf(previous?.summary.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(previous?.description.orEmpty()) }
     var hosts by rememberSaveable { mutableStateOf(suggested.network.joinToString("\n")) }
     var notify by rememberSaveable { mutableStateOf(suggested.notify) }
@@ -83,7 +84,8 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
         description = description.trim(),
         author = author.trim(),
         license = previous?.license.orEmpty(),
-        homepage = previous?.homepage.orEmpty()
+        homepage = previous?.homepage.orEmpty(),
+        summary = summary.trim()
     )
 
     /** Null, with [problem] set, if something in the form is wrong. */
@@ -139,6 +141,16 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             SecondaryText(
                 "Makes an .automaton file of \"${automation.name}\" that other people can install. " +
                     "It includes the script, so check that there are no passwords or keys in it."
+            )
+            OutlinedTextField(
+                value = summary,
+                onValueChange = { summary = it },
+                label = { Text("In a few words (optional)") },
+                placeholder = { Text("Tells you if rain is likely") },
+                supportingText = { Text("${summary.trim().length} of ${AutomatonPackage.MAX_SUMMARY_LENGTH} characters") },
+                isError = summary.trim().length > AutomatonPackage.MAX_SUMMARY_LENGTH,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = description,

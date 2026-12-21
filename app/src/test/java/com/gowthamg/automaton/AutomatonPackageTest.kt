@@ -137,6 +137,8 @@ class AutomatonPackageTest {
         assertMentions("\"id\"", errorOf { put("id", "Rain") })
         assertMentions("\"name\"", errorOf { put("name", "Rain\nalert") })
         assertMentions("\"name\" must be text", errorOf { put("name", 3) })
+        assertMentions("\"summary\"", errorOf { put("summary", "x".repeat(41)) })
+        assertMentions("\"summary\"", errorOf { put("summary", "Rain\nalert") })
         assertMentions("\"version\"", errorOf { put("version", 0) })
         assertMentions("whole number", errorOf { put("version", "2") })
         assertMentions("homepage", errorOf { put("homepage", "javascript:alert(1)") })
@@ -147,6 +149,14 @@ class AutomatonPackageTest {
         assertMentions("contacts", errorOf { put("permissions", JSONObject("""{"contacts":true}""")) })
         val deep = "[".repeat(200_000).toByteArray()
         assertMentions("Invalid manifest.json", errorOf(zip("manifest.json" to deep, "main.js" to byteArrayOf())))
+    }
+
+    @Test
+    fun `a summary survives being exported and saved`() {
+        val info = PluginInfo("a.b", 1, summary = "x".repeat(40))
+        val rain = Automation(name = "Rain", triggers = listOf(Trigger.Manual), script = "", exportedAs = info)
+        assertEquals(info, read(AutomatonPackage.write(rain, info, Permissions())).info)
+        assertEquals(listOf(rain), AutomationJson.decode(AutomationJson.encode(listOf(rain))))
     }
 
     @Test

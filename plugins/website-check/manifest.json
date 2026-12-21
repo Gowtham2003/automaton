@@ -2,6 +2,7 @@
   "format": 1,
   "id": "com.gowthamg.automaton.website-check",
   "name": "Website check",
+  "summary": "Tells you when your site is down",
   "description": "Tells you when your website or server goes down and when it is back. Add its widget to see the status on your home screen.",
   "version": 1,
   "author": "Automaton",

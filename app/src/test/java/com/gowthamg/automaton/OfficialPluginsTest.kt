@@ -31,6 +31,7 @@ class OfficialPluginsTest {
         plugins.forEach { plugin ->
             assertEquals(plugin.name, emptyList<String>(), plugin.warnings)
             assertTrue(plugin.name, plugin.info.id.startsWith("com.gowthamg.automaton."))
+            assertTrue(plugin.name, plugin.info.summary.isNotEmpty())
             assertTrue(plugin.name, plugin.info.description.isNotEmpty())
             // Reading notifications always warns, and its trigger can't do without
             val others = plugin.permissions.copy(readNotifications = false)

@@ -36,6 +36,14 @@ _Avoid_: Template, preset, example
 One time a **Routine** was carried out, with its result.
 _Avoid_: Execution, job
 
+**Trace**:
+The line that shows a day's **Runs**, with a spike for each one.
+_Avoid_: Graph, chart, timeline
+
 **Plugin**:
 A **Routine** someone packaged for others to install, limited to the permissions it asks for.
 _Avoid_: Extension, template
+
+**Summary**:
+The few words that say what a **Plugin** does where there is no room for its description.
+_Avoid_: Subtitle, tagline

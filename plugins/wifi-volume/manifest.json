@@ -2,6 +2,7 @@
   "format": 1,
   "id": "com.gowthamg.automaton.wifi-volume",
   "name": "Quiet at work",
+  "summary": "Turns the ringtone down at work",
   "description": "Turns the ringtone down at work and back up when you leave. After installing, choose your work network in both triggers; until then it works with any Wi-Fi.",
   "version": 2,
   "author": "Automaton",

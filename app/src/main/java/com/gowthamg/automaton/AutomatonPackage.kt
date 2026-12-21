@@ -22,6 +22,8 @@ data class PluginInfo(
     val author: String = "",
     val license: String = "",
     val homepage: String = "",
+    /** What it does in a few words, for Explore. */
+    val summary: String = "",
     /** Set only for packages bundled with the app, never from the manifest. */
     val official: Boolean = false
 )
@@ -57,12 +59,14 @@ class AutomatonPackage(
         const val FORMAT = 1
         const val MAX_BYTES = 1024 * 1024
 
+        const val MAX_SUMMARY_LENGTH = 40
+
         private const val MANIFEST = "manifest.json"
         private const val MAX_NAME_LENGTH = 60
         private val ID = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+")
         private val SCRIPT_NAME = Regex("[A-Za-z0-9._-]+\\.js")
         private val FIELDS = setOf(
-            "format", "id", "name", "version", "triggers", "conditions", "main", "description",
+            "format", "id", "name", "version", "triggers", "conditions", "main", "summary", "description",
             "author", "license", "homepage", "permissions", "settings"
         )
 
@@ -102,6 +106,7 @@ class AutomatonPackage(
                 .put("permissions", permissions.toJson())
                 .put("settings", JSONArray(automation.settings.map { it.toJson() }))
             mapOf(
+                "summary" to info.summary,
                 "description" to info.description,
                 "author" to info.author,
                 "license" to info.license,
@@ -172,6 +177,10 @@ class AutomatonPackage(
             }
             val version = json.requireInt("version")
             require(version >= 1) { "\"version\" must be 1 or higher" }
+            val summary = json.optionalString("summary")
+            require(summary.length <= MAX_SUMMARY_LENGTH && summary.none { it.isISOControl() }) {
+                "\"summary\" must be one line of at most $MAX_SUMMARY_LENGTH characters"
+            }
             val homepage = json.optionalString("homepage")
             require(homepage.isEmpty() || Permissions.hostOf(homepage) != null) {
                 "\"homepage\" must be an http or https address"
@@ -208,7 +217,8 @@ class AutomatonPackage(
                     description = json.optionalString("description"),
                     author = json.optionalString("author"),
                     license = json.optionalString("license"),
-                    homepage = homepage
+                    homepage = homepage,
+                    summary = summary
                 ),
                 triggers = triggers,
                 conditions = conditions,

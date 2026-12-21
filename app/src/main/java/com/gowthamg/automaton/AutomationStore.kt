@@ -66,6 +66,7 @@ object AutomationJson {
         .put("author", author)
         .put("license", license)
         .put("homepage", homepage)
+        .put("summary", summary)
         .put("official", official)
 
     private fun Trigger.toJson(): JSONObject = when (this) {
@@ -134,6 +135,7 @@ object AutomationJson {
         author      = optString("author"),
         license     = optString("license"),
         homepage    = optString("homepage"),
+        summary     = optString("summary"),
         official    = optBoolean("official")
     )
 
