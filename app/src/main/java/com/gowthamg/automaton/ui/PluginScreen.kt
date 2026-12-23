@@ -101,8 +101,7 @@ fun PluginScreen(
             }
 
             SectionTitle("Runs when")
-            TriggerRows(plugin.triggers)
-            ConditionSection(plugin.conditions)
+            Steps(plugin.triggers.steps() + plugin.conditions.steps())
             if (installed == null) SecondaryText("You can change this after installing.")
 
             PermissionList(plugin.permissions, plugin.settings)

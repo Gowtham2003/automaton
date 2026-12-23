@@ -118,7 +118,10 @@ private val Action.icon: ImageVector
 
 /** All actions look the same, since colours tell triggers apart. */
 @Composable
-private fun ActionTile(action: Action, size: Dp = 36.dp) {
+private fun ActionTile(action: Action, size: Dp = STEP_TILE_SIZE) = NeutralTile(action.icon, size)
+
+@Composable
+internal fun NeutralTile(icon: ImageVector, size: Dp = STEP_TILE_SIZE) {
     Box(
         modifier = Modifier
             .size(size)
@@ -126,7 +129,7 @@ private fun ActionTile(action: Action, size: Dp = 36.dp) {
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            action.icon,
+            icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(size / 2)
@@ -186,12 +189,12 @@ internal fun suggestedName(triggers: List<Trigger>, actions: List<Action>): Stri
     return "$what ${trigger.sentence().replaceFirstChar { it.lowercase() }}"
 }
 
-/** The actions on an automation's page. */
 @Composable
-internal fun ActionSection(actions: List<Action>) {
-    SectionTitle("Then")
-    ActionRows(actions)
-}
+internal fun List<Action>.steps(): List<Step> = map { action -> Step(action.sentence()) { ActionTile(action) } }
+
+/** For a script written as code: what it does can only be told in its author's words. */
+internal fun scriptStep(description: String) =
+    Step(description.ifEmpty { "Run its script" }) { NeutralTile(AutomatonIcons.Code) }
 
 @Composable
 internal fun ActionRows(actions: List<Action>) {

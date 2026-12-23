@@ -1,11 +1,14 @@
 package com.gowthamg.automaton.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -15,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
@@ -47,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.NO_CONDITIONS
@@ -149,7 +155,7 @@ fun AutomationScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             AutomationHeader(automation.name, automation.triggers.first(), active = automation.enabled)
-            automation.plugin?.let { PluginDetails(it) }
+            // Its description is the last step
 
             Card(
                 shape = RoundedCornerShape(24.dp),
@@ -176,7 +182,7 @@ fun AutomationScreen(
                                 val time = "${weekday(it)} at ${timeOfDay(it)}"
                                 // Whether the conditions will be met then isn't known yet
                                 Text(
-                                    if (automation.conditions == NO_CONDITIONS) "Next scheduled run: $time"
+                                    if (automation.conditions == NO_CONDITIONS) "Next run: $time"
                                     else "Next check: $time"
                                 )
                             }
@@ -203,24 +209,19 @@ fun AutomationScreen(
                 }
             }
 
-            SectionTitle("Runs when")
-            TriggerRows(automation.triggers)
-            ConditionSection(automation.conditions)
-            automation.actions?.let { ActionSection(it) }
-
-            TileSection(automation.tileSlot, hasFreeTile, onAddTile, onRemoveTile)
+            SectionTitle("What it does")
+            Steps(
+                automation.triggers.steps() + automation.conditions.steps() +
+                    (automation.actions?.steps() ?: listOf(scriptStep(automation.plugin?.description.orEmpty())))
+            )
+            automation.plugin?.let { PluginSource(it) }
 
             if (automation.settings.isNotEmpty()) {
                 SectionTitle("Settings")
-                automation.settings.forEach { setting ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(setting.label, Modifier.weight(1f))
-                        Text(automation.shownValue(setting), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                Column {
+                    automation.settings.forEach { SettingRow(it.label, automation.shownValue(it), onEdit) }
                 }
             }
-
-            PermissionList(automation.permissions, automation.settings)
 
             SectionTitle("Recent runs")
             if (runs.isEmpty()) {
@@ -244,9 +245,70 @@ fun AutomationScreen(
                 }
             }
 
+            TileSection(automation.tileSlot, hasFreeTile, onAddTile, onRemoveTile)
+            // The user's own routines aren't restricted, so there is nothing to tell
+            automation.permissions?.let { PermissionSection(it.summarize(automation.settings)) }
             ScriptSection(automation.script)
         }
     }
+}
+
+@Composable
+private fun SettingRow(label: String, value: String, onEdit: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = "Edit", onClick = onEdit)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f))
+        Text(
+            value,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/** Only warnings are always shown: the user saw the whole list before installing. */
+@Composable
+private fun PermissionSection(summary: List<PermissionSummary>) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val (warnings, others) = summary.partition { it.isWarning }
+    if (others.isEmpty()) {
+        SectionTitle("Allowed to")
+        if (warnings.isEmpty()) SecondaryText("Nothing that needs permission")
+    } else {
+        Row(
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .fillMaxWidth()
+                .clickable(onClickLabel = if (expanded) "Hide" else "Show") { expanded = !expanded }
+                .heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Allowed to",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+            SecondaryText(if (summary.size == 1) "1 thing" else "${summary.size} things")
+            Icon(
+                if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    warnings.forEach { PermissionRow(it) }
+    if (expanded) others.forEach { PermissionRow(it) }
 }
 
 /** How the kept runs went, in a few numbers. */
@@ -273,22 +335,20 @@ private fun Figure(value: String, label: String, modifier: Modifier) {
 
 @Composable
 private fun TileSection(slot: Int?, hasFreeTile: Boolean, onAdd: () -> Unit, onRemove: () -> Unit) {
-    SectionTitle("Quick Settings")
-    when {
-        slot != null -> {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            SectionTitle("Quick Settings tile")
             SecondaryText(
-                "Tap its tile to run it while it's turned on. If you don't see the tile, edit your Quick Settings " +
-                    "panel and add \"${Tiles.label(slot)}\"."
+                when {
+                    slot != null -> "Runs it while it's turned on. If you don't see the tile, edit your Quick Settings " +
+                        "panel and add \"${Tiles.label(slot)}\"."
+                    hasFreeTile -> "Run it from the panel you pull down from the top of the screen."
+                    else -> "All ${Tiles.SLOTS.last} are in use. Remove one from another routine to use it here."
+                }
             )
-            OutlinedButton(onClick = onRemove) { Text("Remove tile") }
         }
-        hasFreeTile -> {
-            SecondaryText("Run it from the panel you pull down from the top of the screen.")
-            OutlinedButton(onClick = onAdd) { Text("Add tile") }
-        }
-        else -> SecondaryText(
-            "All ${Tiles.SLOTS.last} tiles are in use. Remove one from another routine to use it here."
-        )
+        if (slot != null) OutlinedButton(onClick = onRemove) { Text("Remove") }
+        else if (hasFreeTile) OutlinedButton(onClick = onAdd) { Text("Add") }
     }
 }
 
@@ -318,6 +378,11 @@ private fun Automation.shownValue(setting: Setting): String {
 @Composable
 internal fun PluginDetails(plugin: PluginInfo) {
     if (plugin.description.isNotEmpty()) Text(plugin.description)
+    PluginSource(plugin)
+}
+
+@Composable
+private fun PluginSource(plugin: PluginInfo) {
     val source = when {
         plugin.official -> "Official plugin"
         plugin.author.isNotEmpty() -> "Plugin by ${plugin.author}"
@@ -326,16 +391,12 @@ internal fun PluginDetails(plugin: PluginInfo) {
     SecondaryText("$source, version ${plugin.version}")
 }
 
-/** Null [permissions] mean the script isn't restricted. */
 @Composable
-internal fun PermissionList(permissions: Permissions?, settings: List<Setting>) {
+internal fun PermissionList(permissions: Permissions, settings: List<Setting>) {
     SectionTitle("Allowed to")
-    val summary = permissions?.summarize(settings)
-    when {
-        summary == null -> SecondaryText("Written in the app, so it isn't restricted")
-        summary.isEmpty() -> SecondaryText("Nothing that needs permission")
-        else -> summary.forEach { PermissionRow(it) }
-    }
+    val summary = permissions.summarize(settings)
+    if (summary.isEmpty()) SecondaryText("Nothing that needs permission")
+    summary.forEach { PermissionRow(it) }
 }
 
 @Composable
@@ -354,7 +415,10 @@ internal fun PermissionRow(permission: PermissionSummary) {
 @Composable
 internal fun ScriptSection(script: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide script" else "Show script") }
+    // Its text lines up with the other sections, without the button's own padding
+    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.offset(x = (-12).dp)) {
+        Text(if (expanded) "Hide script" else "Show script")
+    }
     if (expanded) {
         SelectionContainer {
             Text(script, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))

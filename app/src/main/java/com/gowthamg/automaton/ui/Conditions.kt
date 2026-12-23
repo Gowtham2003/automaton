@@ -91,20 +91,13 @@ internal fun Condition.sentence(): String = when (this) {
 private fun joinedWithOr(names: List<String>) =
     if (names.size < 2) names.joinToString() else names.dropLast(1).joinToString() + " or " + names.last()
 
-/** The conditions on an automation's or plugin's page. Shows nothing if there are none. */
+/** Read as one sentence: "Only if ...", then "And ..." or "Or ...". */
 @Composable
-internal fun ConditionSection(group: Condition.Group) {
-    if (group.conditions.isEmpty()) return
-    SectionTitle("Only if")
-    if (group.conditions.size > 1) SecondaryText(if (group.any) "Any of these:" else "All of these:")
-    group.conditions.forEach { condition ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            // For a group, whatever comes first in it
-            val shown = generateSequence(condition) { (it as? Condition.Group)?.conditions?.firstOrNull() }.last()
-            TriggerTile(shown.lookalike(), size = 36.dp)
-            Text(condition.sentence().replaceFirstChar { it.uppercase() })
-        }
-    }
+internal fun Condition.Group.steps(): List<Step> = conditions.mapIndexed { i, condition ->
+    // For a group, whatever comes first in it
+    val shown = generateSequence(condition) { (it as? Condition.Group)?.conditions?.firstOrNull() }.last()
+    val start = if (i == 0) "Only if" else if (any) "Or" else "And"
+    Step("$start ${condition.sentence()}") { TriggerTile(shown.lookalike(), size = STEP_TILE_SIZE) }
 }
 
 /** Edits [group]; [depth] is how many groups it is inside of, counting itself. */

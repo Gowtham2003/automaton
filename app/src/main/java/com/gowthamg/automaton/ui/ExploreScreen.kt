@@ -3,21 +3,30 @@ package com.gowthamg.automaton.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,13 +43,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gowthamg.automaton.AutomatonPackage
 import com.gowthamg.automaton.InvalidPackageException
 import com.gowthamg.automaton.PluginImport
 import kotlinx.coroutines.launch
+
+private val MARGIN = 20.dp
+private val GAP = 12.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,8 +69,7 @@ fun ExploreScreen(
     installedVersions: Map<String, Int>,
     onOpen: (AutomatonPackage) -> Unit,
     /** A package was read and is ready as [PluginImport.pending]. */
-    onImported: () -> Unit,
-    onBackup: () -> Unit
+    onImported: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -92,67 +110,122 @@ fun ExploreScreen(
         )
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Explore") }) }) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(officialPlugins, key = { it.info.id }) { plugin ->
-                PluginCard(plugin, installedVersions[plugin.info.id], onClick = { onOpen(plugin) })
-            }
-            item(key = "import") {
-                Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle("From somewhere else")
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text("Explore", Modifier.padding(start = 4.dp)) })
+        }
+    ) { innerPadding ->
+        BoxWithConstraints(Modifier.padding(innerPadding)) {
+            // Large text needs the whole width
+            val minWidth = if (LocalDensity.current.fontScale > 1.3f) 280.dp else 148.dp
+            val columns = ((maxWidth - MARGIN * 2 + GAP) / (minWidth + GAP)).toInt().coerceAtLeast(1)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = MARGIN, end = MARGIN, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(GAP)
+            ) {
+                item(key = "import") {
+                    InstallFrom(
+                        enabled = !isImporting,
+                        // Android doesn't know the .automaton type, so nothing can be filtered out
+                        onChooseFile = { picker.launch(arrayOf("*/*")) },
+                        onUseLink = { showLink = true }
+                    )
+                }
+                // Not a lazy grid, which can't make the tiles in a row equally tall
+                items(officialPlugins.chunked(columns), key = { it.first().info.id }) { row ->
+                    Row(
+                        modifier = Modifier.height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(GAP)
+                    ) {
+                        row.forEach { plugin ->
+                            PluginTile(
+                                plugin,
+                                installedVersions[plugin.info.id],
+                                onClick = { onOpen(plugin) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                item(key = "others") {
                     SecondaryText(
                         "Plugins made by other people are .automaton files. You can see what one is allowed to do before you install it."
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Android doesn't know the .automaton type, so nothing can be filtered out
-                        FilledTonalButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !isImporting) {
-                            Text("Choose a file")
-                        }
-                        FilledTonalButton(onClick = { showLink = true }, enabled = !isImporting) { Text("Use a link") }
-                    }
-                    if (isImporting) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
-            item(key = "backup") {
-                Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle("Your routines")
-                    SecondaryText("Save them all to a file, or bring them back on another phone.")
-                    FilledTonalButton(onClick = onBackup) { Text("Back up or restore") }
-                }
-            }
+            if (isImporting) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** Reads as a sentence, "Install from" and then the choices. */
+@Composable
+private fun InstallFrom(enabled: Boolean, onChooseFile: () -> Unit, onUseLink: () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Install from", Modifier.padding(end = 4.dp))
+        InstallButton("File", "Install from a file", AutomatonIcons.File, enabled, onChooseFile)
+        InstallButton("Link", "Install from a link", AutomatonIcons.Link, enabled, onUseLink)
+    }
+}
+
+@Composable
+private fun InstallButton(label: String, description: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Text(
+            label,
+            Modifier
+                .padding(start = ButtonDefaults.IconSpacing)
+                .semantics { contentDescription = description }
+        )
     }
 }
 
 /** In the colour of the trigger that starts the plugin. */
 @Composable
-private fun PluginCard(plugin: AutomatonPackage, installedVersion: Int?, onClick: () -> Unit) {
+private fun PluginTile(plugin: AutomatonPackage, installedVersion: Int?, onClick: () -> Unit, modifier: Modifier) {
     val trigger = plugin.triggers.first()
     val colors = trigger.colors
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = colors.container, contentColor = colors.content),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(plugin.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 TriggerIcon(trigger)
+                if (installedVersion != null) {
+                    Text(
+                        if (plugin.info.version > installedVersion) "Update available" else "Installed",
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-            Text(plugin.info.description, style = MaterialTheme.typography.bodyLarge)
-            if (installedVersion != null) {
-                Text(
-                    if (plugin.info.version > installedVersion) "Update available" else "Installed",
-                    style = MaterialTheme.typography.titleSmall
-                )
-            }
+            Text(plugin.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 24.sp))
+            Text(
+                plugin.info.run { summary.ifEmpty { description } },
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

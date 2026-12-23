@@ -66,7 +66,7 @@ fun ActivityScreen(
     // They are kept in the order they ended, which differs if a long run overlaps others
     val shown = selected.filter { !(failedOnly && it.success) }.sortedByDescending { it.triggeredAt }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Activity") }) }) { innerPadding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Activity", Modifier.padding(start = 4.dp)) }) }) { innerPadding ->
         if (runs.isEmpty()) {
             EmptyMessage(
                 "No runs yet",
@@ -76,7 +76,7 @@ fun ActivityScreen(
         } else {
             Column(Modifier.padding(innerPadding)) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AutomationFilter(runs, automationId, onSelectAutomation, Modifier.weight(1f, fill = false))

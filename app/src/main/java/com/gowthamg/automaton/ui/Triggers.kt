@@ -85,7 +85,16 @@ internal fun TriggerTile(trigger: Trigger, modifier: Modifier = Modifier, size: 
 
 @Composable
 internal fun TriggerIcon(trigger: Trigger) {
-    Icon(trigger.icon, contentDescription = null, modifier = Modifier.size(36.dp))
+    Icon(trigger.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+}
+
+/** Any one of them is enough, so all but the first start with "or". */
+@Composable
+internal fun List<Trigger>.steps(): List<Step> = withOneDaily().mapIndexed { i, trigger ->
+    val sentence = if (trigger is Trigger.DailyTime) dailySentence(dailyTimes()) else trigger.sentence()
+    Step(if (i == 0) sentence else "Or ${sentence.replaceFirstChar { it.lowercase() }}") {
+        TriggerTile(trigger, size = STEP_TILE_SIZE)
+    }
 }
 
 /** A row for each trigger, with all daily times in one. */

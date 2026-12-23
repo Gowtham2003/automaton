@@ -24,8 +24,13 @@ private val Bricolage = FontFamily(bricolage(FontWeight.SemiBold), bricolage(Fon
 private fun title(size: TextUnit, lineHeight: TextUnit, weight: FontWeight = FontWeight.SemiBold) =
     TextStyle(fontFamily = Bricolage, fontWeight = weight, fontSize = size, lineHeight = lineHeight)
 
+private val Default = Typography()
+
 /** Bricolage Grotesque for names and titles; the system font for everything that is read. */
 internal val AutomatonTypography = Typography(
+    // Material's wide letter spacing looks loose next to the narrow titles
+    bodyLarge = Default.bodyLarge.copy(letterSpacing = 0.sp),
+    bodyMedium = Default.bodyMedium.copy(letterSpacing = 0.sp),
     headlineLarge = title(34.sp, 38.sp, FontWeight.Bold),
     headlineMedium = title(28.sp, 32.sp, FontWeight.Bold),
     headlineSmall = title(24.sp, 30.sp),

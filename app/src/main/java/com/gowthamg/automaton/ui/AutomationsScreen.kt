@@ -54,7 +54,7 @@ fun AutomationsScreen(
     onNewAutomation: () -> Unit,
     onOpenPlayground: () -> Unit,
     onBrowsePlugins: () -> Unit,
-    onRestore: () -> Unit
+    onBackup: () -> Unit
 ) {
     val automations = triggerManager.automations
     val neededAccess = automations.neededAccess(missingAccess)
@@ -70,7 +70,7 @@ fun AutomationsScreen(
                 Modifier.padding(innerPadding)
             ) {
                 Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
-                TextButton(onClick = onRestore) { Text("Restore a backup") }
+                TextButton(onClick = onBackup) { Text("Restore a backup") }
             }
         } else {
             LazyColumn(
@@ -91,6 +91,7 @@ fun AutomationsScreen(
                         onOpen = { onOpen(automation) }
                     )
                 }
+                item(key = "backup") { BackupRow(onBackup) }
             }
         }
     }
@@ -135,7 +136,7 @@ private fun AccessHint(access: Access, onAllow: () -> Unit) {
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+            .padding(start = 20.dp, end = 20.dp, bottom = 8.dp)
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -158,6 +159,25 @@ private fun AccessHint(access: Access, onAllow: () -> Unit) {
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onAllow) { Text("Allow") }
+        }
+    }
+}
+
+/** At the end of what it saves. */
+@Composable
+private fun BackupRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NeutralTile(AutomatonIcons.Save, size = 48.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Back up or restore", style = MaterialTheme.typography.titleMedium)
+            SecondaryText("Keep all your routines in a file")
         }
     }
 }
