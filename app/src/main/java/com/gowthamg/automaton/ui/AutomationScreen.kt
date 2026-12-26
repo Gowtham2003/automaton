@@ -421,7 +421,7 @@ internal fun ScriptSection(script: String) {
     }
     if (expanded) {
         SelectionContainer {
-            Text(script, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+            Text(highlighted(script), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
         }
     }
 }

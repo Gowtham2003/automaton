@@ -3,12 +3,17 @@ package com.gowthamg.automaton.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -23,21 +28,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.JsBridge
@@ -56,6 +64,8 @@ fun PlaygroundScreen(
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     var showExamples by rememberSaveable { mutableStateOf(false) }
+    var hasRun by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
     var exampleToConfirm by remember { mutableStateOf<ScriptExample?>(null) }
 
     if (showHelp) ScriptHelpSheet(onDismiss = { showHelp = false })
@@ -85,7 +95,7 @@ fun PlaygroundScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Playground") },
+                title = { Text("Playground", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -104,51 +114,80 @@ fun PlaygroundScreen(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedTextField(
-                value = code,
-                onValueChange = onCodeChange,
-                label = { Text("JavaScript") },
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-            )
-            Button(onClick = onRun, enabled = !isRunning, modifier = Modifier.fillMaxWidth()) {
-                Text(if (isRunning) "Running…" else "Run")
-            }
-            FilledTonalButton(
-                onClick = onSaveAsAutomation,
-                enabled = code.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Save as routine")
+                CodeField(code, onCodeChange)
+                if (output.isNotEmpty()) Output(output, scrollTo = hasRun && !isRunning)
             }
             if (isRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (output.isNotEmpty()) {
-                SectionTitle("Output")
-                SelectionContainer(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(PanelColors.background, RoundedCornerShape(20.dp))
-                        .padding(16.dp)
+            // Outside of what scrolls, so that it stays above the keyboard
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .height(IntrinsicSize.Min)
+            ) {
+                FilledTonalButton(
+                    onClick = onSaveAsAutomation,
+                    enabled = code.isNotBlank(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 ) {
-                    Text(
-                        text = buildAnnotatedString {
-                            output.forEachIndexed { i, line ->
-                                if (i > 0) append('\n')
-                                if (line.isError) withStyle(SpanStyle(color = PanelColors.failure)) { append(line.text) }
-                                else append(line.text)
-                            }
-                        },
-                        color = PanelColors.content,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-                    )
+                    Text("Save as routine", textAlign = TextAlign.Center)
+                }
+                Button(
+                    onClick = {
+                        hasRun = true
+                        // Makes room for the output
+                        keyboard?.hide()
+                        onRun()
+                    },
+                    enabled = !isRunning,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    Text(if (isRunning) "Running…" else "Run")
                 }
             }
+        }
+    }
+}
+
+/** [scrollTo] is true once a run on this screen has finished. */
+@Composable
+private fun Output(output: List<JsBridge.OutputLine>, scrollTo: Boolean) {
+    val intoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(scrollTo, output) { if (scrollTo) intoView.bringIntoView() }
+    Column(
+        modifier = Modifier.bringIntoViewRequester(intoView),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SectionTitle("Output")
+        SelectionContainer(
+            Modifier
+                .fillMaxWidth()
+                .background(PanelColors.background, RoundedCornerShape(20.dp))
+                .padding(16.dp)
+        ) {
+            Text(
+                text = buildAnnotatedString {
+                    output.forEachIndexed { i, line ->
+                        if (i > 0) append('\n')
+                        if (line.isError) withStyle(SpanStyle(color = PanelColors.failure)) { append(line.text) }
+                        else append(line.text)
+                    }
+                },
+                color = PanelColors.content,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+            )
         }
     }
 }
