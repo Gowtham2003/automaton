@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.TRIGGER_TYPES
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.ui.theme.LocalTriggerPalette
 import com.gowthamg.automaton.ui.theme.TriggerColors
@@ -84,8 +86,57 @@ internal fun TriggerTile(trigger: Trigger, modifier: Modifier = Modifier, size: 
 }
 
 @Composable
-internal fun TriggerIcon(trigger: Trigger) {
-    Icon(trigger.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+internal fun TriggerIcon(trigger: Trigger, size: Dp = 32.dp) {
+    Icon(trigger.icon, contentDescription = null, modifier = Modifier.size(size))
+}
+
+/** The parts of the sheet to choose a trigger in. */
+private enum class TriggerGroup(val title: String) {
+    TIME("At a time"),
+    YOU("When you do something"),
+    CONNECTIONS("When a connection changes"),
+    PHONE("When something happens on the phone")
+}
+
+private val Trigger.group: TriggerGroup
+    get() = when (this) {
+        is Trigger.DailyTime, is Trigger.Interval -> TriggerGroup.TIME
+        is Trigger.Manual, is Trigger.Share, is Trigger.Nfc -> TriggerGroup.YOU
+        is Trigger.NetworkChange, is Trigger.Wifi, is Trigger.Headphones, is Trigger.Bluetooth -> TriggerGroup.CONNECTIONS
+        is Trigger.PhoneStart, is Trigger.BatteryLevel, is Trigger.Charger, is Trigger.AppNotification -> TriggerGroup.PHONE
+    }
+
+private val Trigger.typeDescription: String
+    get() = when (this) {
+        is Trigger.Manual -> "Only when you tap Run now, a tile or a widget"
+        is Trigger.Share -> "You share text or a link from another app"
+        is Trigger.NetworkChange -> "Between Wi-Fi, mobile data and no network"
+        is Trigger.Wifi -> "Connects or disconnects, any network or one"
+        is Trigger.DailyTime -> "Every day at the time you set"
+        is Trigger.Interval -> "From every 15 minutes to every 12 hours"
+        is Trigger.PhoneStart -> "After it was turned on or restarted"
+        is Trigger.BatteryLevel -> "Goes below or above a percentage"
+        is Trigger.Charger -> "Connects or disconnects"
+        is Trigger.Headphones -> "Wired, USB or Bluetooth"
+        is Trigger.Bluetooth -> "Such as your car, watch or speaker"
+        is Trigger.Nfc -> "You hold the phone to a tag"
+        is Trigger.AppNotification -> "From an app, or with words you choose"
+    }
+
+@Composable
+internal fun TriggerSheet(title: String, onChoose: (Trigger) -> Unit, onDismiss: () -> Unit) {
+    ScriptSheet(title, onDismiss) {
+        TriggerGroup.entries.forEach { group ->
+            Column {
+                SectionTitle(group.title)
+                TRIGGER_TYPES.filter { it.group == group }.forEach { type ->
+                    TypeRow(type.typeName, type.typeDescription, onClick = { onChoose(type) }) {
+                        TriggerTile(type, size = 40.dp)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Any one of them is enough, so all but the first start with "or". */

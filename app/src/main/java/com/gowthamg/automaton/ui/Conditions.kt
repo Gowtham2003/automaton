@@ -1,34 +1,24 @@
 package com.gowthamg.automaton.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.BatteryCondition
 import com.gowthamg.automaton.Condition
@@ -39,13 +29,17 @@ import org.json.JSONObject
 import java.text.DateFormatSymbols
 import java.util.Calendar
 
-/** One of each kind that can be added, with its name in the menu. */
+private class ConditionType(val name: String, val description: String, val condition: Condition)
+
+/** One of each kind that can be added, as the user sees them. */
 private val CONDITION_TYPES = listOf(
-    "Time of day" to Condition.TimeRange(9 * 60, 18 * 60),
-    "Days of the week" to Condition.Days((Calendar.MONDAY..Calendar.FRIDAY).toSet()),
-    "Charger" to Condition.Charger(connected = true),
-    "Battery level" to Condition.Battery(20, BatteryCondition.ABOVE),
-    "Wi-Fi network" to Condition.Wifi("", connected = true)
+    ConditionType("Time of day", "Between two times", Condition.TimeRange(9 * 60, 18 * 60)),
+    ConditionType("Days of the week", "Such as weekdays only", Condition.Days((Calendar.MONDAY..Calendar.FRIDAY).toSet())),
+    ConditionType("Charger", "Connected or not", Condition.Charger(connected = true)),
+    ConditionType("Battery level", "Below or above a percentage", Condition.Battery(20, BatteryCondition.ABOVE)),
+    ConditionType("Wi-Fi network", "Connected or not, any network or one", Condition.Wifi("", connected = true)),
+    // Mostly wanted for "or" inside "and"
+    ConditionType("Group", "Several conditions where any or all have to be met", Condition.Group(any = true))
 )
 
 internal val ConditionsSaver = Saver<Condition.Group, String>(
@@ -100,9 +94,20 @@ internal fun Condition.Group.steps(): List<Step> = conditions.mapIndexed { i, co
     Step("$start ${condition.sentence()}") { TriggerTile(shown.lookalike(), size = STEP_TILE_SIZE) }
 }
 
+@Composable
+private fun ConditionTile(condition: Condition, size: Dp = STEP_TILE_SIZE) {
+    if (condition is Condition.Group) NeutralTile(Icons.AutoMirrored.Filled.List, size)
+    else TriggerTile(condition.lookalike(), size = size)
+}
+
 /** Edits [group]; [depth] is how many groups it is inside of, counting itself. */
 @Composable
 internal fun ConditionsEditor(group: Condition.Group, onChange: (Condition.Group) -> Unit, depth: Int = 1) {
+    // The positions of the open ones
+    var open by rememberSaveable { mutableStateOf(emptySet<Int>()) }
+    var isAdding by remember { mutableStateOf(false) }
+    var added by remember { mutableStateOf<Int?>(null) }
+
     if (group.conditions.size > 1 || depth > 1) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!group.any, onClick = { onChange(group.copy(any = false)) }, label = { Text("All of these") })
@@ -113,69 +118,73 @@ internal fun ConditionsEditor(group: Condition.Group, onChange: (Condition.Group
         ConditionCard(
             condition = condition,
             depth = depth,
+            isOpen = index in open,
+            isNew = index == added,
+            onOpenChange = { open = if (it) open + index else open - index },
             onChange = { changed ->
                 onChange(group.copy(conditions = group.conditions.toMutableList().apply { set(index, changed) }))
             },
             onRemove = {
+                added = null
+                open = open.filter { it != index }.map { if (it > index) it - 1 else it }.toSet()
                 onChange(group.copy(conditions = group.conditions.filterIndexed { i, _ -> i != index }))
             }
         )
     }
-    AddCondition(canAddGroup = depth < MAX_GROUP_DEPTH) { onChange(group.copy(conditions = group.conditions + it)) }
-}
+    AddStepButton("Add condition", isEmpty = group.conditions.isEmpty()) { isAdding = true }
 
-@Composable
-private fun AddCondition(canAddGroup: Boolean, onAdd: (Condition) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { expanded = true }) { Text("Add condition") }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            CONDITION_TYPES.forEach { (name, condition) ->
-                DropdownMenuItem(text = { Text(name) }, onClick = { expanded = false; onAdd(condition) })
-            }
-            if (canAddGroup) {
-                DropdownMenuItem(
-                    text = { Text("Group") },
-                    // Mostly wanted for "or" inside "and"
-                    onClick = { expanded = false; onAdd(Condition.Group(any = true)) }
-                )
+    if (isAdding) {
+        ScriptSheet("Add condition", onDismiss = { isAdding = false }) {
+            Column {
+                CONDITION_TYPES.filter { it.condition !is Condition.Group || depth < MAX_GROUP_DEPTH }.forEach { type ->
+                    TypeRow(
+                        type.name, type.description,
+                        onClick = {
+                            isAdding = false
+                            added = group.conditions.size
+                            open = open + group.conditions.size
+                            onChange(group.copy(conditions = group.conditions + type.condition))
+                        }
+                    ) { ConditionTile(type.condition, size = 40.dp) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ConditionCard(condition: Condition, depth: Int, onChange: (Condition) -> Unit, onRemove: () -> Unit) {
-    // Alternating, so that a group inside a group stands out
-    val color = MaterialTheme.colorScheme.run { if (depth % 2 == 1) surfaceContainerLowest else surfaceContainerHigh }
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = color),
-        modifier = Modifier.fillMaxWidth()
+private fun ConditionCard(
+    condition: Condition,
+    depth: Int,
+    isOpen: Boolean,
+    isNew: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    onChange: (Condition) -> Unit,
+    onRemove: () -> Unit
+) {
+    StepCard(
+        title = CONDITION_TYPES.first { it.condition::class == condition::class }.name,
+        sentence = condition.sentence().replaceFirstChar { it.uppercase() }.ifEmpty { "An empty group" },
+        isOpen = isOpen,
+        onOpenChange = onOpenChange,
+        menu = listOf(MenuItem("Remove", onRemove)),
+        isNew = isNew,
+        // Alternating, so that a group inside a group stands out
+        color = MaterialTheme.colorScheme.run { if (depth % 2 == 1) surfaceContainerLowest else surfaceContainerHigh },
+        tile = { ConditionTile(condition) }
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (condition !is Condition.Group) TriggerTile(condition.lookalike(), size = 36.dp)
-                Text(
-                    CONDITION_TYPES.firstOrNull { it.second::class == condition::class }?.first ?: "Group",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, contentDescription = "Remove condition") }
-            }
-            when (condition) {
-                is Condition.TimeRange -> TimeRangeFields(condition, onChange)
-                is Condition.Days -> DaysField(condition, onChange)
-                is Condition.Charger -> ConnectedChips(condition.connected) { onChange(Condition.Charger(it)) }
-                is Condition.Battery ->
-                    BatteryLevelFields(Trigger.BatteryLevel(condition.threshold, condition.condition)) {
-                        onChange(Condition.Battery(it.threshold, it.condition))
-                    }
-                is Condition.Wifi -> WifiFields(Trigger.Wifi(condition.ssid, condition.connected)) {
-                    onChange(Condition.Wifi(it.ssid, it.connected))
+        when (condition) {
+            is Condition.TimeRange -> TimeRangeFields(condition, onChange)
+            is Condition.Days -> DaysField(condition, onChange)
+            is Condition.Charger -> ConnectedChips(condition.connected) { onChange(Condition.Charger(it)) }
+            is Condition.Battery ->
+                BatteryLevelFields(Trigger.BatteryLevel(condition.threshold, condition.condition)) {
+                    onChange(Condition.Battery(it.threshold, it.condition))
                 }
-                is Condition.Group -> ConditionsEditor(condition, onChange, depth + 1)
+            is Condition.Wifi -> WifiFields(Trigger.Wifi(condition.ssid, condition.connected)) {
+                onChange(Condition.Wifi(it.ssid, it.connected))
             }
+            is Condition.Group -> ConditionsEditor(condition, onChange, depth + 1)
         }
     }
 }

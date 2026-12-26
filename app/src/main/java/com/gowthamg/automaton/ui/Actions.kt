@@ -1,7 +1,6 @@
 package com.gowthamg.automaton.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -33,10 +28,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -89,10 +86,11 @@ private val ACTION_GROUPS = listOf(
 private val Action.typeName: String
     get() = ACTION_GROUPS.firstNotNullOf { (_, types) -> types.firstOrNull { it.action::class == this::class } }.name
 
-internal val ActionsSaver = Saver<List<Action>, String>(
-    save = { ActionJson.encode(it).toString() },
-    restore = { ActionJson.decode(JSONArray(it)) }
-)
+internal val ActionDraftsSaver =
+    draftsSaver<Action>(encode = { ActionJson.encode(it).toString() }, decode = { ActionJson.decode(JSONArray(it)) })
+
+/** Closed, unless there is something left to fill in. */
+internal fun List<Action>.toDrafts() = map { Draft(it, isOpen = it.problem() != null) }.toMutableStateList()
 
 private val Action.icon: ImageVector
     get() = when (this) {
@@ -209,36 +207,39 @@ internal fun ActionRows(actions: List<Action>) {
 /** [triggers] decide which values can be put into texts. [onTry] does one action now and reports what went wrong. */
 @Composable
 internal fun ActionsEditor(
-    actions: List<Action>,
+    drafts: SnapshotStateList<Draft<Action>>,
     triggers: List<Trigger>,
     showProblems: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit,
-    onChange: (List<Action>) -> Unit
+    onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit
 ) {
     var isAdding by remember { mutableStateOf(false) }
     val placeholders = Placeholder.offeredFor(triggers)
 
-    if (actions.isEmpty()) SecondaryText("Choose what Automaton should do. Actions run from top to bottom.")
-    actions.forEachIndexed { index, action ->
-        ActionCard(
-            action = action,
-            placeholders = placeholders,
-            showProblem = showProblems,
-            missingAccess = missingAccess,
-            onAllow = onAllow,
-            onTry = onTry,
-            onChange = { changed -> onChange(actions.toMutableList().apply { set(index, changed) }) },
-            // Enough to put them in any order
-            onMoveUp = if (index == 0) null else {
-                { onChange(actions.toMutableList().apply { add(index - 1, removeAt(index)) }) }
-            },
-            onRemove = { onChange(actions.filterIndexed { i, _ -> i != index }) }
-        )
+    if (drafts.isEmpty()) SecondaryText("Choose what Automaton should do. Actions run from top to bottom.")
+    Column {
+        drafts.forEachIndexed { index, draft ->
+            key(draft) {
+                val menu = buildList {
+                    if (index > 0) add(MenuItem("Move up") { drafts.add(index - 1, drafts.removeAt(index)) })
+                    if (index < drafts.lastIndex) add(MenuItem("Move down") { drafts.add(index + 1, drafts.removeAt(index)) })
+                    add(MenuItem("Remove") { drafts.remove(draft) })
+                }
+                Row(
+                    modifier = Modifier
+                        .stepLine(index == 0, index == drafts.lastIndex, STEP_HEADER_HEIGHT / 2)
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(Modifier.padding(top = (STEP_HEADER_HEIGHT - STEP_TILE_SIZE) / 2)) { ActionTile(draft.value) }
+                    ActionCard(draft, menu, placeholders, showProblems, missingAccess, onAllow, onTry, Modifier.weight(1f))
+                }
+            }
+        }
     }
-    if (showProblems) actions.problem()?.let { ProblemText(it) }
-    TextButton(onClick = { isAdding = true }) { Text("Add action") }
+    if (showProblems) drafts.map { it.value }.problem()?.let { ProblemText(it) }
+    AddStepButton("Add action", isEmpty = drafts.isEmpty()) { isAdding = true }
 
     if (isAdding) {
         ScriptSheet("Add action", onDismiss = { isAdding = false }) {
@@ -246,95 +247,75 @@ internal fun ActionsEditor(
                 Column {
                     SectionTitle(title)
                     types.forEach { type ->
-                        ActionTypeRow(type) { isAdding = false; onChange(actions + type.action) }
+                        TypeRow(
+                            type.name, type.description,
+                            onClick = { isAdding = false; drafts.add(Draft(type.action, isOpen = true, isNew = true)) }
+                        ) { ActionTile(type.action, size = 40.dp) }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ActionTypeRow(type: ActionType, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ActionTile(type.action, size = 40.dp)
-        Column {
-            Text(type.name, style = MaterialTheme.typography.bodyLarge)
-            SecondaryText(type.description)
         }
     }
 }
 
 @Composable
 private fun ActionCard(
-    action: Action,
+    draft: Draft<Action>,
+    menu: List<MenuItem>,
     placeholders: List<Placeholder>,
     showProblem: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
     onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit,
-    onChange: (Action) -> Unit,
-    onMoveUp: (() -> Unit)?,
-    onRemove: () -> Unit
+    modifier: Modifier = Modifier
 ) {
+    val action = draft.value
     var isTrying by remember { mutableStateOf(false) }
     // Forgotten when the action changes
     var tryProblem by remember(action) { mutableStateOf<String?>(null) }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ActionTile(action)
-                Text(
-                    action.typeName,
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp)
-                )
-                // The others show nothing here
-                if (action !is Action.Wait && action !is Action.ShowOnWidget) {
-                    IconButton(
-                        onClick = {
-                            tryProblem = action.problem()
-                            if (tryProblem == null) {
-                                isTrying = true
-                                onTry(action) { isTrying = false; tryProblem = it }
-                            }
-                        },
-                        enabled = !isTrying
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "Try ${action.typeName}")
-                    }
-                }
-                if (onMoveUp != null) {
-                    IconButton(onClick = onMoveUp) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${action.typeName} up")
-                    }
-                }
-                IconButton(onClick = onRemove) {
-                    Icon(Icons.Filled.Close, contentDescription = "Remove ${action.typeName}")
-                }
-            }
-            ActionFields(action, placeholders, onChange)
-            val silences = action is Action.SetSound || action is Action.DoNotDisturb
-            if (silences && Access.DO_NOT_DISTURB in missingAccess) {
+    val unfinished = action.problem()
+    val problem = tryProblem ?: unfinished.takeIf { showProblem }
+    val needsAccess = (action is Action.SetSound || action is Action.DoNotDisturb) && Access.DO_NOT_DISTURB in missingAccess
+    // Without its fields, a closed one has to say that something is left to fill in
+    val hint = unfinished.takeIf { problem == null && !draft.isOpen }
+
+    StepCard(
+        title = action.typeName,
+        sentence = if (unfinished == null) action.sentence() else action.typeName,
+        isOpen = draft.isOpen,
+        onOpenChange = { draft.isOpen = it },
+        menu = menu,
+        modifier = modifier,
+        isNew = draft.isNew,
+        notice = if (problem == null && hint == null && !needsAccess) null else ({
+            if (needsAccess) {
                 SecondaryText("Automaton needs Do Not Disturb access for this. Choose Automaton in the list that opens.")
                 TextButton(onClick = { onAllow(Access.DO_NOT_DISTURB) }) { Text("Allow") }
             }
-            (tryProblem ?: action.problem().takeIf { showProblem })?.let { ProblemText(it) }
+            hint?.let { SecondaryText(it) }
+            problem?.let { ProblemText(it) }
+        }),
+        openActions = {
+            // The others show nothing here
+            if (action !is Action.Wait && action !is Action.ShowOnWidget) {
+                TextButton(
+                    onClick = {
+                        tryProblem = unfinished
+                        if (unfinished == null) {
+                            isTrying = true
+                            onTry(action) { isTrying = false; tryProblem = it }
+                        }
+                    },
+                    enabled = !isTrying
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Try", Modifier.padding(start = 8.dp))
+                }
+            }
         }
+    ) {
+        ActionFields(action, placeholders) { draft.value = it }
     }
 }
 
@@ -427,8 +408,6 @@ private fun ActionTextField(
     onChange: (String) -> Unit
 ) {
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    // The text can change from outside, when actions are moved
-    val shown = if (field.text == text) field else TextFieldValue(text, TextRange(text.length))
     var expanded by remember { mutableStateOf(false) }
 
     fun change(value: TextFieldValue) {
@@ -437,7 +416,7 @@ private fun ActionTextField(
     }
 
     OutlinedTextField(
-        value = shown,
+        value = field,
         onValueChange = ::change,
         label = { Text(label) },
         singleLine = isLink,
@@ -457,10 +436,10 @@ private fun ActionTextField(
                             text = { Text(placeholder.label) },
                             onClick = {
                                 expanded = false
-                                val start = shown.selection.min
+                                val start = field.selection.min
                                 change(
                                     TextFieldValue(
-                                        shown.text.replaceRange(start, shown.selection.max, placeholder.key),
+                                        field.text.replaceRange(start, field.selection.max, placeholder.key),
                                         TextRange(start + placeholder.key.length)
                                     )
                                 )
@@ -489,8 +468,3 @@ private fun <T> Choice(options: List<T>, selected: T, label: (T) -> String, onSe
 @Composable
 private fun OnOffChips(on: Boolean, onChange: (Boolean) -> Unit) =
     Choice(listOf(true, false), on, { if (it) "On" else "Off" }, onChange)
-
-@Composable
-private fun ProblemText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-}

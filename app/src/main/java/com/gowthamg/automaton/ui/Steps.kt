@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
@@ -22,24 +23,28 @@ private val STEP_PADDING = 8.dp
 /** A trigger, condition or action in words. [tile] must be [STEP_TILE_SIZE] wide. */
 internal class Step(val text: String, val tile: @Composable () -> Unit)
 
+/** The line that joins the tiles at the start of each row, which cover it. [center] is the middle of a tile. */
+@Composable
+internal fun Modifier.stepLine(isFirst: Boolean, isLast: Boolean, center: Dp): Modifier {
+    val color = MaterialTheme.colorScheme.outlineVariant
+    return drawBehind {
+        val inset = STEP_TILE_SIZE.toPx() / 2
+        val x = if (layoutDirection == LayoutDirection.Rtl) size.width - inset else inset
+        val top = if (isFirst) center.toPx() else 0f
+        val bottom = if (isLast) center.toPx() else size.height
+        drawLine(color, Offset(x, top), Offset(x, bottom), 2.dp.toPx())
+    }
+}
+
 /** What happens, from top to bottom, with a line that joins the tiles. */
 @Composable
 internal fun Steps(steps: List<Step>) {
-    val color = MaterialTheme.colorScheme.outlineVariant
     Column {
         steps.forEachIndexed { index, step ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // The tiles cover the parts of the line behind them
-                    .drawBehind {
-                        val inset = STEP_TILE_SIZE.toPx() / 2
-                        val x = if (layoutDirection == LayoutDirection.Rtl) size.width - inset else inset
-                        val center = STEP_PADDING.toPx() + inset
-                        val top = if (index == 0) center else 0f
-                        val bottom = if (index == steps.lastIndex) center else size.height
-                        drawLine(color, Offset(x, top), Offset(x, bottom), 2.dp.toPx())
-                    }
+                    .stepLine(index == 0, index == steps.lastIndex, STEP_PADDING + STEP_TILE_SIZE / 2)
                     .padding(vertical = STEP_PADDING),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {

@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -13,18 +14,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -52,13 +53,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Access
@@ -71,7 +75,6 @@ import com.gowthamg.automaton.INTERVALS
 import com.gowthamg.automaton.Idea
 import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.SettingType
-import com.gowthamg.automaton.TRIGGER_TYPES
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.cleaned
 import com.gowthamg.automaton.nextIntervalOccurrence
@@ -101,7 +104,7 @@ fun EditAutomationScreen(
     onBack: () -> Unit
 ) {
     val settings = automation?.settings.orEmpty()
-    val initialTriggers = remember { automation?.triggers ?: listOf(Trigger.NetworkChange) }
+    val initialTriggers = automation?.triggers.orEmpty()
     val initialInputs = remember {
         settings.filter { it.type != SettingType.SECRET }
             .associate { it.key to it.inputFor(automation?.settingValues?.get(it.key) ?: it.default) }
@@ -115,10 +118,11 @@ fun EditAutomationScreen(
     val initialUsesActions = if (automation == null) newScript == null else automation.actions != null
     val initialActions = automation?.actions.orEmpty()
     var usesActions by rememberSaveable { mutableStateOf(initialUsesActions) }
-    var actions by rememberSaveable(stateSaver = ActionsSaver) { mutableStateOf(initialActions) }
+    val actionDrafts = rememberSaveable(saver = ActionDraftsSaver) { initialActions.toDrafts() }
+    val actions = actionDrafts.map { it.value }
     var showReplaceCode by remember { mutableStateOf(false) }
     val triggers = rememberSaveable(saver = TriggerDraftsSaver) {
-        initialTriggers.map { TriggerDraft(it) }.toMutableStateList()
+        initialTriggers.map { Draft(it, isOpen = it.isUnfinished) }.toMutableStateList()
     }
     val initialConditions = automation?.conditions ?: NO_CONDITIONS
     var conditions by rememberSaveable(stateSaver = ConditionsSaver) { mutableStateOf(initialConditions) }
@@ -133,16 +137,13 @@ fun EditAutomationScreen(
 
     val chosenTriggers = triggers.map { draft ->
         // Keyboards like to add a space
-        when (val trigger = draft.trigger) {
+        when (val trigger = draft.value) {
             is Trigger.Wifi -> trigger.copy(ssid = trigger.ssid.trim())
             is Trigger.Nfc -> trigger.copy(name = trigger.name.trim())
             is Trigger.AppNotification -> trigger.copy(words = trigger.words.trim())
             else -> trigger
         }
     }.distinct()
-    val isUnfinished = chosenTriggers.any {
-        it is Trigger.Nfc && it.tagId.isEmpty() || it is Trigger.AppNotification && !it.isChosen
-    }
     val isChanged = name != automation?.name.orEmpty() ||
         usesActions != initialUsesActions ||
         (if (usesActions) actions != initialActions else script != initialScript) ||
@@ -170,17 +171,21 @@ fun EditAutomationScreen(
     fun use(idea: Idea) {
         name = idea.name
         triggers.clear()
-        triggers.add(TriggerDraft(idea.trigger))
+        triggers.add(Draft(idea.trigger, isOpen = idea.trigger.isUnfinished))
         conditions = idea.conditions
-        actions = idea.actions
+        actionDrafts.clear()
+        actionDrafts.addAll(idea.actions.toDrafts())
         showProblems = false
     }
 
     fun save() {
         val savedName = name.trim().ifEmpty { suggestedName.orEmpty() }
+        val triggersUnfinished = chosenTriggers.isEmpty() || chosenTriggers.any { it.isUnfinished }
         val actionsUnfinished = usesActions && (actions.problem() != null || actions.any { it.problem() != null })
-        if (savedName.isEmpty() || isUnfinished || actionsUnfinished || problems.isNotEmpty()) {
+        if (savedName.isEmpty() || triggersUnfinished || actionsUnfinished || problems.isNotEmpty()) {
             showProblems = true
+            triggers.forEach { if (it.value.isUnfinished) it.isOpen = true }
+            actionDrafts.forEach { if (it.value.problem() != null) it.isOpen = true }
             return
         }
         val values = settings.filter { it.type != SettingType.SECRET }
@@ -269,24 +274,14 @@ fun EditAutomationScreen(
             if (showIdeas) IdeaChips(chosenIdea, onChoose = ::use)
 
             val nameMissing = showProblems && name.isBlank() && !usesActions
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Name") },
-                singleLine = true,
-                isError = nameMissing,
-                supportingText = when {
-                    nameMissing -> ({ Text("Must be filled in") })
-                    name.isBlank() && usesActions -> ({
-                        Text(
-                            if (suggestedName == null) "Leave it empty and Automaton picks a name"
-                            else "Leave it empty for “$suggestedName”"
-                        )
-                    })
-                    else -> null
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+            NameField(name, suggestedName, onChange = { name = it })
+            if (nameMissing) ProblemText("Enter a name")
+            else if (name.isBlank() && usesActions) {
+                SecondaryText(
+                    if (suggestedName == null) "Leave it empty and Automaton picks a name"
+                    else "Leave it empty to use this name"
+                )
+            }
 
             if (settings.isNotEmpty()) {
                 SectionTitle("Settings")
@@ -310,43 +305,46 @@ fun EditAutomationScreen(
                         showProblems = showProblems,
                         missingAccess = missingAccess,
                         onAllow = onAllow,
-                        onRemove = if (triggers.size > 1) ({ triggers.remove(draft) }) else null
+                        onRemove = { triggers.remove(draft) }
                     )
                 }
             }
-            TextButton(onClick = { triggers.add(TriggerDraft(Trigger.DailyTime(8, 0))) }) { Text("Add trigger") }
+            if (showProblems && triggers.isEmpty()) {
+                ProblemText("Add a trigger. Choose Manual if you only want to start it yourself.")
+            }
+            var isAddingTrigger by remember { mutableStateOf(false) }
+            AddStepButton("Add trigger", isEmpty = triggers.isEmpty()) { isAddingTrigger = true }
+            if (isAddingTrigger) {
+                TriggerSheet(
+                    "Add trigger",
+                    onChoose = { isAddingTrigger = false; triggers.add(Draft(it, isOpen = true, isNew = true)) },
+                    onDismiss = { isAddingTrigger = false }
+                )
+            }
 
             SectionTitle("Only if")
             SecondaryText("Optional. Checked when a trigger fires, but not when you start it yourself.")
             ConditionsEditor(conditions, onChange = { conditions = it })
 
             if (automation?.plugin == null) {
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
+                    itemVerticalAlignment = Alignment.Bottom,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     SectionTitle(if (canUseActions) "Then" else "Script")
-                    if (!usesActions) TextButton(onClick = { showHelp = true }) { Text("Script help") }
-                }
-                if (canUseActions) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = usesActions,
-                            onClick = { if (!usesActions) switchToActions() },
-                            label = { Text("Choose actions") }
-                        )
-                        FilterChip(
-                            selected = !usesActions,
-                            onClick = { if (usesActions) switchToCode() },
-                            label = { Text("Write code") }
-                        )
+                    // Puts the words of the buttons, which are taller, next to the title and at the margin
+                    Row(Modifier.offset(12.dp, 12.dp)) {
+                        if (!usesActions) TextButton(onClick = { showHelp = true }) { Text("Script help") }
+                        if (canUseActions) {
+                            TextButton(onClick = { if (usesActions) switchToCode() else switchToActions() }) {
+                                Text(if (usesActions) "Write code" else "Use actions")
+                            }
+                        }
                     }
                 }
                 if (usesActions) {
-                    ActionsEditor(
-                        actions, chosenTriggers, showProblems, missingAccess, onAllow, onTry, onChange = { actions = it }
-                    )
+                    ActionsEditor(actionDrafts, chosenTriggers, showProblems, missingAccess, onAllow, onTry)
                 } else {
                     OutlinedTextField(
                         value = script,
@@ -380,98 +378,112 @@ private fun IdeaChips(chosen: Idea?, onChoose: (Idea) -> Unit) {
     }
 }
 
-/** A trigger being edited. */
-private class TriggerDraft(initial: Trigger) {
-    var trigger by mutableStateOf(initial)
+/** The routine's name in the size it has on its own page. Shows the [suggested] one while it is empty. */
+@Composable
+private fun NameField(name: String, suggested: String?, onChange: (String) -> Unit) {
+    val style = MaterialTheme.typography.headlineMedium
+    BasicTextField(
+        value = name,
+        // It can take several lines, but only by wrapping
+        onValueChange = { onChange(it.replace("\n", "")) },
+        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Name" },
+        decorationBox = { field ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    if (name.isEmpty()) {
+                        Text(suggested ?: "Name", style = style, color = MaterialTheme.colorScheme.outline)
+                    }
+                    field()
+                }
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    )
 }
 
-private val TriggerDraftsSaver = Saver<SnapshotStateList<TriggerDraft>, String>(
-    save = { drafts -> AutomationJson.encodeTriggers(drafts.map { it.trigger }) },
-    restore = { json -> AutomationJson.decodeTriggers(json).map { TriggerDraft(it) }.toMutableStateList() }
-)
+/** It could never fire like this. */
+private val Trigger.isUnfinished
+    get() = this is Trigger.Nfc && tagId.isEmpty() || this is Trigger.AppNotification && !isChosen
+
+private val TriggerDraftsSaver =
+    draftsSaver(encode = AutomationJson::encodeTriggers, decode = AutomationJson::decodeTriggers)
 
 private val InputsSaver = Saver<SnapshotStateMap<String, String>, HashMap<String, String>>(
     save = { HashMap(it) },
     restore = { saved -> mutableStateMapOf<String, String>().apply { putAll(saved) } }
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TriggerEditor(
-    draft: TriggerDraft,
+    draft: Draft<Trigger>,
     showProblems: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onRemove: (() -> Unit)?
+    onRemove: () -> Unit
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
+    var isChangingType by remember { mutableStateOf(false) }
+    val colors = draft.value.colors
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        modifier = Modifier.fillMaxWidth()
+    StepCard(
+        title = draft.value.typeName,
+        sentence = draft.value.sentence(),
+        isOpen = draft.isOpen,
+        onOpenChange = { draft.isOpen = it },
+        menu = listOf(MenuItem("Change trigger") { isChangingType = true }, MenuItem("Remove", onRemove)),
+        isNew = draft.isNew,
+        headerColor = colors.container,
+        headerContentColor = colors.content,
+        tile = { TriggerIcon(draft.value, size = 24.dp) }
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TriggerTile(draft.trigger)
-                ExposedDropdownMenuBox(
-                    expanded = menuExpanded,
-                    onExpandedChange = { menuExpanded = it },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    OutlinedTextField(
-                        value = draft.trigger.typeName,
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        TRIGGER_TYPES.forEach { type ->
-                            DropdownMenuItem(
-                                text = { Text(type.typeName) },
-                                onClick = {
-                                    if (type.typeName != draft.trigger.typeName) draft.trigger = type
-                                    menuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-                if (onRemove != null) {
-                    IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, contentDescription = "Remove trigger") }
-                }
+        when (val trigger = draft.value) {
+            is Trigger.Manual ->
+                SecondaryText("Tap Run now to start it, or press and hold the Automaton icon, which shows the first four. After saving, you can also add it to Quick Settings or a home screen widget.")
+            is Trigger.Share ->
+                SecondaryText("In another app, tap Share, then Automaton, then this routine. The script gets the text or link in context.data.")
+            is Trigger.NetworkChange ->
+                SecondaryText("When the phone changes between Wi-Fi, mobile data and no network.")
+            is Trigger.Wifi -> WifiFields(trigger) { draft.value = it }
+            is Trigger.DailyTime -> DailyTimeField(trigger) { draft.value = it }
+            is Trigger.Interval -> IntervalField(trigger) { draft.value = it }
+            is Trigger.PhoneStart ->
+                SecondaryText("After the phone is turned on or restarted, and you unlock it for the first time.")
+            is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.value = it }
+            is Trigger.Charger -> ChargerField(trigger) { draft.value = it }
+            is Trigger.Headphones -> {
+                ConnectedChips(trigger.connected) { draft.value = Trigger.Headphones(it) }
+                SecondaryText("Wired, USB or Bluetooth. Bluetooth speakers and cars count too; to choose one device, use Bluetooth device.")
             }
-
-            when (val trigger = draft.trigger) {
-                is Trigger.Manual ->
-                    SecondaryText("Tap Run now to start it, or press and hold the Automaton icon, which shows the first four. After saving, you can also add it to Quick Settings or a home screen widget.")
-                is Trigger.Share ->
-                    SecondaryText("In another app, tap Share, then Automaton, then this routine. The script gets the text or link in context.data.")
-                is Trigger.NetworkChange -> {}
-                is Trigger.Wifi -> WifiFields(trigger) { draft.trigger = it }
-                is Trigger.DailyTime -> DailyTimeField(trigger) { draft.trigger = it }
-                is Trigger.Interval -> IntervalField(trigger) { draft.trigger = it }
-                is Trigger.PhoneStart ->
-                    SecondaryText("After the phone is turned on or restarted, and you unlock it for the first time.")
-                is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.trigger = it }
-                is Trigger.Charger -> ChargerField(trigger) { draft.trigger = it }
-                is Trigger.Headphones -> {
-                    ConnectedChips(trigger.connected) { draft.trigger = Trigger.Headphones(it) }
-                    SecondaryText("Wired, USB or Bluetooth. Bluetooth speakers and cars count too; to choose one device, use Bluetooth device.")
-                }
-                is Trigger.Bluetooth -> BluetoothFields(
-                    trigger,
-                    isAllowed = Access.BLUETOOTH !in missingAccess,
-                    onAllow = { onAllow(Access.BLUETOOTH) },
-                    onChange = { draft.trigger = it }
-                )
-                is Trigger.Nfc -> NfcFields(trigger, showProblems) { draft.trigger = it }
-                is Trigger.AppNotification -> NotificationFields(trigger, showProblems) { draft.trigger = it }
-            }
+            is Trigger.Bluetooth -> BluetoothFields(
+                trigger,
+                isAllowed = Access.BLUETOOTH !in missingAccess,
+                onAllow = { onAllow(Access.BLUETOOTH) },
+                onChange = { draft.value = it }
+            )
+            is Trigger.Nfc -> NfcFields(trigger, showProblems) { draft.value = it }
+            is Trigger.AppNotification -> NotificationFields(trigger, showProblems) { draft.value = it }
         }
+    }
+
+    if (isChangingType) {
+        TriggerSheet(
+            "Change trigger",
+            onChoose = { type ->
+                isChangingType = false
+                if (type.typeName != draft.value.typeName) draft.value = type
+                draft.isOpen = true
+            },
+            onDismiss = { isChangingType = false }
+        )
     }
 }
 
