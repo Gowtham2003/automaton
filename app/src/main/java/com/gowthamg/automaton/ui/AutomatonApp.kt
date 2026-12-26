@@ -156,7 +156,9 @@ fun AutomatonApp(
                     ActivityScreen(
                         runs = triggerManager.runLogs,
                         automationId = activityFilterId,
-                        onSelectAutomation = { activityFilterId = it }
+                        onSelectAutomation = { activityFilterId = it },
+                        existingIds = triggerManager.automations.map { it.id }.toSet(),
+                        onOpenAutomation = { navigator.openInTab(AutomationsRoute, AutomationRoute(it)) }
                     )
                 }
                 entry<AutomationRoute> { route ->

@@ -42,6 +42,18 @@ class RunStats(runs: List<RunRecord>) {
     private fun List<Long>.median(): Long? = if (isEmpty()) null else sorted().let { (it[(size - 1) / 2] + it[size / 2]) / 2 }
 }
 
+/**
+ * Puts runs next to each other together if they say the same: one automation, with the same output.
+ * Failed runs always stay alone, so that none is overlooked.
+ */
+fun List<RunRecord>.foldRepeats(): List<List<RunRecord>> = fold(mutableListOf<MutableList<RunRecord>>()) { groups, run ->
+    val previous = groups.lastOrNull()?.last()
+    val isRepeat = previous != null && previous.success && run.success &&
+        previous.automationId == run.automationId && previous.output.trim() == run.output.trim()
+    if (isRepeat) groups.last().add(run) else groups.add(mutableListOf(run))
+    groups
+}
+
 /** For example "0.4 s", "42 s" or "3 min 5 s". */
 fun durationText(ms: Long): String {
     val seconds = ms / 1_000

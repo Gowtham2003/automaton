@@ -74,6 +74,26 @@ class RunRecordTest {
     }
 
     @Test
+    fun onlyRepeatsNextToEachOtherAreFolded() {
+        val rain = run().copy(output = "Dry")
+        val runs = listOf(
+            rain, rain.copy(output = "Dry\n"), rain.copy(automationName = "Renamed"),
+            rain.copy(output = "Wet"),
+            rain.copy(automationId = "other", output = "Wet"),
+            rain
+        )
+        assertEquals(listOf(3, 1, 1, 1), runs.foldRepeats().map { it.size })
+        assertEquals(runs, runs.foldRepeats().flatten())
+        assertEquals(emptyList<List<RunRecord>>(), emptyList<RunRecord>().foldRepeats())
+    }
+
+    @Test
+    fun failedRunsAreNeverFolded() {
+        val failed = run(success = false)
+        assertEquals(listOf(1, 1, 1, 2), listOf(run(), failed, failed, run(), run()).foldRepeats().map { it.size })
+    }
+
+    @Test
     fun durationsAreShort() {
         assertEquals(
             listOf("0.0 s", "0.4 s", "9.9 s", "42 s", "3 min", "3 min 5 s"),

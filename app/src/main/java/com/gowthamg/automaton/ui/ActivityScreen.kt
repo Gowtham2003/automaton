@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -22,6 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +53,7 @@ import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.RunStats
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.durationText
+import com.gowthamg.automaton.foldRepeats
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -58,9 +63,14 @@ fun ActivityScreen(
     runs: List<RunRecord>,
     /** Null shows every automation. */
     automationId: String?,
-    onSelectAutomation: (String?) -> Unit
+    onSelectAutomation: (String?) -> Unit,
+    /** Automations that still exist, so their runs can lead to them. */
+    existingIds: Set<String>,
+    onOpenAutomation: (String) -> Unit
 ) {
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+    // By its oldest run, which stays the same when new runs join
+    var openFoldId by rememberSaveable { mutableStateOf<String?>(null) }
     var failedOnly by rememberSaveable { mutableStateOf(false) }
     val selected = runs.filter { automationId == null || it.automationId == automationId }
     // They are kept in the order they ended, which differs if a long run overlaps others
@@ -102,15 +112,36 @@ fun ActivityScreen(
                                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp)
                                 )
                             }
-                            items(dayRuns, key = { it.id }) { run ->
-                                val expanded = expandedId == run.id
-                                RunRow(
-                                    run = run,
-                                    time = timeOfDay(run.triggeredAt),
-                                    expanded = expanded,
-                                    onClick = { expandedId = if (expanded) null else run.id },
-                                    modifier = Modifier.padding(horizontal = 20.dp)
-                                )
+                            dayRuns.foldRepeats().forEach { fold ->
+                                val isFold = fold.size > 1
+                                val foldId = fold.last().id
+                                val isOpen = openFoldId == foldId
+                                if (isFold) item(key = "fold $foldId") {
+                                    FoldRow(
+                                        runs = fold,
+                                        isOpen = isOpen,
+                                        onClick = { openFoldId = if (isOpen) null else foldId },
+                                        modifier = Modifier.animateItem()
+                                    )
+                                }
+                                if (!isFold || isOpen) items(fold, key = { it.id }) { run ->
+                                    val expanded = expandedId == run.id
+                                    Box(Modifier.animateItem()) {
+                                        RunRow(
+                                            run = run,
+                                            time = timeOfDay(run.triggeredAt),
+                                            expanded = expanded,
+                                            onClick = { expandedId = if (expanded) null else run.id },
+                                            modifier = Modifier.padding(start = if (isFold) 38.dp else 20.dp, end = 20.dp),
+                                            // The fold above them already has both
+                                            showName = !isFold,
+                                            showOutput = !isFold,
+                                            onOpenAutomation = if (run.automationId in existingIds) {
+                                                { onOpenAutomation(run.automationId) }
+                                            } else null
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -160,7 +191,76 @@ internal fun RunStats.summary(): String = listOfNotNull(
     usualDurationMs?.let { "usually ${durationText(it)}" }
 ).joinToString()
 
-/** One run, with its output; [expanded] shows all of it, and when and why it ran. */
+/** Several [runs] with the same result, newest first, in the space of one. */
+@Composable
+private fun FoldRow(runs: List<RunRecord>, isOpen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val newest = runs.first()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = if (isOpen) "Hide the runs" else "Show the runs", onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        RunBar(success = true)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    newest.automationName,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    timeOfDay(newest.triggeredAt),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            Text(
+                newest.shownOutput(whole = false),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${runs.size} runs since ${timeOfDay(runs.last().triggeredAt)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary
+                )
+                Icon(
+                    if (isOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = colors.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunBar(success: Boolean) {
+    Box(
+        Modifier
+            .width(4.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.run { if (success) primary else error }, CircleShape)
+    )
+}
+
+/** Only the first line unless [whole]. Cutting off the others with maxLines would also cut the end of the first one. */
+private fun RunRecord.shownOutput(whole: Boolean): String =
+    output.ifBlank { "(no output)" }.let { if (whole) it else it.trimStart().lineSequence().first() }
+
+/**
+ * One run, with its output; [expanded] shows all of it, when and why it ran, and a way to its
+ * automation unless [onOpenAutomation] is null.
+ */
 @Composable
 internal fun RunRow(
     run: RunRecord,
@@ -168,7 +268,10 @@ internal fun RunRow(
     expanded: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showName: Boolean = true
+    showName: Boolean = true,
+    /** Whether to show the output before it is expanded. */
+    showOutput: Boolean = true,
+    onOpenAutomation: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -181,12 +284,7 @@ internal fun RunRow(
             .animateContentSize(),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(
-            Modifier
-                .width(4.dp)
-                .fillMaxHeight()
-                .background(if (run.success) colors.primary else colors.error, CircleShape)
-        )
+        RunBar(run.success)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val result = if (run.success) "Ran" else "Failed"
@@ -208,15 +306,18 @@ internal fun RunRow(
                     modifier = Modifier.widthIn(min = 40.dp)
                 )
             }
-            Text(
-                // Cutting off the other lines with maxLines would also cut the end of the first one
-                text = run.output.ifBlank { "(no output)" }.let { if (expanded) it else it.trimStart().lineSequence().first() },
+            if (showOutput || expanded) Text(
+                text = run.shownOutput(whole = expanded),
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 color = colors.onSurfaceVariant,
                 maxLines = if (expanded) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (expanded) RunDetails(run)
+            if (expanded && onOpenAutomation != null) {
+                // Its text lines up with the details, without the button's own padding
+                TextButton(onClick = onOpenAutomation, modifier = Modifier.offset(x = (-12).dp)) { Text("Open routine") }
+            }
         }
     }
 }
