@@ -77,7 +77,7 @@ private val STEP_SHAPE = RoundedCornerShape(20.dp)
 /**
  * A trigger, condition or action in the editor. Closed, it only says what it does in a [sentence]; open, it
  * shows its [fields]. The [notice] below them is always shown. [openActions] are buttons next to Done. If it
- * [isNew], the form scrolls to it.
+ * [isNew], the form scrolls to it. With a [handle], it can be dragged; the [menu] must offer the same.
  */
 @Composable
 internal fun StepCard(
@@ -92,6 +92,7 @@ internal fun StepCard(
     headerColor: Color = color,
     headerContentColor: Color = MaterialTheme.colorScheme.onSurface,
     tile: (@Composable () -> Unit)? = null,
+    handle: Modifier? = null,
     notice: (@Composable ColumnScope.() -> Unit)? = null,
     openActions: @Composable RowScope.() -> Unit = {},
     fields: @Composable ColumnScope.() -> Unit
@@ -131,7 +132,17 @@ internal fun StepCard(
                             .weight(1f)
                             .padding(vertical = 8.dp)
                     )
-                    StepMenu(title, menu)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (handle != null) {
+                            Icon(
+                                AutomatonIcons.DragHandle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = handle.padding(horizontal = 8.dp, vertical = 12.dp)
+                            )
+                        }
+                        StepMenu(title, menu)
+                    }
                 }
             }
             if (isOpen || notice != null) {

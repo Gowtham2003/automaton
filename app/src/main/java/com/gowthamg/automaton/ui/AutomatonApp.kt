@@ -112,7 +112,7 @@ fun AutomatonApp(
                         onNewAutomation = { navigator.open(EditAutomationRoute(null)) },
                         onOpenPlayground = { navigator.open(PlaygroundRoute) },
                         onBrowsePlugins = { navigator.openInTab(ExploreRoute) },
-                        onBackup = { navigator.open(BackupRoute) }
+                        onRestore = { navigator.open(BackupRoute) }
                     )
                 }
                 entry<ExploreRoute> {
@@ -121,7 +121,8 @@ fun AutomatonApp(
                         installedVersions = triggerManager.automations.mapNotNull { it.plugin }
                             .associate { it.id to it.version },
                         onOpen = { navigator.open(PluginRoute(it.info.id)) },
-                        onImported = { navigator.open(ImportRoute(System.currentTimeMillis())) }
+                        onImported = { navigator.open(ImportRoute(System.currentTimeMillis())) },
+                        onBackup = { navigator.open(BackupRoute) }
                     )
                 }
                 entry<PluginRoute> { route ->
@@ -213,7 +214,7 @@ fun AutomatonApp(
                         isSetup = route.isSetup,
                         missingAccess = missingAccess,
                         onAllow = onAllow,
-                        onTry = triggerManager::tryAction,
+                        onTry = triggerManager::tryActions,
                         onSave = { saved, secrets ->
                             triggerManager.save(saved, secrets)
                             // Not again after a small change, such as the name

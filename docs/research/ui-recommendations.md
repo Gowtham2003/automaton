@@ -8,7 +8,7 @@ Checked on 2026-12-29 against the code on `dev`, without running the app. Source
 |---|---|
 | Two-column tiles in Explore, with a short `summary` | `PluginCard` in `ui/ExploreScreen.kt` is a large card with the whole description, and there are 15 official plugins. |
 | Permissions collapsed to one row on a routine's page, with warnings still shown | The list is long on a routine such as Morning briefing. The plugin page before installing keeps the full list. |
-| Import at the top of Explore, backup at the end of the routines | Both are list items after the last plugin card. |
+| Import at the top of Explore, with backup in its top bar | Both are list items after the last plugin card. |
 | "Open routine" on an expanded run in Activity | `RunRow` only expands, so a failed run leads nowhere. |
 | Settings higher on a routine's page, each opening the editor | In `ui/AutomationScreen.kt` they come after the Quick Settings section and can't be tapped. |
 | Line numbers and highlighting in the script fields | `ui/PlaygroundScreen.kt` and `ui/EditAutomationScreen.kt` use a plain monospace text field. |

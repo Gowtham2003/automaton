@@ -274,8 +274,8 @@ class TriggerManager(
         }
     }
 
-    /** Does a single action straight away, with sample values from the trigger. [onDone] gets what went wrong, or null. */
-    fun tryAction(action: Action, onDone: (problem: String?) -> Unit) {
+    /** Does [actions] straight away, with sample values from the trigger. [onDone] gets what went wrong, or null. */
+    fun tryActions(actions: List<Action>, onDone: (problem: String?) -> Unit) {
         val data = JSONObject()
             .put("app", "App").put("title", "Title").put("text", "Text").put("url", "https://example.com")
         val contextJson = JSONObject()
@@ -284,7 +284,7 @@ class TriggerManager(
             .put("settings", JSONObject())
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            val lines = runScript(listOf(action).cleaned().toScript(), contextJson)
+            val lines = runScript(actions.cleaned().toScript(), contextJson)
             onDone(lines.firstOrNull { it.isError }?.text)
         }
     }

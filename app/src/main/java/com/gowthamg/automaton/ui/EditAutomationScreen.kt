@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -61,7 +60,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -99,7 +97,7 @@ fun EditAutomationScreen(
     isSetup: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit,
+    onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit,
     onSave: (Automation, secrets: Map<String, String>) -> Unit,
     onBack: () -> Unit
 ) {
@@ -346,14 +344,7 @@ fun EditAutomationScreen(
                 if (usesActions) {
                     ActionsEditor(actionDrafts, chosenTriggers, showProblems, missingAccess, onAllow, onTry)
                 } else {
-                    OutlinedTextField(
-                        value = script,
-                        onValueChange = { script = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 240.dp),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-                    )
+                    CodeField(script, onCodeChange = { script = it })
                 }
             }
         }

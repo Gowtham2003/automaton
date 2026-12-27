@@ -204,7 +204,7 @@ internal fun ActionRows(actions: List<Action>) {
     }
 }
 
-/** [triggers] decide which values can be put into texts. [onTry] does one action now and reports what went wrong. */
+/** [triggers] decide which values can be put into texts. [onTry] does actions now and reports what went wrong. */
 @Composable
 internal fun ActionsEditor(
     drafts: SnapshotStateList<Draft<Action>>,
@@ -212,9 +212,10 @@ internal fun ActionsEditor(
     showProblems: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit
+    onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit
 ) {
     var isAdding by remember { mutableStateOf(false) }
+    val reorder = rememberReorderState(drafts)
     val placeholders = Placeholder.offeredFor(triggers)
 
     if (drafts.isEmpty()) SecondaryText("Choose what Automaton should do. Actions run from top to bottom.")
@@ -227,19 +228,25 @@ internal fun ActionsEditor(
                     add(MenuItem("Remove") { drafts.remove(draft) })
                 }
                 Row(
-                    modifier = Modifier
+                    modifier = with(reorder) { Modifier.reorderRow(draft) }
                         .stepLine(index == 0, index == drafts.lastIndex, STEP_HEADER_HEIGHT / 2)
                         .padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(Modifier.padding(top = (STEP_HEADER_HEIGHT - STEP_TILE_SIZE) / 2)) { ActionTile(draft.value) }
-                    ActionCard(draft, menu, placeholders, showProblems, missingAccess, onAllow, onTry, Modifier.weight(1f))
+                    ActionCard(
+                        draft, menu, placeholders, showProblems, missingAccess, onAllow, onTry,
+                        modifier = Modifier.weight(1f),
+                        handle = if (drafts.size > 1) with(reorder) { Modifier.reorderHandle(draft) } else null
+                    )
                 }
             }
         }
     }
     if (showProblems) drafts.map { it.value }.problem()?.let { ProblemText(it) }
     AddStepButton("Add action", isEmpty = drafts.isEmpty()) { isAdding = true }
+    // One has its own button
+    if (drafts.size > 1) TryAll(drafts, onTry)
 
     if (isAdding) {
         ScriptSheet("Add action", onDismiss = { isAdding = false }) {
@@ -259,6 +266,36 @@ internal fun ActionsEditor(
 }
 
 @Composable
+private fun TryAll(
+    drafts: List<Draft<Action>>,
+    onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit
+) {
+    val actions = drafts.map { it.value }
+    var isTrying by remember { mutableStateOf(false) }
+    // Forgotten when the actions change
+    var problem by remember(actions) { mutableStateOf<String?>(null) }
+
+    OutlinedButton(
+        onClick = {
+            val unfinished = drafts.filter { it.value.problem() != null }
+            unfinished.forEach { it.isOpen = true }
+            problem = if (unfinished.isEmpty()) actions.problem() else "Fill in every action first"
+            if (problem == null) {
+                isTrying = true
+                onTry(actions) { isTrying = false; problem = it }
+            }
+        },
+        enabled = !isTrying,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(if (isTrying) "Trying…" else "Try all actions", Modifier.padding(start = 8.dp))
+    }
+    problem?.let { ProblemText(it) }
+    SecondaryText("Does them now, without checking “Only if”.")
+}
+
+@Composable
 private fun ActionCard(
     draft: Draft<Action>,
     menu: List<MenuItem>,
@@ -266,8 +303,9 @@ private fun ActionCard(
     showProblem: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onTry: (Action, onDone: (problem: String?) -> Unit) -> Unit,
-    modifier: Modifier = Modifier
+    onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
+    handle: Modifier? = null
 ) {
     val action = draft.value
     var isTrying by remember { mutableStateOf(false) }
@@ -288,6 +326,7 @@ private fun ActionCard(
         menu = menu,
         modifier = modifier,
         isNew = draft.isNew,
+        handle = handle,
         notice = if (problem == null && hint == null && !needsAccess) null else ({
             if (needsAccess) {
                 SecondaryText("Automaton needs Do Not Disturb access for this. Choose Automaton in the list that opens.")
@@ -304,7 +343,7 @@ private fun ActionCard(
                         tryProblem = unfinished
                         if (unfinished == null) {
                             isTrying = true
-                            onTry(action) { isTrying = false; tryProblem = it }
+                            onTry(listOf(action)) { isTrying = false; tryProblem = it }
                         }
                     },
                     enabled = !isTrying

@@ -54,7 +54,7 @@ fun AutomationsScreen(
     onNewAutomation: () -> Unit,
     onOpenPlayground: () -> Unit,
     onBrowsePlugins: () -> Unit,
-    onBackup: () -> Unit
+    onRestore: () -> Unit
 ) {
     val automations = triggerManager.automations
     val neededAccess = automations.neededAccess(missingAccess)
@@ -70,7 +70,7 @@ fun AutomationsScreen(
                 Modifier.padding(innerPadding)
             ) {
                 Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
-                TextButton(onClick = onBackup) { Text("Restore a backup") }
+                TextButton(onClick = onRestore) { Text("Restore a backup") }
             }
         } else {
             LazyColumn(
@@ -91,7 +91,6 @@ fun AutomationsScreen(
                         onOpen = { onOpen(automation) }
                     )
                 }
-                item(key = "backup") { BackupRow(onBackup) }
             }
         }
     }
@@ -159,25 +158,6 @@ private fun AccessHint(access: Access, onAllow: () -> Unit) {
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onAllow) { Text("Allow") }
-        }
-    }
-}
-
-/** At the end of what it saves. */
-@Composable
-private fun BackupRow(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        NeutralTile(AutomatonIcons.Save, size = 48.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Back up or restore", style = MaterialTheme.typography.titleMedium)
-            SecondaryText("Keep all your routines in a file")
         }
     }
 }
