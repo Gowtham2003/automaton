@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 /** A trigger or an action being edited. Only an open one shows its fields. [isNew] if the user just added it. */
 internal class Draft<T>(initial: T, isOpen: Boolean, val isNew: Boolean = false) {
@@ -238,6 +240,36 @@ internal fun TypeRow(name: String, description: String, onClick: () -> Unit, til
         }
     }
 }
+
+/** Scrolls the form to the first thing that keeps it from being saved. */
+internal class ProblemFinder {
+    private val intoView = BringIntoViewRequester()
+    private var shown by mutableStateOf<Any?>(null)
+    private var timesShown by mutableIntStateOf(0)
+
+    /** [problem] is the key that its part of the form gave to [problemAnchor]. */
+    fun show(problem: Any?) {
+        shown = problem
+        timesShown++
+    }
+
+    fun Modifier.problemAnchor(problem: Any): Modifier =
+        if (problem == shown) bringIntoViewRequester(intoView) else this
+
+    @Composable
+    fun ScrollEffect() {
+        // Counted, so that saving again scrolls back to the same problem
+        LaunchedEffect(timesShown) {
+            if (timesShown == 0) return@LaunchedEffect
+            intoView.bringIntoView()
+            // A step that has to open first only then has its full height
+            delay(STEP_OPENING_MS)
+            intoView.bringIntoView()
+        }
+    }
+}
+
+private const val STEP_OPENING_MS = 400L
 
 @Composable
 internal fun ProblemText(text: String) {

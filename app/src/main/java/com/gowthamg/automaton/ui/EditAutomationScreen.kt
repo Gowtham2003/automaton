@@ -130,6 +130,8 @@ fun EditAutomationScreen(
     // Not saveable: saved state is handed to the system unencrypted
     val secrets = remember { mutableStateMapOf<String, String>() }
     var showProblems by rememberSaveable { mutableStateOf(false) }
+    val problemFinder = remember { ProblemFinder() }
+    problemFinder.ScrollEffect()
     var showDiscard by remember { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
 
@@ -178,10 +180,19 @@ fun EditAutomationScreen(
 
     fun save() {
         val savedName = name.trim().ifEmpty { suggestedName.orEmpty() }
-        val triggersUnfinished = chosenTriggers.isEmpty() || chosenTriggers.any { it.isUnfinished }
-        val actionsUnfinished = usesActions && (actions.problem() != null || actions.any { it.problem() != null })
-        if (savedName.isEmpty() || triggersUnfinished || actionsUnfinished || problems.isNotEmpty()) {
+        // In the order of the form
+        val firstProblem = when {
+            // With actions, it is only missing if they are too
+            savedName.isEmpty() && !usesActions -> NAME_PROBLEM
+            problems.isNotEmpty() -> settings.first { it.key in problems }
+            triggers.isEmpty() -> TRIGGERS_PROBLEM
+            else -> triggers.firstOrNull { it.value.isUnfinished }
+                ?: actionDrafts.firstOrNull { usesActions && it.value.problem() != null }
+                ?: ACTIONS_PROBLEM.takeIf { usesActions && actions.problem() != null }
+        }
+        if (firstProblem != null) {
             showProblems = true
+            problemFinder.show(firstProblem)
             triggers.forEach { if (it.value.isUnfinished) it.isOpen = true }
             actionDrafts.forEach { if (it.value.problem() != null) it.isOpen = true }
             return
@@ -272,7 +283,9 @@ fun EditAutomationScreen(
             if (showIdeas) IdeaChips(chosenIdea, onChoose = ::use)
 
             val nameMissing = showProblems && name.isBlank() && !usesActions
-            NameField(name, suggestedName, onChange = { name = it })
+            Box(with(problemFinder) { Modifier.problemAnchor(NAME_PROBLEM) }) {
+                NameField(name, suggestedName, onChange = { name = it })
+            }
             if (nameMissing) ProblemText("Enter a name")
             else if (name.isBlank() && usesActions) {
                 SecondaryText(
@@ -285,13 +298,18 @@ fun EditAutomationScreen(
                 SectionTitle("Settings")
                 settings.forEach { setting ->
                     val values = if (setting.type == SettingType.SECRET) secrets else inputs
-                    SettingField(
-                        setting = setting,
-                        input = values[setting.key].orEmpty(),
-                        onInput = { values[setting.key] = it },
-                        problem = problems[setting.key].takeIf { showProblems },
-                        hasSavedSecret = automation?.settingValues?.containsKey(setting.key) == true
-                    )
+                    Column(
+                        modifier = with(problemFinder) { Modifier.problemAnchor(setting) },
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SettingField(
+                            setting = setting,
+                            input = values[setting.key].orEmpty(),
+                            onInput = { values[setting.key] = it },
+                            problem = problems[setting.key].takeIf { showProblems },
+                            hasSavedSecret = automation?.settingValues?.containsKey(setting.key) == true
+                        )
+                    }
                 }
             }
 
@@ -303,12 +321,15 @@ fun EditAutomationScreen(
                         showProblems = showProblems,
                         missingAccess = missingAccess,
                         onAllow = onAllow,
-                        onRemove = { triggers.remove(draft) }
+                        onRemove = { triggers.remove(draft) },
+                        modifier = with(problemFinder) { Modifier.problemAnchor(draft) }
                     )
                 }
             }
             if (showProblems && triggers.isEmpty()) {
-                ProblemText("Add a trigger. Choose Manual if you only want to start it yourself.")
+                Box(with(problemFinder) { Modifier.problemAnchor(TRIGGERS_PROBLEM) }) {
+                    ProblemText("Add a trigger. Choose Manual if you only want to start it yourself.")
+                }
             }
             var isAddingTrigger by remember { mutableStateOf(false) }
             AddStepButton("Add trigger", isEmpty = triggers.isEmpty()) { isAddingTrigger = true }
@@ -342,7 +363,9 @@ fun EditAutomationScreen(
                     }
                 }
                 if (usesActions) {
-                    ActionsEditor(actionDrafts, chosenTriggers, showProblems, missingAccess, onAllow, onTry)
+                    ActionsEditor(
+                        actionDrafts, chosenTriggers, showProblems, problemFinder, missingAccess, onAllow, onTry
+                    )
                 } else {
                     CodeField(script, onCodeChange = { script = it })
                 }
@@ -350,6 +373,9 @@ fun EditAutomationScreen(
         }
     }
 }
+
+private const val NAME_PROBLEM = "name"
+private const val TRIGGERS_PROBLEM = "triggers"
 
 @Composable
 private fun IdeaChips(chosen: Idea?, onChoose: (Idea) -> Unit) {
@@ -420,7 +446,8 @@ private fun TriggerEditor(
     showProblems: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var isChangingType by remember { mutableStateOf(false) }
     val colors = draft.value.colors
@@ -431,6 +458,7 @@ private fun TriggerEditor(
         isOpen = draft.isOpen,
         onOpenChange = { draft.isOpen = it },
         menu = listOf(MenuItem("Change trigger") { isChangingType = true }, MenuItem("Remove", onRemove)),
+        modifier = modifier,
         isNew = draft.isNew,
         headerColor = colors.container,
         headerContentColor = colors.content,

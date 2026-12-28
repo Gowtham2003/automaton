@@ -204,12 +204,16 @@ internal fun ActionRows(actions: List<Action>) {
     }
 }
 
-/** [triggers] decide which values can be put into texts. [onTry] does actions now and reports what went wrong. */
+/**
+ * [triggers] decide which values can be put into texts. [onTry] does actions now and reports what went wrong.
+ * [problemFinder] finds an unfinished action by its draft, and a problem with the whole list by [ACTIONS_PROBLEM].
+ */
 @Composable
 internal fun ActionsEditor(
     drafts: SnapshotStateList<Draft<Action>>,
     triggers: List<Trigger>,
     showProblems: Boolean,
+    problemFinder: ProblemFinder,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
     onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit
@@ -236,14 +240,16 @@ internal fun ActionsEditor(
                     Box(Modifier.padding(top = (STEP_HEADER_HEIGHT - STEP_TILE_SIZE) / 2)) { ActionTile(draft.value) }
                     ActionCard(
                         draft, menu, placeholders, showProblems, missingAccess, onAllow, onTry,
-                        modifier = Modifier.weight(1f),
+                        modifier = with(problemFinder) { Modifier.weight(1f).problemAnchor(draft) },
                         handle = if (drafts.size > 1) with(reorder) { Modifier.reorderHandle(draft) } else null
                     )
                 }
             }
         }
     }
-    if (showProblems) drafts.map { it.value }.problem()?.let { ProblemText(it) }
+    if (showProblems) drafts.map { it.value }.problem()?.let {
+        Box(with(problemFinder) { Modifier.problemAnchor(ACTIONS_PROBLEM) }) { ProblemText(it) }
+    }
     AddStepButton("Add action", isEmpty = drafts.isEmpty()) { isAdding = true }
     // One has its own button
     if (drafts.size > 1) TryAll(drafts, onTry)
@@ -264,6 +270,8 @@ internal fun ActionsEditor(
         }
     }
 }
+
+internal const val ACTIONS_PROBLEM = "actions"
 
 @Composable
 private fun TryAll(
