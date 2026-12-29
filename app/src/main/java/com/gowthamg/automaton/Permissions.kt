@@ -29,7 +29,9 @@ data class Permissions(
     /** What the notification that started the script says. */
     val readNotifications: Boolean = false,
     /** Which app is playing, and the title and artist. */
-    val nowPlaying: Boolean = false
+    val nowPlaying: Boolean = false,
+    /** The screen's brightness and timeout. */
+    val display: Boolean = false
 ) {
     /** Settings whose host the script may use. */
     val settingKeys: Set<String>
@@ -84,6 +86,7 @@ data class Permissions(
         if (sound) add(PermissionSummary("Ring an alarm, speak, control media, change the volume and silence the phone"))
         if (open) add(PermissionSummary("Open apps and any website", isWarning = true))
         if (clipboard) add(PermissionSummary("Replace the text you last copied"))
+        if (display) add(PermissionSummary("Change the screen's brightness and how long it stays on"))
         val canSend = network.isNotEmpty() || open
         if (readNotifications) {
             add(PermissionSummary(
@@ -123,6 +126,10 @@ data class Permissions(
         if (!nowPlaying) throw PermissionDeniedException("getNowPlaying() needs the \"nowPlaying\" permission")
     }
 
+    fun requireDisplay(function: String) {
+        if (!display) throw PermissionDeniedException("$function() needs the \"display\" permission")
+    }
+
     fun requireHost(url: URL) {
         // The HTTP client parses the URL again and may read these differently from java.net.URL,
         // which would let a URL pass the check for one host and connect to another
@@ -153,6 +160,7 @@ data class Permissions(
         .put("clipboard", clipboard)
         .put("readNotifications", readNotifications)
         .put("nowPlaying", nowPlaying)
+        .put("display", display)
 
     companion object {
         const val ANY_HOST = "*"
@@ -173,7 +181,7 @@ data class Permissions(
         /** Throws, naming the problem, on anything it doesn't understand. */
         fun fromJson(json: JSONObject): Permissions {
             val unknown = json.keys().asSequence().toSet() -
-                setOf("network", "notify", "deviceInfo", "sound", "open", "clipboard", "readNotifications", "nowPlaying")
+                setOf("network", "notify", "deviceInfo", "sound", "open", "clipboard", "readNotifications", "nowPlaying", "display")
             require(unknown.isEmpty()) { "Unknown permission: ${unknown.joinToString()}" }
             return Permissions(
                 network = if (json.has("network")) hosts(json.getJSONArray("network")) else emptySet(),
@@ -183,7 +191,8 @@ data class Permissions(
                 open = json.flag("open"),
                 clipboard = json.flag("clipboard"),
                 readNotifications = json.flag("readNotifications"),
-                nowPlaying = json.flag("nowPlaying")
+                nowPlaying = json.flag("nowPlaying"),
+                display = json.flag("display")
             )
         }
 

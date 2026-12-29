@@ -20,6 +20,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.KeyEvent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -31,6 +32,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private val STREAMS = mapOf(
@@ -75,6 +78,28 @@ fun Context.appLabel(packageName: String): String? = try {
 fun volumeStep(percent: Int, min: Int, max: Int): Int {
     require(percent in 0..100) { "The volume must be from 0 to 100" }
     return (max * percent / 100.0).roundToInt().coerceIn(min, max)
+}
+
+/**
+ * The value of Android's brightness setting (1 to 255) with the system slider at [percent]. The slider isn't linear
+ * in it: this is the curve Android's settings use (BrightnessUtils in AOSP).
+ */
+fun brightnessSetting(percent: Int): Int {
+    require(percent in 0..100) { BAD_BRIGHTNESS }
+    val position = percent / 100.0
+    val linear = if (position <= 0.5) (position / 0.5).pow(2) else exp((position - 0.55991073) / 0.17883277) + 0.28466892
+    return (1 + 254 * linear.coerceIn(0.0, 12.0) / 12).roundToInt()
+}
+
+private const val BAD_BRIGHTNESS = "The brightness must be from 0 to 100, or \"auto\""
+
+/** For `setScreenTimeout`: [seconds] as Android stores it. */
+fun timeoutMillis(seconds: Any?): Int {
+    val value = (seconds as? Number)?.toDouble()
+    require(value != null && value >= 1 && value <= Int.MAX_VALUE / 1000) {
+        "The screen timeout must be a number of seconds, at least 1"
+    }
+    return (value * 1000).toInt()
 }
 
 /**
@@ -158,6 +183,32 @@ class ScriptActions(private val context: Context, private val scope: CoroutineSc
         notifications.setInterruptionFilter(
             if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL
         )
+    }
+
+    /** [value] is a percent of the system's slider, which turns automatic brightness off, or "auto". */
+    fun setBrightness(value: Any?) {
+        val setting = if (value == "auto") null else {
+            brightnessSetting(requireNotNull(value as? Number) { BAD_BRIGHTNESS }.toDouble().roundToInt())
+        }
+        checkCanWriteSettings()
+        val resolver = context.contentResolver
+        Settings.System.putInt(
+            resolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
+            if (setting == null) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+            else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+        )
+        if (setting != null) Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, setting)
+    }
+
+    fun setScreenTimeout(seconds: Any?) {
+        val millis = timeoutMillis(seconds)
+        checkCanWriteSettings()
+        Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, millis)
+    }
+
+    private fun checkCanWriteSettings() = check(Settings.System.canWrite(context)) {
+        "Changing the screen needs permission to modify system settings. Allow it for Automaton in Android's " +
+            "settings: search there for \"modify system settings\""
     }
 
     /** Android turns it off again if Automaton stops running. */

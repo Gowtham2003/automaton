@@ -39,6 +39,8 @@ class BridgeMessagesTest {
         "setVolume" to listOf("{}", "{percent: 50}", "{percent: 'loud', stream: 'media'}", "{percent: -1, stream: 5}"),
         "setSoundMode" to listOf("{}", "{mode: 5}"),
         "setDoNotDisturb" to listOf("{}", "{on: 'yes'}", "{on: 5}"),
+        "setBrightness" to listOf("{}", "{value: 'bright'}", "{value: -1}", "{value: true}"),
+        "setScreenTimeout" to listOf("{}", "{seconds: 'long'}", "{seconds: 0}"),
         "torch" to listOf("{}", "{on: 'yes'}", "{on: 5}"),
         "copyText" to listOf("{}"),
         "openUrl" to listOf("{}", "{url: 5}"),

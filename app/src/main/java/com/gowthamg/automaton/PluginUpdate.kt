@@ -9,7 +9,8 @@ fun Permissions.addedIn(newer: Permissions) = Permissions(
     open = newer.open && !open,
     clipboard = newer.clipboard && !clipboard,
     readNotifications = newer.readNotifications && !readNotifications,
-    nowPlaying = newer.nowPlaying && !nowPlaying
+    nowPlaying = newer.nowPlaying && !nowPlaying,
+    display = newer.display && !display
 )
 
 /** What updating to [newer] would allow that this plugin can't do now. */
@@ -60,7 +61,8 @@ fun suggestPermissions(script: String) = Permissions(
     sound = script.calls("alarm", "speak", "mediaControl", "setVolume", "setSoundMode", "setDoNotDisturb"),
     open = script.calls("openUrl", "openApp"),
     clipboard = script.calls("copyText"),
-    nowPlaying = script.calls("getNowPlaying")
+    nowPlaying = script.calls("getNowPlaying"),
+    display = script.calls("setBrightness", "setScreenTimeout")
 )
 
 /** Whether a script calls any of these [functions], as far as can be told without running it. */

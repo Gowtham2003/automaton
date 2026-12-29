@@ -22,6 +22,9 @@ sealed class Action {
     data class DoNotDisturb(val on: Boolean) : Action()
     data class SetVolume(val type: VolumeType, val percent: Int) : Action()
     data class Torch(val on: Boolean) : Action()
+    /** A null [percent] is automatic brightness. */
+    data class SetBrightness(val percent: Int?) : Action()
+    data class SetScreenTimeout(val seconds: Int) : Action()
     object Vibrate : Action()
     data class ControlMedia(val command: MediaCommand) : Action()
 
@@ -73,6 +76,12 @@ enum class Placeholder(val label: String, internal val code: String) {
 /** In seconds. */
 val WAITS = listOf(5, 10, 30, 60, 120, 180)
 
+/** Offered for the brightness, where null is automatic. */
+val BRIGHTNESS_LEVELS = listOf(null, 10, 30, 50, 75, 100)
+
+/** In seconds. */
+val SCREEN_TIMEOUTS = listOf(15, 30, 60, 120, 300, 600)
+
 /** Leaves the rest of a script's 5 minutes for the other actions. */
 private const val MAX_WAIT_SECONDS = 240
 
@@ -93,7 +102,8 @@ fun Action.problem(): String? = when (this) {
     }
     is Action.RunCode -> "Write some code".takeIf { code.isBlank() }
     is Action.ShowOnWidget, is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch,
-    is Action.Vibrate, is Action.ControlMedia, is Action.Wait -> null
+    is Action.Vibrate, is Action.ControlMedia, is Action.Wait, is Action.SetBrightness,
+    is Action.SetScreenTimeout -> null
 }
 
 /** What is wrong with the list itself, or null. */
@@ -144,6 +154,8 @@ private fun Action.toCode(): Code {
         is Action.DoNotDisturb -> "setDoNotDisturb($on);"
         is Action.SetVolume -> "setVolume($percent, '${type.name.lowercase()}');"
         is Action.Torch -> "torch($on);"
+        is Action.SetBrightness -> "setBrightness(${percent ?: "'auto'"});"
+        is Action.SetScreenTimeout -> "setScreenTimeout($seconds);"
         is Action.Vibrate -> "vibrate(500);"
         is Action.ControlMedia -> "mediaControl('${command.name.lowercase()}');"
         is Action.OpenApp -> "openApp(${quoted(app)});"
@@ -207,6 +219,8 @@ object ActionJson {
         is Action.DoNotDisturb -> typed("doNotDisturb").put("on", action.on)
         is Action.SetVolume -> typed("setVolume").put("volume", action.type.name).put("percent", action.percent)
         is Action.Torch -> typed("torch").put("on", action.on)
+        is Action.SetBrightness -> typed("setBrightness").put("percent", action.percent ?: "auto")
+        is Action.SetScreenTimeout -> typed("setScreenTimeout").put("seconds", action.seconds)
         is Action.Vibrate -> typed("vibrate")
         is Action.ControlMedia -> typed("controlMedia").put("command", action.command.name)
         is Action.OpenApp -> typed("openApp").put("app", action.app)
@@ -229,6 +243,10 @@ object ActionJson {
         "setVolume" ->
             Action.SetVolume(VolumeType.valueOf(json.getString("volume")), json.requireInt("percent", 0..100))
         "torch" -> Action.Torch(json.getBoolean("on"))
+        "setBrightness" -> Action.SetBrightness(
+            if (json.get("percent") == "auto") null else json.requireInt("percent", 0..100)
+        )
+        "setScreenTimeout" -> Action.SetScreenTimeout(json.requireInt("seconds", 1..Int.MAX_VALUE / 1000))
         "vibrate" -> Action.Vibrate
         "controlMedia" -> Action.ControlMedia(MediaCommand.valueOf(json.getString("command")))
         "openApp" -> Action.OpenApp(json.getString("app"))

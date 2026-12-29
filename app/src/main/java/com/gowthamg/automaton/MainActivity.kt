@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
         if (!getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) {
             add(Access.DO_NOT_DISTURB)
         }
+        if (!Settings.System.canWrite(this@MainActivity)) add(Access.SYSTEM_SETTINGS)
     }
 
     private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -143,6 +144,10 @@ class MainActivity : ComponentActivity() {
             Access.READ_NOTIFICATIONS -> askToReadNotifications()
             // A list of apps: Android has no public way to open Automaton's own switch
             Access.DO_NOT_DISTURB -> startFirst(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            Access.SYSTEM_SETTINGS -> startFirst(
+                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")),
+                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
+            )
             Access.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             }

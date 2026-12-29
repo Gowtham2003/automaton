@@ -300,6 +300,8 @@ internal class ScriptRunner(
     function setSoundMode(mode)   { __send('setSoundMode', { mode: String(mode) }); }
     function setDoNotDisturb(on = true) { __send('setDoNotDisturb', { on: Boolean(on) }); }
     function torch(on = true)     { __send('torch', { on: Boolean(on) }); }
+    function setBrightness(value) { __send('setBrightness', { value: value === 'auto' ? 'auto' : Number(value) }); }
+    function setScreenTimeout(seconds) { __send('setScreenTimeout', { seconds: Number(seconds) }); }
     function copyText(text)       { __send('copyText', { text: String(text) }); }
     function openUrl(url)         { __send('openUrl', { url: String(url) }); }
     function openApp(app)         { __send('openApp', { app: String(app) }); }

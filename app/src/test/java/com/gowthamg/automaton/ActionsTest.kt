@@ -11,7 +11,8 @@ class ActionsTest {
         Action.Notify("Title", "It's \"quoted\"\n{battery}%"), Action.Alarm("Up", ""), Action.Speak("Hi"),
         Action.Ask("Sure?"), Action.ShowOnWidget(""), Action.SetSound(SoundMode.VIBRATE), Action.DoNotDisturb(false),
         Action.SetVolume(VolumeType.RING, 40), Action.Torch(true), Action.Vibrate, Action.OpenApp("com.example"),
-        Action.ControlMedia(MediaCommand.NEXT),
+        Action.ControlMedia(MediaCommand.NEXT), Action.SetBrightness(null), Action.SetBrightness(30),
+        Action.SetScreenTimeout(60),
         Action.OpenLink("https://example.com"), Action.CopyText("{link}"), Action.Wait(5),
         Action.RunCode("const a = 1;\ntoast(a); // done", "Says 1")
     )
@@ -133,6 +134,15 @@ class ActionsTest {
     fun `what runs is what the actions say`() {
         val json = """[{"id":"x","name":"x","script":"other()","triggers":[],"actions":[{"type":"vibrate"}]}]"""
         assertEquals("vibrate(500);", AutomationJson.decode(json).single().script)
+    }
+
+    @Test
+    fun `screen actions call the display functions`() {
+        val script = listOf(Action.SetBrightness(null), Action.SetBrightness(30), Action.SetScreenTimeout(60)).toScript()
+        assertEquals("setBrightness('auto');\nsetBrightness(30);\nsetScreenTimeout(60);", script)
+        assertEquals(Permissions(display = true), suggestPermissions(script))
+        val screen = listOf(automation(listOf(Action.SetScreenTimeout(60))))
+        assertEquals(Access.SYSTEM_SETTINGS, screen.neededAccess(setOf(Access.SYSTEM_SETTINGS)))
     }
 
     @Test

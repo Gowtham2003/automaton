@@ -46,9 +46,11 @@ import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.Action
 import com.gowthamg.automaton.ActionJson
+import com.gowthamg.automaton.BRIGHTNESS_LEVELS
 import com.gowthamg.automaton.JsBridge
 import com.gowthamg.automaton.MediaCommand
 import com.gowthamg.automaton.Placeholder
+import com.gowthamg.automaton.SCREEN_TIMEOUTS
 import com.gowthamg.automaton.SoundMode
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.VolumeType
@@ -77,6 +79,8 @@ private val ACTION_GROUPS = listOf(
         ActionType("Set the volume", "Of media, ringing, notifications or alarms", Action.SetVolume(VolumeType.MEDIA, 50)),
         ActionType("Control media", "Play, pause or skip", Action.ControlMedia(MediaCommand.PAUSE)),
         ActionType("Torch", "Turn it on or off", Action.Torch(true)),
+        ActionType("Set brightness", "A level, or automatic", Action.SetBrightness(50)),
+        ActionType("Set screen timeout", "How long the screen stays on", Action.SetScreenTimeout(60)),
         ActionType("Vibrate", "Once, for half a second", Action.Vibrate)
     ),
     "Open or copy" to listOf(
@@ -117,6 +121,8 @@ private val Action.icon: ImageVector
         is Action.SetVolume -> AutomatonIcons.Volume
         is Action.ControlMedia -> AutomatonIcons.PlayPause
         is Action.Torch -> AutomatonIcons.Torch
+        is Action.SetBrightness -> AutomatonIcons.Brightness
+        is Action.SetScreenTimeout -> AutomatonIcons.Screen
         is Action.Vibrate -> AutomatonIcons.Vibrate
         is Action.OpenApp -> AutomatonIcons.Open
         is Action.OpenLink -> AutomatonIcons.Link
@@ -162,6 +168,9 @@ private fun Action.sentence(): String = when (this) {
     is Action.DoNotDisturb -> "Turn Do Not Disturb ${if (on) "on" else "off"}"
     is Action.SetVolume -> "Set the ${type.label.lowercase()} volume to $percent%"
     is Action.Torch -> "Turn the torch ${if (on) "on" else "off"}"
+    is Action.SetBrightness ->
+        if (percent == null) "Set the brightness to automatic" else "Set the brightness to $percent%"
+    is Action.SetScreenTimeout -> "Turn the screen off after ${duration(seconds)}"
     is Action.Vibrate -> "Vibrate"
     is Action.ControlMedia -> when (command) {
         MediaCommand.PLAY -> "Play media"
@@ -196,7 +205,7 @@ internal fun suggestedName(triggers: List<Trigger>, actions: List<Action>): Stri
     val main = actions.firstOrNull { it !is Action.Ask && it !is Action.Wait } ?: actions.firstOrNull() ?: return null
     val what = when (main) {
         is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch, is Action.Vibrate,
-        is Action.ControlMedia -> main.sentence()
+        is Action.ControlMedia, is Action.SetBrightness, is Action.SetScreenTimeout -> main.sentence()
         is Action.OpenApp -> if (main.app.isEmpty()) main.typeName else main.sentence()
         // The user's own text could be long
         else -> main.typeName
@@ -360,7 +369,12 @@ private fun ActionCard(
     val problem = tryProblem ?: unfinished.takeIf { showProblem } ?: syntaxProblem?.let { "Mistake in the code: $it" }
     val silences = action is Action.SetSound || action is Action.DoNotDisturb ||
         action is Action.RunCode && action.code.calls("setSoundMode", "setDoNotDisturb")
-    val needsAccess = silences && Access.DO_NOT_DISTURB in missingAccess
+    val changesScreen = action is Action.SetBrightness || action is Action.SetScreenTimeout ||
+        action is Action.RunCode && action.code.calls("setBrightness", "setScreenTimeout")
+    val needed = listOfNotNull(
+        Access.DO_NOT_DISTURB.takeIf { silences && it in missingAccess },
+        Access.SYSTEM_SETTINGS.takeIf { changesScreen && it in missingAccess }
+    )
     // A closed one stays short, unless something went wrong
     val shownOutput = output?.takeIf { lines -> draft.isOpen || lines.any { it.isError } }
     // Without its fields, a closed one has to say that something is left to fill in
@@ -375,10 +389,16 @@ private fun ActionCard(
         modifier = modifier,
         isNew = draft.isNew,
         handle = handle,
-        notice = if (problem == null && hint == null && shownOutput == null && !needsAccess) null else ({
-            if (needsAccess) {
-                SecondaryText("Automaton needs Do Not Disturb access for this. Choose Automaton in the list that opens.")
-                TextButton(onClick = { onAllow(Access.DO_NOT_DISTURB) }) { Text("Allow") }
+        notice = if (problem == null && hint == null && shownOutput == null && needed.isEmpty()) null else ({
+            needed.forEach { access ->
+                SecondaryText(
+                    if (access == Access.DO_NOT_DISTURB) {
+                        "Automaton needs Do Not Disturb access for this. Choose Automaton in the list that opens."
+                    } else {
+                        "Automaton needs permission to modify system settings for this."
+                    }
+                )
+                TextButton(onClick = { onAllow(access) }) { Text("Allow") }
             }
             hint?.let { SecondaryText(it) }
             problem?.let { ProblemText(it) }
@@ -452,6 +472,16 @@ private fun ActionFields(action: Action, placeholders: List<Placeholder>, onChan
             }
         }
         is Action.Torch -> OnOffChips(action.on) { onChange(Action.Torch(it)) }
+        is Action.SetBrightness -> {
+            Choice(BRIGHTNESS_LEVELS, action.percent, { if (it == null) "Automatic" else "$it%" }) {
+                onChange(Action.SetBrightness(it))
+            }
+            SecondaryText(STAYS)
+        }
+        is Action.SetScreenTimeout -> {
+            Choice(SCREEN_TIMEOUTS, action.seconds, ::duration) { onChange(Action.SetScreenTimeout(it)) }
+            SecondaryText(STAYS)
+        }
         is Action.Vibrate -> {}
         is Action.ControlMedia -> {
             Choice(MediaCommand.entries, action.command, { it.label }) { onChange(Action.ControlMedia(it)) }

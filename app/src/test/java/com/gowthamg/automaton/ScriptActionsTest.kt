@@ -59,4 +59,19 @@ class ScriptActionsTest {
         assertNull(liveText(success = false))
         assertNull(liveText(rain.copy(enabled = false)))
     }
+
+    @Test
+    fun `brightness percent is the slider position`() {
+        assertEquals(listOf(1, 6, 22, 68, 255), listOf(0, 25, 50, 75, 100).map { brightnessSetting(it) })
+        assertThrows(IllegalArgumentException::class.java) { brightnessSetting(101) }
+        assertThrows(IllegalArgumentException::class.java) { brightnessSetting(-1) }
+    }
+
+    @Test
+    fun `screen timeout is given in seconds`() {
+        assertEquals(30_000, timeoutMillis(30))
+        listOf(null, "30", 0, -1, Int.MAX_VALUE).forEach {
+            assertThrows(IllegalArgumentException::class.java) { timeoutMillis(it) }
+        }
+    }
 }

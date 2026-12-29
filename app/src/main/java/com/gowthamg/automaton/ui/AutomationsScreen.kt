@@ -239,6 +239,8 @@ internal fun Access.hint(): String = when (this) {
         "notification access. It only looks while a routine needs it."
     Access.DO_NOT_DISTURB -> "To silence your phone, Automaton needs Do Not Disturb access. Choose Automaton in " +
         "the list that opens."
+    Access.SYSTEM_SETTINGS -> "To change the screen's brightness or timeout, Automaton needs permission to " +
+        "modify system settings."
     Access.EXACT_ALARMS -> "Daily routines may run late until you allow exact alarms."
     Access.NOTIFICATIONS -> "Your routines can't show notifications until you allow them."
 }
@@ -252,6 +254,7 @@ private fun Attention.reason(): String = when (this) {
         Access.BLUETOOTH -> "Needs access to nearby devices"
         Access.READ_NOTIFICATIONS -> "Needs notification access"
         Access.DO_NOT_DISTURB -> "Needs Do Not Disturb access"
+        Access.SYSTEM_SETTINGS -> "Needs permission to modify system settings"
         Access.EXACT_ALARMS -> "May run late until you allow exact alarms"
         Access.NOTIFICATIONS -> "Can't show notifications until you allow them"
         Access.BACKGROUND -> "Needs to run in the background"

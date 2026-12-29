@@ -15,7 +15,7 @@ class ScriptPermissionsTest {
     private val all = Permissions(
         network = setOf(Permissions.ANY_HOST, "http://*"), notify = true, deviceInfo = true,
         sound = true, open = true, clipboard = true, readNotifications = true,
-        nowPlaying = true
+        nowPlaying = true, display = true
     )
 
     private fun needs(function: String, permission: String) = "$function() needs the \"$permission\" permission"
@@ -23,6 +23,7 @@ class ScriptPermissionsTest {
     private val noNotify = all.copy(notify = false)
     private val noSound = all.copy(sound = false)
     private val noOpen = all.copy(open = false)
+    private val noDisplay = all.copy(display = false)
 
     private val gated = mapOf(
         "fetch" to Gated(
@@ -43,6 +44,8 @@ class ScriptPermissionsTest {
         "setVolume" to Gated("setVolume(-1)", needs("setVolume", "sound"), noSound),
         "setSoundMode" to Gated("setSoundMode('none')", needs("setSoundMode", "sound"), noSound),
         "setDoNotDisturb" to Gated("setDoNotDisturb(false)", needs("setDoNotDisturb", "sound"), noSound),
+        "setBrightness" to Gated("setBrightness(-1)", needs("setBrightness", "display"), noDisplay),
+        "setScreenTimeout" to Gated("setScreenTimeout(-1)", needs("setScreenTimeout", "display"), noDisplay),
         "copyText" to Gated("copyText('x')", needs("copyText", "clipboard"), all.copy(clipboard = false)),
         "openUrl" to Gated("openUrl('file:///none')", needs("openUrl", "open"), noOpen),
         "openApp" to Gated("openApp('no such app')", needs("openApp", "open"), noOpen)

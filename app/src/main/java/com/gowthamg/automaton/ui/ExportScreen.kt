@@ -77,6 +77,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
         mutableStateOf(suggested.readNotifications || automation.triggers.any { it is Trigger.AppNotification })
     }
     var nowPlaying by rememberSaveable { mutableStateOf(suggested.nowPlaying) }
+    var display by rememberSaveable { mutableStateOf(suggested.display) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun info() = PluginInfo(
@@ -92,7 +93,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     /** Null, with [problem] set, if something in the form is wrong. */
     fun build(): ByteArray? = try {
         val network = hosts.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.toSet()
-        val permissions = Permissions(network, notify, deviceInfo, sound, open, clipboard, readNotifications, nowPlaying)
+        val permissions = Permissions(network, notify, deviceInfo, sound, open, clipboard, readNotifications, nowPlaying, display)
         AutomatonPackage.write(automation, info(), permissions).also { problem = null }
     } catch (e: InvalidPackageException) {
         problem = e.message
@@ -201,6 +202,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             SwitchRow("Copy text", clipboard) { clipboard = it }
             SwitchRow("Read the notifications that start it", readNotifications) { readNotifications = it }
             SwitchRow("See what's playing", nowPlaying) { nowPlaying = it }
+            SwitchRow("Change the screen's brightness and timeout", display) { display = it }
 
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(

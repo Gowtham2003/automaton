@@ -201,6 +201,14 @@ class JsBridge(
                 permissions?.requireSound("setDoNotDisturb")
                 actions.setDoNotDisturb(args.getBoolean("on"))
             }
+            "setBrightness" -> {
+                permissions?.requireDisplay("setBrightness")
+                actions.setBrightness(args.opt("value"))
+            }
+            "setScreenTimeout" -> {
+                permissions?.requireDisplay("setScreenTimeout")
+                actions.setScreenTimeout(args.opt("seconds"))
+            }
             "copyText" -> {
                 permissions?.requireClipboard()
                 actions.copyText(args.getString("text"))

@@ -14,7 +14,10 @@ enum class Access {
     READ_NOTIFICATIONS,
 
     /** Lets scripts silence the phone. */
-    DO_NOT_DISTURB
+    DO_NOT_DISTURB,
+
+    /** "Modify system settings": the screen's brightness and timeout. */
+    SYSTEM_SETTINGS
 }
 
 /** The most important of the [missing] access that these automations need now, or null. */
@@ -29,6 +32,8 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
             Access.READ_NOTIFICATIONS
         Access.DO_NOT_DISTURB in missing &&
             enabled.any { it.script.calls("setSoundMode", "setDoNotDisturb") } -> Access.DO_NOT_DISTURB
+        Access.SYSTEM_SETTINGS in missing &&
+            enabled.any { it.script.calls("setBrightness", "setScreenTimeout") } -> Access.SYSTEM_SETTINGS
         Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime } } ->
             Access.EXACT_ALARMS
         Access.NOTIFICATIONS in missing &&
