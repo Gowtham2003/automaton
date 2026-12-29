@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.gowthamg.automaton.Automation
+import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.nextAlarm
@@ -160,7 +161,14 @@ private fun nextSummary(enabled: List<Automation>, now: Long, day: LongRange): S
         .minByOrNull { it.second }
         // Nothing to wait for if the user starts them all
         ?: return if (enabled.all { a -> a.triggers.all { it is Trigger.Manual || it is Trigger.Share } }) null else "Waiting for something to happen"
-    return "${automation.name} runs ${if (at < day.last) "at" else "tomorrow at"} ${timeOfDay(at)}"
+    return nextRunText(automation, isToday = at < day.last, timeOfDay(at))
+}
+
+/** Like the routine's page: with conditions, whether it will run isn't known yet. */
+internal fun nextRunText(automation: Automation, isToday: Boolean, time: String): String {
+    val whenText = "${if (isToday) "at" else "tomorrow at"} $time"
+    return if (automation.conditions == NO_CONDITIONS) "${automation.name} runs $whenText"
+    else "${automation.name}: next check $whenText"
 }
 
 /**

@@ -241,7 +241,7 @@ private fun PluginTile(plugin: AutomatonPackage, installedVersion: Int?, onClick
 
 @Composable
 private fun LinkDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    var address by rememberSaveable { mutableStateOf("https://") }
+    var address by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Link to a plugin") },
@@ -250,12 +250,14 @@ private fun LinkDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
                 value = address,
                 onValueChange = { address = it },
                 label = { Text("Link to the .automaton file") },
+                placeholder = { Text("https://example.com/name.automaton") },
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth()
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(address.trim()) }, enabled = address.length > "https://".length) {
+            TextButton(onClick = { onConfirm(address) }, enabled = address.isNotBlank()) {
                 Text("Open")
             }
         },

@@ -64,3 +64,10 @@ object RunStates {
         widgetTexts = WidgetTextStore(context).load()
     )
 }
+
+/** Names the routine, since a widget can have several of these buttons. */
+internal fun runButtonDescription(name: String, canRun: Boolean, failed: Boolean): String = when {
+    !canRun -> "Open Automaton for $name"
+    failed -> "Run $name, last run failed"
+    else -> "Run $name"
+}

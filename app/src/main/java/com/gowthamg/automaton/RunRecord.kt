@@ -23,6 +23,12 @@ data class RunRecord(
 
     /** How long after its time it started, or null if it had none. */
     val lateMs: Long? get() = scheduledAt?.let { (triggeredAt - it).coerceAtLeast(0) }
+
+    /** The one line that says most about the run: its first error if it failed, else its first line. */
+    val summaryLine: String get() {
+        val lines = output.trim().lineSequence()
+        return lines.firstOrNull { !success && it.startsWith("Error: ") } ?: lines.first()
+    }
 }
 
 /** What a number of runs have in common. */

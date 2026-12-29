@@ -28,10 +28,16 @@ object PluginImport {
         }
     }
 
-    suspend fun fromLink(context: Context, address: String) = withContext(Dispatchers.IO) {
-        if (!address.startsWith("https://", ignoreCase = true) || Permissions.hostOf(address) == null) {
+    /** What the user typed or pasted, with https:// if it has no scheme. */
+    internal fun fullLink(typed: String): String =
+        typed.trim().let { if ("://" in it) it else "https://$it" }
+
+    suspend fun fromLink(context: Context, typed: String) = withContext(Dispatchers.IO) {
+        val address = fullLink(typed)
+        if (!address.startsWith("https://", ignoreCase = true)) {
             throw InvalidPackageException("The link must start with https://")
         }
+        if (Permissions.hostOf(address) == null) throw InvalidPackageException("That isn't a valid link.")
         try {
             // Follows redirects, but never from https to http
             val connection = URL(address).openConnection() as HttpURLConnection
@@ -47,7 +53,7 @@ object PluginImport {
                 connection.disconnect()
             }
         } catch (e: IOException) {
-            throw InvalidPackageException("The download failed: ${e.message}")
+            throw InvalidPackageException("The file couldn't be downloaded. Check the link and your internet connection.")
         }
     }
 

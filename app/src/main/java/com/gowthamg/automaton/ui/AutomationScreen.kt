@@ -209,6 +209,18 @@ fun AutomationScreen(
                 }
             }
 
+            // Here too, since Recent runs is below the fold
+            runs.firstOrNull()?.let { run ->
+                var expanded by rememberSaveable(run.id) { mutableStateOf(false) }
+                RunRow(
+                    run = run,
+                    time = timeAgo(run.triggeredAt),
+                    expanded = expanded,
+                    onClick = { expanded = !expanded },
+                    showName = false
+                )
+            }
+
             SectionTitle("What it does")
             Steps(
                 automation.triggers.steps() + automation.conditions.steps() +

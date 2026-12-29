@@ -277,11 +277,7 @@ private fun RunButton(state: RunState, showFailure: Boolean = false) {
     ) {
         Image(
             ImageProvider(if (state.isRunning) R.drawable.ic_notification else R.drawable.ic_play),
-            contentDescription = when {
-                !state.canRun -> "Open Automaton"
-                showFailure && state.lastRunFailed -> "Run, last run failed"
-                else -> "Run"
-            },
+            contentDescription = runButtonDescription(state.name, state.canRun, showFailure && state.lastRunFailed),
             colorFilter = ColorFilter.tint(content),
             modifier = GlanceModifier.size(24.dp)
         )

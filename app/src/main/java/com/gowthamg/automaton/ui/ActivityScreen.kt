@@ -253,9 +253,12 @@ private fun RunBar(success: Boolean) {
     )
 }
 
-/** Only the first line unless [whole]. Cutting off the others with maxLines would also cut the end of the first one. */
-private fun RunRecord.shownOutput(whole: Boolean): String =
-    output.ifBlank { "(no output)" }.let { if (whole) it else it.trimStart().lineSequence().first() }
+/** Only one line unless [whole]. Cutting off the others with maxLines would also cut the end of that one. */
+private fun RunRecord.shownOutput(whole: Boolean): String = when {
+    output.isBlank() -> "(no output)"
+    whole -> output
+    else -> summaryLine
+}
 
 /**
  * One run, with its output; [expanded] shows all of it, when and why it ran, and a way to its
