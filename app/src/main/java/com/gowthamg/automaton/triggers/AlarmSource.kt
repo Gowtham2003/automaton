@@ -1,0 +1,59 @@
+package com.gowthamg.automaton.triggers
+
+import com.gowthamg.automaton.Alarms
+import com.gowthamg.automaton.Automation
+import com.gowthamg.automaton.LOAD_WAKE_MS
+import com.gowthamg.automaton.Trigger
+import com.gowthamg.automaton.dueTrigger
+import com.gowthamg.automaton.lastOccurrence
+import com.gowthamg.automaton.launchAwake
+import com.gowthamg.automaton.overdueTrigger
+import org.json.JSONObject
+
+/** Daily time and repeat triggers. */
+internal class AlarmSource(
+    private val host: TriggerHost,
+    private val find: suspend (id: String) -> Automation?
+) : TriggerSource {
+    /** The time each automation's alarm is set for, by ID. Saved, since the alarm outlives the process. */
+    private val alarms = Alarms(host.context)
+
+    /** Sets every alarm again, and first runs what is overdue. */
+    override fun sync() {
+        host.automations.forEach { automation ->
+            val overdue = alarms.timeSet(automation.id)?.takeIf { automation.enabled }
+                ?.let { overdueTrigger(automation.triggers, it, System.currentTimeMillis()) }
+            // First, so that the overdue alarm is ignored if it arrives after all
+            alarms.schedule(automation)
+            if (overdue != null) fireTimed(automation, overdue)
+        }
+    }
+
+    /** Alarms stay set while Automaton isn't running. */
+    override fun close() {}
+
+    fun cancel(automation: Automation) = alarms.cancel(automation)
+
+    fun fire(id: String) {
+        host.launchAwake(LOAD_WAKE_MS) {
+            val automation = find(id)
+            if (automation == null || !automation.enabled) return@launchAwake
+            val now = System.currentTimeMillis()
+            // MIUI can deliver an alarm minutes early. It is also "early" if syncAlarms already ran it as overdue.
+            val isEarly = (alarms.timeSet(id) ?: now) > now
+            alarms.schedule(automation)
+            if (!isEarly) dueTrigger(automation.triggers, now)?.let { fireTimed(automation, it) }
+        }
+    }
+
+    private fun fireTimed(automation: Automation, trigger: Trigger) {
+        val data = JSONObject()
+        when (trigger) {
+            is Trigger.DailyTime -> data.put("hour", trigger.hour).put("minute", trigger.minute)
+            is Trigger.Interval -> data.put("minutes", trigger.minutes)
+            else -> {}
+        }
+        val scheduledAt = lastOccurrence(trigger, System.currentTimeMillis())
+        host.fire(automation, trigger.displayName, data, scheduledAt)
+    }
+}

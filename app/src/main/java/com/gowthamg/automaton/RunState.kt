@@ -55,7 +55,7 @@ fun runStates(
 }
 
 object RunStates {
-    /** Set by [TriggerManager]. Null while it isn't running or is still loading; then use [load]. */
+    /** Set by [TriggerManager] through [RunRecorder]. Null while it isn't running or is still loading; then use [load]. */
     val current = MutableStateFlow<List<RunState>?>(null)
 
     suspend fun load(context: Context): List<RunState> = runStates(

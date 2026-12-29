@@ -248,7 +248,7 @@ private val CONTEXT_VALUES = listOf(
     HelpEntry("context.appForeground", "true if Automaton was open when the script started.")
 )
 
-/** Describes the script API. Keep it in step with the preamble in TriggerManager. */
+/** Describes the script API. Keep it in step with the preamble in ScriptRunner. */
 @Composable
 fun ScriptHelpSheet(onDismiss: () -> Unit) {
     ScriptSheet("Script help", onDismiss) {

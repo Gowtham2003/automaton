@@ -1,0 +1,50 @@
+package com.gowthamg.automaton.triggers
+
+import com.gowthamg.automaton.Automation
+
+/** Everything that listens for triggers. They fire through [TriggerHost.fire]. Main-thread only. */
+internal class TriggerSources(host: TriggerHost, find: suspend (id: String) -> Automation?) {
+    private val wifi = WifiSource(host)
+    private val alarms = AlarmSource(host, find)
+    private val power = PowerSource(host)
+    private val notifications = NotificationSource(host)
+
+    /** Synced in this order. */
+    private val sources = listOf(
+        NetworkSource(host),
+        wifi,
+        alarms,
+        power,
+        ScreenSource(host),
+        HeadphonesSource(host),
+        BluetoothSource(host),
+        notifications
+    )
+
+    fun sync() = sources.forEach { it.sync() }
+
+    /** Only the notification listener, which has to be told even if there are no automations. */
+    fun syncNotifications() = notifications.sync()
+
+    fun syncAlarms() = alarms.sync()
+
+    fun fireAlarm(id: String) = alarms.fire(id)
+
+    fun cancelAlarm(automation: Automation) = alarms.cancel(automation)
+
+    /** Call when an automation is loaded, added or edited, so that an already met condition doesn't fire. */
+    fun prime(automation: Automation) = power.prime(automation)
+
+    /** Call with the old version of an automation that is edited or deleted. */
+    fun unprime(automation: Automation) = power.unprime(automation)
+
+    fun restartWifi() = wifi.restart()
+
+    /** The Wi-Fi network last read, for conditions. */
+    val latestWifi get() = wifi.latest
+
+    /** Waits until the Wi-Fi reading has settled. */
+    suspend fun awaitWifi() = wifi.awaitSettled()
+
+    fun close() = sources.forEach { it.close() }
+}

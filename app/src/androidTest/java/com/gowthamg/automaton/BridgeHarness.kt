@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 
 /** The methods a script's functions ask the bridge for, read from what is put around every script. */
 val BRIDGE_METHODS: Set<String> =
-    Regex("__(?:call|send)\\('(\\w+)'").findAll(TriggerManager.PREAMBLE_PREFIX).map { it.groupValues[1] }.toSet()
+    Regex("__(?:call|send)\\('(\\w+)'").findAll(ScriptRunner.PREAMBLE_PREFIX).map { it.groupValues[1] }.toSet()
 
 /** Runs [script] in the real sandbox. What would reach the user is added to [reached] instead. */
 fun runBridgeScript(

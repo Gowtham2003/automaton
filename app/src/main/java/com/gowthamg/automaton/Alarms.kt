@@ -8,7 +8,7 @@ import android.os.Build
 import androidx.core.content.edit
 
 /**
- * The alarms behind daily and repeat triggers. Apart from [TriggerManager], because [AlarmReceiver] sets the
+ * The alarms behind daily and repeat triggers. Apart from [com.gowthamg.automaton.triggers.AlarmSource], because [AlarmReceiver] sets the
  * next one itself when Android doesn't let it start the service.
  */
 class Alarms(private val context: Context) {
