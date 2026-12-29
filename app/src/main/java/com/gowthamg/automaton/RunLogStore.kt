@@ -42,7 +42,7 @@ class RunLogStore(private val context: Context) {
             val updated = JSONArray()
             updated.put(RunRecordJson.encode(record))
             val keepCount = minOf(existing.length(), capacity - 1)
-            for (i in 0 until keepCount) updated.put(existing.getJSONObject(i))
+            for (i in 0 until keepCount) updated.put(existing.get(i))
 
             prefs[KEY_RECORDS] = updated.toString()
         }
