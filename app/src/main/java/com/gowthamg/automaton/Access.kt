@@ -38,3 +38,6 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
 
 /** An alarm is stopped from its notification, and what can't be opened from the background is offered in one. */
 private val Permissions.usesNotifications get() = notify || sound || open
+
+/** Whether this automation itself lacks something. Running in the background is left out: all of them need it. */
+fun Automation.lacksAccess(missing: Set<Access>): Boolean = listOf(this).neededAccess(missing - Access.BACKGROUND) != null

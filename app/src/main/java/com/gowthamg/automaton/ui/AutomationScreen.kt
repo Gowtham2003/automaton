@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -21,10 +20,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -35,7 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,15 +43,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.Access
+import com.gowthamg.automaton.Skip
 import com.gowthamg.automaton.Automation
-import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.PermissionSummary
 import com.gowthamg.automaton.Permissions
 import com.gowthamg.automaton.PluginInfo
@@ -67,9 +62,6 @@ import com.gowthamg.automaton.Tiles
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.durationText
 import com.gowthamg.automaton.missingSettings
-import com.gowthamg.automaton.nextAlarm
-import java.text.SimpleDateFormat
-import java.util.Date
 
 private const val RECENT_RUNS = 5
 
@@ -79,6 +71,9 @@ fun AutomationScreen(
     automation: Automation,
     runs: List<RunRecord>,
     isRunning: Boolean,
+    skip: Skip?,
+    missingAccess: Set<Access>,
+    onAllow: (Access) -> Unit,
     hasFreeTile: Boolean,
     onAddTile: () -> Unit,
     onRemoveTile: () -> Unit,
@@ -93,7 +88,6 @@ fun AutomationScreen(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
-    val missing = automation.missingSettings()
 
     if (showDelete) {
         AlertDialog(
@@ -157,69 +151,17 @@ fun AutomationScreen(
             AutomationHeader(automation.name, automation.triggers.first(), active = automation.enabled)
             // Its description is the last step
 
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.run {
-                        if (automation.enabled) primaryContainer else surfaceContainerHighest
-                    }
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .toggleable(automation.enabled, role = Role.Switch) { onToggle() }
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (automation.enabled) "On" else "Off",
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        if (automation.enabled) {
-                            nextAlarm(automation.triggers, System.currentTimeMillis())?.let {
-                                val time = "${weekday(it)} at ${timeOfDay(it)}"
-                                // Whether the conditions will be met then isn't known yet
-                                Text(
-                                    if (automation.conditions == NO_CONDITIONS) "Next run: $time"
-                                    else "Next check: $time"
-                                )
-                            }
-                        }
-                    }
-                    Switch(checked = automation.enabled, onCheckedChange = null)
-                }
-            }
-
-            if (missing.isEmpty()) {
-                Button(onClick = onRunNow, enabled = !isRunning, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Text(if (isRunning) "Running…" else "Run now", Modifier.padding(start = 8.dp))
-                }
-            } else {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Needs setup: ${missing.joinToString { it.label }}")
-                        OutlinedButton(onClick = onEdit) { Text("Set up") }
-                    }
-                }
-            }
-
-            // Here too, since Recent runs is below the fold
-            runs.firstOrNull()?.let { run ->
-                var expanded by rememberSaveable(run.id) { mutableStateOf(false) }
-                RunRow(
-                    run = run,
-                    time = timeAgo(run.triggeredAt),
-                    expanded = expanded,
-                    onClick = { expanded = !expanded },
-                    showName = false
-                )
-            }
+            StatusCard(
+                automation = automation,
+                latest = runs.firstOrNull(),
+                skip = skip,
+                isRunning = isRunning,
+                missingAccess = missingAccess,
+                onAllow = onAllow,
+                onToggle = onToggle,
+                onRunNow = onRunNow,
+                onSetUp = onEdit
+            )
 
             SectionTitle("What it does")
             Steps(
@@ -235,14 +177,14 @@ fun AutomationScreen(
                 }
             }
 
-            SectionTitle("Recent runs")
-            if (runs.isEmpty()) {
-                SecondaryText("None yet")
-            } else {
+            // The latest is in the card
+            if (runs.size > 1) {
+                // Its figures count every run, also the one in the card
+                SectionTitle("History")
                 var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
                 RunStrip(runs)
                 RunFigures(RunStats(runs))
-                runs.take(RECENT_RUNS).forEach { run ->
+                runs.drop(1).take(RECENT_RUNS).forEach { run ->
                     val expanded = expandedId == run.id
                     RunRow(
                         run = run,
@@ -252,7 +194,7 @@ fun AutomationScreen(
                         showName = false
                     )
                 }
-                if (runs.size > RECENT_RUNS) {
+                if (runs.size > RECENT_RUNS + 1) {
                     TextButton(onClick = onShowAllRuns) { Text("Show all ${runs.size}") }
                 }
             }
@@ -363,10 +305,6 @@ private fun TileSection(slot: Int?, hasFreeTile: Boolean, onAdd: () -> Unit, onR
         else if (hasFreeTile) OutlinedButton(onClick = onAdd) { Text("Add") }
     }
 }
-
-@Composable
-private fun weekday(epochMs: Long): String =
-    SimpleDateFormat("EEEE", LocalConfiguration.current.locales[0]).format(Date(epochMs))
 
 /** The name and what kind of trigger starts it, at the top of an automation's or plugin's page. */
 @Composable

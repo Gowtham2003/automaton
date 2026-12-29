@@ -41,6 +41,7 @@ import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.TriggerManager
+import com.gowthamg.automaton.lacksAccess
 import com.gowthamg.automaton.missingSettings
 import com.gowthamg.automaton.neededAccess
 
@@ -87,6 +88,7 @@ fun AutomationsScreen(
                     AutomationRow(
                         automation = automation,
                         lastRun = triggerManager.runLogs.firstOrNull { it.automationId == automation.id },
+                        lacksAccess = automation.lacksAccess(missingAccess),
                         onToggle = { onToggle(automation) },
                         onOpen = { onOpen(automation) }
                     )
@@ -142,18 +144,7 @@ private fun AccessHint(access: Access, onAllow: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                when (access) {
-                    Access.BACKGROUND -> "Android may stop your routines until you let Automaton run in the background."
-                    Access.WIFI_NAMES -> "To recognise a Wi-Fi network by name, Android needs location switched on and " +
-                        "allowed all the time. Automaton only reads the network's name."
-                    Access.BLUETOOTH -> "To notice your Bluetooth devices, Automaton needs access to nearby devices."
-                    Access.READ_NOTIFICATIONS -> "To notice notifications from other apps, Automaton needs notification " +
-                        "access. It only looks at them while a routine needs it."
-                    Access.DO_NOT_DISTURB -> "To silence your phone, Automaton needs Do Not Disturb access. Choose Automaton in " +
-                        "the list that opens."
-                    Access.EXACT_ALARMS -> "Daily routines may run late until you allow exact alarms."
-                    Access.NOTIFICATIONS -> "Your routines can't show notifications until you allow them."
-                },
+                access.hint(),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
@@ -162,10 +153,24 @@ private fun AccessHint(access: Access, onAllow: () -> Unit) {
     }
 }
 
+internal fun Access.hint(): String = when (this) {
+    Access.BACKGROUND -> "Android may stop your routines until you let Automaton run in the background."
+    Access.WIFI_NAMES -> "To recognise a Wi-Fi network by name, Android needs location switched on and " +
+        "allowed all the time. Automaton only reads the network's name."
+    Access.BLUETOOTH -> "To notice your Bluetooth devices, Automaton needs access to nearby devices."
+    Access.READ_NOTIFICATIONS -> "To notice notifications from other apps, Automaton needs notification " +
+        "access. It only looks at them while a routine needs it."
+    Access.DO_NOT_DISTURB -> "To silence your phone, Automaton needs Do Not Disturb access. Choose Automaton in " +
+        "the list that opens."
+    Access.EXACT_ALARMS -> "Daily routines may run late until you allow exact alarms."
+    Access.NOTIFICATIONS -> "Your routines can't show notifications until you allow them."
+}
+
 @Composable
 private fun AutomationRow(
     automation: Automation,
     lastRun: RunRecord?,
+    lacksAccess: Boolean,
     onToggle: () -> Unit,
     onOpen: () -> Unit
 ) {
@@ -195,6 +200,8 @@ private fun AutomationRow(
             )
             if (automation.missingSettings().isNotEmpty()) {
                 Text("Needs setup", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            } else if (lacksAccess) {
+                Text("Needs access", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             } else if (lastRun != null) {
                 Text(
                     text = "${if (lastRun.success) "Ran" else "Failed"} ${timeAgo(lastRun.triggeredAt)}",

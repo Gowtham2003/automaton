@@ -38,4 +38,18 @@ class SkipTest {
             assertEquals(skip, SkipJson.decode(SkipJson.encode(skip)))
         }
     }
+
+    @Test fun aSkipIsShownOnlyWhileNewerThanTheLatestRun() {
+        val skip = Skip(100, "Daily time", SkipReason.StillRunning)
+        fun run(at: Long) = RunRecord(automationId = "a", automationName = "a", triggeredAt = at, success = true, output = "")
+        assertEquals(skip, skipToShow(skip, null))
+        assertEquals(skip, skipToShow(skip, run(50)))
+        assertNull(skipToShow(skip, run(150)))
+    }
+
+    @Test fun aRoutineLacksAccessOnlyForWhatItNeedsItself() {
+        val routine = Automation(name = "a", triggers = listOf(Trigger.Bluetooth("", "", true)), script = "")
+        assertEquals(false, routine.lacksAccess(setOf(Access.BACKGROUND)))
+        assertEquals(true, routine.lacksAccess(setOf(Access.BACKGROUND, Access.BLUETOOTH)))
+    }
 }

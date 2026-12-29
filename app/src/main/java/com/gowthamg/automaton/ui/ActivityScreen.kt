@@ -345,7 +345,7 @@ private fun RunDetails(run: RunRecord) {
 
 @Composable
 private fun DetailRow(label: String, value: String) {
-    Row {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,

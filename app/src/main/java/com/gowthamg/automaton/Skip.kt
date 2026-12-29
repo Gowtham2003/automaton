@@ -16,6 +16,9 @@ sealed class SkipReason {
     data object NotStarted : SkipReason()
 }
 
+/** [skip] if it is newer than the latest run, so that it still says something. */
+fun skipToShow(skip: Skip?, latest: RunRecord?): Skip? = skip?.takeIf { latest == null || it.at > latest.triggeredAt }
+
 /**
  * The condition to name for why this one isn't met, or null if it is: in an "all" group the first that fails,
  * and an "any" group as a whole.

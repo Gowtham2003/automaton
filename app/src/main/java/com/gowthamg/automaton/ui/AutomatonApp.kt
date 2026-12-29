@@ -169,6 +169,9 @@ fun AutomatonApp(
                         automation = automation,
                         runs = triggerManager.runLogs.filter { it.automationId == route.id },
                         isRunning = route.id in triggerManager.runningIds,
+                        skip = triggerManager.skips[route.id],
+                        missingAccess = missingAccess,
+                        onAllow = onAllow,
                         hasFreeTile = freeTileSlot(triggerManager.automations) != null,
                         onAddTile = {
                             val slot = triggerManager.addTile(automation)
