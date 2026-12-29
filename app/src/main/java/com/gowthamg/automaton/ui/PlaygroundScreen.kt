@@ -171,23 +171,29 @@ private fun Output(output: List<JsBridge.OutputLine>, scrollTo: Boolean) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SectionTitle("Output")
-        SelectionContainer(
-            Modifier
-                .fillMaxWidth()
-                .background(PanelColors.background, RoundedCornerShape(20.dp))
-                .padding(16.dp)
-        ) {
-            Text(
-                text = buildAnnotatedString {
-                    output.forEachIndexed { i, line ->
-                        if (i > 0) append('\n')
-                        if (line.isError) withStyle(SpanStyle(color = PanelColors.failure)) { append(line.text) }
-                        else append(line.text)
-                    }
-                },
-                color = PanelColors.content,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-            )
-        }
+        OutputPanel(output)
+    }
+}
+
+/** What a script printed, with its errors in another colour. */
+@Composable
+internal fun OutputPanel(output: List<JsBridge.OutputLine>) {
+    SelectionContainer(
+        Modifier
+            .fillMaxWidth()
+            .background(PanelColors.background, RoundedCornerShape(20.dp))
+            .padding(16.dp)
+    ) {
+        Text(
+            text = buildAnnotatedString {
+                output.forEachIndexed { i, line ->
+                    if (i > 0) append('\n')
+                    if (line.isError) withStyle(SpanStyle(color = PanelColors.failure)) { append(line.text) }
+                    else append(line.text)
+                }
+            },
+            color = PanelColors.content,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+        )
     }
 }

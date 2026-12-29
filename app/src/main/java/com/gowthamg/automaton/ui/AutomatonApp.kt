@@ -215,6 +215,7 @@ fun AutomatonApp(
                         missingAccess = missingAccess,
                         onAllow = onAllow,
                         onTry = triggerManager::tryActions,
+                        syntaxProblem = triggerManager::syntaxProblem,
                         onSave = { saved, secrets ->
                             triggerManager.save(saved, secrets)
                             // Not again after a small change, such as the name

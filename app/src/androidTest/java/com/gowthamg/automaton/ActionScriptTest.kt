@@ -10,6 +10,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -17,13 +19,17 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ActionScriptTest {
 
-    private fun run(script: String, data: JSONObject = JSONObject()): String = runBlocking {
+    private fun run(script: String, data: JSONObject = JSONObject()): String = withManager { manager ->
+        val context = JSONObject().put("event", "test").put("data", data).put("settings", JSONObject())
+        manager.runScript(script, context).joinToString("\n") { it.text }
+    }
+
+    private fun <T> withManager(block: suspend (TriggerManager) -> T): T = runBlocking {
         withContext(Dispatchers.Main) {
             val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
             val manager = TriggerManager(InstrumentationRegistry.getInstrumentation().targetContext, scope)
             try {
-                val context = JSONObject().put("event", "test").put("data", data).put("settings", JSONObject())
-                manager.runScript(script, context).joinToString("\n") { it.text }
+                block(manager)
             } finally {
                 manager.close()
                 scope.cancel()
@@ -58,6 +64,19 @@ class ActionScriptTest {
         )
         assertEquals("On the widget: a", around("if (true) return;"))
         assertEquals("On the widget: a\nOn the widget: b", around("if (false) { console.log('skipped'); }"))
+    }
+
+    @Test
+    fun mistakesInCodeAreFoundWithoutRunningIt() = withManager { manager ->
+        suspend fun problem(vararg actions: Action) = manager.syntaxProblem(actions.toList().toScript())
+        assertNull(problem(Action.RunCode("const a = await fetch('x'); if (!a.ok) return; missing(); // end", "")))
+        assertEquals("Unexpected end of input", problem(Action.RunCode("if (true) {", "")))
+        assertNotNull(problem(Action.RunCode("toast('a", "")))
+        assertNotNull(problem(Action.RunCode("const a = 1; const a = 2;", "")))
+        // Each is fine by itself
+        val code = Action.RunCode("var info = 1;", "")
+        assertNull(problem(code))
+        assertNotNull(problem(code, Action.Speak("{battery}")))
     }
 
     @Test

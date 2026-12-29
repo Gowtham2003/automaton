@@ -46,13 +46,16 @@ import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.Action
 import com.gowthamg.automaton.ActionJson
+import com.gowthamg.automaton.JsBridge
 import com.gowthamg.automaton.Placeholder
 import com.gowthamg.automaton.SoundMode
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.VolumeType
 import com.gowthamg.automaton.WAITS
 import com.gowthamg.automaton.calls
+import com.gowthamg.automaton.cleaned
 import com.gowthamg.automaton.problem
+import com.gowthamg.automaton.toScript
 import org.json.JSONArray
 import kotlin.math.roundToInt
 
@@ -211,7 +214,8 @@ internal fun ActionRows(actions: List<Action>) {
 }
 
 /**
- * [triggers] decide which values can be put into texts. [onTry] does actions now and reports what went wrong.
+ * [triggers] decide which values can be put into texts. [onTry] does actions now and reports what they printed.
+ * [syntaxProblems] are the mistakes found in code when saving, by the script of the action or of the whole list.
  * [problemFinder] finds an unfinished action by its draft, and a problem with the whole list by [ACTIONS_PROBLEM].
  */
 @Composable
@@ -219,10 +223,11 @@ internal fun ActionsEditor(
     drafts: SnapshotStateList<Draft<Action>>,
     triggers: List<Trigger>,
     showProblems: Boolean,
+    syntaxProblems: Map<String, String>,
     problemFinder: ProblemFinder,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit
+    onTry: OnTry
 ) {
     var isAdding by remember { mutableStateOf(false) }
     val reorder = rememberReorderState(drafts)
@@ -245,7 +250,7 @@ internal fun ActionsEditor(
                 ) {
                     Box(Modifier.padding(top = (STEP_HEADER_HEIGHT - STEP_TILE_SIZE) / 2)) { ActionTile(draft.value) }
                     ActionCard(
-                        draft, menu, placeholders, showProblems, missingAccess, onAllow, onTry,
+                        draft, menu, placeholders, showProblems, syntaxProblems, missingAccess, onAllow, onTry,
                         modifier = with(problemFinder) { Modifier.weight(1f).problemAnchor(draft) },
                         handle = if (drafts.size > 1) with(reorder) { Modifier.reorderHandle(draft) } else null
                     )
@@ -253,7 +258,11 @@ internal fun ActionsEditor(
             }
         }
     }
-    if (showProblems) drafts.map { it.value }.problem()?.let {
+    val actions = drafts.map { it.value }
+    // Such as the same name used twice. With one action, its card says it.
+    val clash = syntaxProblems[actions.cleaned().toScript()]?.takeIf { actions.size > 1 }
+    val listProblem = actions.problem().takeIf { showProblems } ?: clash?.let { "These actions don't work together: $it" }
+    listProblem?.let {
         Box(with(problemFinder) { Modifier.problemAnchor(ACTIONS_PROBLEM) }) { ProblemText(it) }
     }
     AddStepButton("Add action", isEmpty = drafts.isEmpty()) { isAdding = true }
@@ -279,15 +288,22 @@ internal fun ActionsEditor(
 
 internal const val ACTIONS_PROBLEM = "actions"
 
+internal typealias OnTry = (List<Action>, onDone: (List<JsBridge.OutputLine>) -> Unit) -> Unit
+
+/** Only the user's own code prints something worth reading, so for others this is only what went wrong. */
 @Composable
-private fun TryAll(
-    drafts: List<Draft<Action>>,
-    onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit
-) {
+private fun TryResult(actions: List<Action>, output: List<JsBridge.OutputLine>) {
+    if (actions.any { it is Action.RunCode }) OutputPanel(output)
+    else output.firstOrNull { it.isError }?.let { ProblemText(it.text) }
+}
+
+@Composable
+private fun TryAll(drafts: List<Draft<Action>>, onTry: OnTry) {
     val actions = drafts.map { it.value }
     var isTrying by remember { mutableStateOf(false) }
     // Forgotten when the actions change
     var problem by remember(actions) { mutableStateOf<String?>(null) }
+    var output by remember(actions) { mutableStateOf<List<JsBridge.OutputLine>?>(null) }
 
     OutlinedButton(
         onClick = {
@@ -296,7 +312,7 @@ private fun TryAll(
             problem = if (unfinished.isEmpty()) actions.problem() else "Fill in every action first"
             if (problem == null) {
                 isTrying = true
-                onTry(actions) { isTrying = false; problem = it }
+                onTry(actions) { isTrying = false; output = it }
             }
         },
         enabled = !isTrying,
@@ -306,6 +322,7 @@ private fun TryAll(
         Text(if (isTrying) "Trying…" else "Try all actions", Modifier.padding(start = 8.dp))
     }
     problem?.let { ProblemText(it) }
+    output?.let { TryResult(actions, it) }
     SecondaryText("Does them now, without checking “Only if”.")
 }
 
@@ -315,9 +332,10 @@ private fun ActionCard(
     menu: List<MenuItem>,
     placeholders: List<Placeholder>,
     showProblem: Boolean,
+    syntaxProblems: Map<String, String>,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit,
+    onTry: OnTry,
     modifier: Modifier = Modifier,
     handle: Modifier? = null
 ) {
@@ -325,12 +343,16 @@ private fun ActionCard(
     var isTrying by remember { mutableStateOf(false) }
     // Forgotten when the action changes
     var tryProblem by remember(action) { mutableStateOf<String?>(null) }
+    var output by remember(action) { mutableStateOf<List<JsBridge.OutputLine>?>(null) }
 
     val unfinished = action.problem()
-    val problem = tryProblem ?: unfinished.takeIf { showProblem }
+    val syntaxProblem = if (action is Action.RunCode) syntaxProblems[listOf(action).toScript()] else null
+    val problem = tryProblem ?: unfinished.takeIf { showProblem } ?: syntaxProblem?.let { "Mistake in the code: $it" }
     val silences = action is Action.SetSound || action is Action.DoNotDisturb ||
         action is Action.RunCode && action.code.calls("setSoundMode", "setDoNotDisturb")
     val needsAccess = silences && Access.DO_NOT_DISTURB in missingAccess
+    // A closed one stays short, unless something went wrong
+    val shownOutput = output?.takeIf { lines -> draft.isOpen || lines.any { it.isError } }
     // Without its fields, a closed one has to say that something is left to fill in
     val hint = unfinished.takeIf { problem == null && !draft.isOpen }
 
@@ -343,13 +365,14 @@ private fun ActionCard(
         modifier = modifier,
         isNew = draft.isNew,
         handle = handle,
-        notice = if (problem == null && hint == null && !needsAccess) null else ({
+        notice = if (problem == null && hint == null && shownOutput == null && !needsAccess) null else ({
             if (needsAccess) {
                 SecondaryText("Automaton needs Do Not Disturb access for this. Choose Automaton in the list that opens.")
                 TextButton(onClick = { onAllow(Access.DO_NOT_DISTURB) }) { Text("Allow") }
             }
             hint?.let { SecondaryText(it) }
             problem?.let { ProblemText(it) }
+            shownOutput?.let { TryResult(listOf(action), it) }
         }),
         openActions = {
             // The others show nothing here
@@ -359,7 +382,7 @@ private fun ActionCard(
                         tryProblem = unfinished
                         if (unfinished == null) {
                             isTrying = true
-                            onTry(listOf(action)) { isTrying = false; tryProblem = it }
+                            onTry(listOf(action)) { isTrying = false; output = it }
                         }
                     },
                     enabled = !isTrying

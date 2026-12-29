@@ -274,8 +274,8 @@ class TriggerManager(
         }
     }
 
-    /** Does [actions] straight away, with sample values from the trigger. [onDone] gets what went wrong, or null. */
-    fun tryActions(actions: List<Action>, onDone: (problem: String?) -> Unit) {
+    /** Does [actions] straight away, with sample values from the trigger. */
+    fun tryActions(actions: List<Action>, onDone: (List<JsBridge.OutputLine>) -> Unit) {
         val data = JSONObject()
             .put("app", "App").put("title", "Title").put("text", "Text").put("url", "https://example.com")
         val contextJson = JSONObject()
@@ -284,9 +284,22 @@ class TriggerManager(
             .put("settings", JSONObject())
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            val lines = runScript(actions.cleaned().toScript(), contextJson)
-            onDone(lines.firstOrNull { it.isError }?.text)
+            onDone(runScript(actions.cleaned().toScript(), contextJson))
         }
+    }
+
+    /** What keeps [script] from being JavaScript, or null. It is only read, not run. Null too if that isn't possible. */
+    suspend fun syntaxProblem(script: String): String? = try {
+        withTimeoutOrNull(SYNTAX_TIMEOUT_MS) {
+            // With nothing but } after it, a bracket left open is reported as such
+            openIsolate().second.use { it.evaluateJavaScriptAsync("async function check() {\n$script\n}").await() }
+            null
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val message = e.message.orEmpty()
+        if (SYNTAX_ERROR in message) message.substringAfter(SYNTAX_ERROR).lineSequence().first().trim() else null
     }
 
     fun close() {
@@ -1016,6 +1029,8 @@ class TriggerManager(
             AudioDeviceInfo.TYPE_HEARING_AID
         )
         private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L
+        private const val SYNTAX_TIMEOUT_MS = 5_000L
+        private const val SYNTAX_ERROR = "SyntaxError:"
         private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer
         private const val LOAD_WAKE_MS = 30_000L  // wake lock allowance for loading, sandbox startup etc.
 

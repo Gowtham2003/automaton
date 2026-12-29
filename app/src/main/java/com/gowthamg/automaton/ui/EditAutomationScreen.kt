@@ -49,6 +49,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -78,6 +79,7 @@ import com.gowthamg.automaton.cleaned
 import com.gowthamg.automaton.nextIntervalOccurrence
 import com.gowthamg.automaton.problem
 import com.gowthamg.automaton.toScript
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 const val DEFAULT_AUTOMATION_SCRIPT =
@@ -87,7 +89,7 @@ const val DEFAULT_AUTOMATION_SCRIPT =
  * The form for a new automation (null) or an existing one. A new one is made of actions, or of code if
  * there is a [newScript].
  * A plugin's script can't be edited. [isSetup] is for one that was just installed: saving also
- * turns it on. [onSave] must also close the screen.
+ * turns it on. [syntaxProblem] checks the code in actions before saving. [onSave] must also close the screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +99,8 @@ fun EditAutomationScreen(
     isSetup: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onTry: (List<Action>, onDone: (problem: String?) -> Unit) -> Unit,
+    onTry: OnTry,
+    syntaxProblem: suspend (script: String) -> String?,
     onSave: (Automation, secrets: Map<String, String>) -> Unit,
     onBack: () -> Unit
 ) {
@@ -132,6 +135,10 @@ fun EditAutomationScreen(
     var showProblems by rememberSaveable { mutableStateOf(false) }
     val problemFinder = remember { ProblemFinder() }
     problemFinder.ScrollEffect()
+    // By the script they are in, so they are gone once it changes
+    val syntaxProblems = remember { mutableStateMapOf<String, String>() }
+    var isChecking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var showDiscard by remember { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
 
@@ -178,6 +185,21 @@ fun EditAutomationScreen(
         showProblems = false
     }
 
+    /** The part of the form with code that isn't JavaScript, or null. It would keep every action from running. */
+    suspend fun findSyntaxProblem(): Any? {
+        val drafts = actionDrafts.filter { it.value is Action.RunCode }
+        if (!usesActions || drafts.isEmpty()) return null
+        suspend fun isWrong(actions: List<Action>): Boolean {
+            val checked = actions.cleaned().toScript()
+            val problem = syntaxProblem(checked) ?: return false
+            syntaxProblems[checked] = problem
+            return true
+        }
+        val wrong = drafts.filter { isWrong(listOf(it.value)) }
+        wrong.forEach { it.isOpen = true }
+        return wrong.firstOrNull() ?: ACTIONS_PROBLEM.takeIf { isWrong(actionDrafts.map { it.value }) }
+    }
+
     fun save() {
         val savedName = name.trim().ifEmpty { suggestedName.orEmpty() }
         // In the order of the form
@@ -204,18 +226,25 @@ fun EditAutomationScreen(
         val savedSecrets = automation?.settingValues.orEmpty().filterKeys { key ->
             settings.any { it.key == key && it.type == SettingType.SECRET }
         }
-        onSave(
-            (automation ?: Automation(name = savedName, triggers = chosenTriggers, script = savedScript)).copy(
-                name = savedName,
-                triggers = chosenTriggers,
-                conditions = conditions.cleaned(),
-                script = savedScript,
-                actions = savedActions,
-                enabled = isSetup || automation?.enabled ?: true,
-                settingValues = values + savedSecrets
-            ),
-            secrets.filterValues { it.isNotEmpty() }
+        val saved = (automation ?: Automation(name = savedName, triggers = chosenTriggers, script = savedScript)).copy(
+            name = savedName,
+            triggers = chosenTriggers,
+            conditions = conditions.cleaned(),
+            script = savedScript,
+            actions = savedActions,
+            enabled = isSetup || automation?.enabled ?: true,
+            settingValues = values + savedSecrets
         )
+        val savedNewSecrets = secrets.filterValues { it.isNotEmpty() }
+        isChecking = true
+        scope.launch {
+            val syntax = try {
+                findSyntaxProblem()
+            } finally {
+                isChecking = false
+            }
+            if (syntax == null) onSave(saved, savedNewSecrets) else problemFinder.show(syntax)
+        }
     }
 
     fun switchToCode() {
@@ -266,7 +295,9 @@ fun EditAutomationScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = { TextButton(onClick = ::save) { Text(if (isSetup) "Turn on" else "Save") } }
+                actions = {
+                    TextButton(onClick = ::save, enabled = !isChecking) { Text(if (isSetup) "Turn on" else "Save") }
+                }
             )
         }
     ) { innerPadding ->
@@ -364,7 +395,8 @@ fun EditAutomationScreen(
                 }
                 if (usesActions) {
                     ActionsEditor(
-                        actionDrafts, chosenTriggers, showProblems, problemFinder, missingAccess, onAllow, onTry
+                        actionDrafts, chosenTriggers, showProblems, syntaxProblems, problemFinder, missingAccess,
+                        onAllow, onTry
                     )
                 } else {
                     CodeField(script, onCodeChange = { script = it })
