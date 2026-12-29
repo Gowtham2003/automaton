@@ -32,7 +32,7 @@ import com.gowthamg.automaton.AutomatonPackage
 import com.gowthamg.automaton.Change
 import com.gowthamg.automaton.DiffLine
 import com.gowthamg.automaton.Permissions
-import com.gowthamg.automaton.addedIn
+import com.gowthamg.automaton.newPermissions
 import com.gowthamg.automaton.diffLines
 
 private const val DIFF_CONTEXT = 2
@@ -88,7 +88,7 @@ fun PluginScreen(
                         Text("Update to version ${plugin.info.version}")
                     }
                     SecondaryText("You have version $installedVersion. Your settings and triggers are kept.")
-                    NewPermissions((installed.permissions ?: Permissions()).addedIn(plugin.permissions), plugin)
+                    NewPermissions(installed.newPermissions(plugin), plugin)
                 }
                 else -> {
                     OutlinedButton(onClick = onOpenInstalled, modifier = Modifier.fillMaxWidth()) {

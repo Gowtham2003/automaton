@@ -45,22 +45,36 @@ data class Permissions(
             }
     )
 
-    fun summarize(settings: List<Setting>): List<PermissionSummary> = buildList {
+    /** [values] are what the user entered; a `setting:key` host without one is named after the default. */
+    fun summarize(settings: List<Setting>, values: Map<String, Any> = emptyMap()): List<PermissionSummary> = buildList {
         network.forEach { entry ->
-            val host = entry.removePrefix(HTTP)
+            var host = entry.removePrefix(HTTP)
+            var plain = entry.startsWith(HTTP)
+            var broad = host == ANY_HOST
             val target = when {
                 entry.startsWith(SETTING) -> {
                     val key = entry.removePrefix(SETTING)
-                    "the address in \"${settings.firstOrNull { it.key == key }?.label ?: key}\""
+                    val setting = settings.firstOrNull { it.key == key }
+                    val address = listOf(values[key], setting?.default)
+                        .firstNotNullOfOrNull { value -> (value as? String)?.takeIf { hostOf(it) != null } }
+                    val name = "the address in \"${setting?.label ?: key}\""
+                    if (address == null) name else {
+                        plain = address.startsWith(HTTP, ignoreCase = true)
+                        host = hostOf(address).orEmpty()
+                        "$host, $name"
+                    }
                 }
-                host == ANY_HOST -> "any website or server"
-                host.startsWith("*.") -> "any site under ${host.drop(2)}"
+                broad -> "any website or server"
+                host.startsWith("*.") -> {
+                    val domain = host.drop(2)
+                    broad = PUBLIC_SUFFIX.matches(domain)
+                    if (broad) "any website ending in .$domain" else "any site under $domain"
+                }
                 else -> host
             }
-            val plain = entry.startsWith(HTTP)
             add(PermissionSummary(
                 "Connect to $target" + if (plain) ", without encryption" else "",
-                isWarning = plain || host == ANY_HOST
+                isWarning = plain || broad
             ))
         }
         if (notify) add(PermissionSummary("Show notifications"))
@@ -131,6 +145,8 @@ data class Permissions(
         const val ANY_HOST = "*"
         private const val SETTING = "setting:"
         private const val HTTP = "http://"
+        /** Endings that anyone can register under, such as `com` and `co.uk`. A guess: there are many more. */
+        private val PUBLIC_SUFFIX = Regex("[a-z0-9-]+|(ac|co|com|edu|gov|net|org)\\.[a-z]{2}")
         private val HOST = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)*")
 
         /** The host of an http or https address, or null if it isn't one. Never returns a wildcard. */

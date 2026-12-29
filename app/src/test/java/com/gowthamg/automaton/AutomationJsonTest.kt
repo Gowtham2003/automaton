@@ -1,6 +1,10 @@
 package com.gowthamg.automaton
 
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutomationJsonTest {
@@ -47,4 +51,41 @@ class AutomationJsonTest {
     @Test
     fun `corrupt json decodes to nothing`() =
         assertEquals(emptyList<Automation>(), AutomationJson.decode("{not json"))
+
+    private val readable = Automation(id = "ok", name = "ok", triggers = listOf(Trigger.DailyTime(8, 5)), script = "")
+
+    @Test
+    fun `unreadable entries stay through later saves and still don't load`() {
+        val stored = """[{"id":"t","name":"t","script":"","triggers":[{"type":"FromTheFuture","x":1}]},
+            {"id":"p","name":"p","script":"","triggers":[],"permissions":{"future":true}},
+            {"id":"c","name":"c","script":"","triggers":[],"conditions":{"type":"FromTheFuture"}}, 3]"""
+        val once = AutomationJson.encode(listOf(readable), stored)
+        val twice = AutomationJson.encode(listOf(readable), once)
+
+        assertEquals(once, twice)
+        assertEquals(listOf(readable), AutomationJson.decode(twice))
+        assertEquals(listOf("ok", "t", "p", "c"), AutomationJson.ids(twice))
+        val kept = JSONArray(twice)
+        val original = JSONArray(stored)
+        assertEquals(original.length() + 1, kept.length())
+        for (i in 0 until original.length()) assertEquals(original.get(i).toString(), kept.get(i + 1).toString())
+    }
+
+    @Test
+    fun `a removed readable entry doesn't come back`() =
+        assertEquals("[]", AutomationJson.encode(emptyList(), AutomationJson.encode(listOf(readable))))
+
+    @Test
+    fun `a saved automation replaces an unreadable entry with its ID`() {
+        val stored = """[{"id":"ok","name":"newer","script":"","triggers":[{"type":"FromTheFuture"}]}]"""
+        assertEquals(AutomationJson.encode(listOf(readable)), AutomationJson.encode(listOf(readable), stored))
+    }
+
+    @Test
+    fun `a damaged list is told apart from an empty one`() {
+        assertTrue(AutomationJson.isDamaged("""[{"id":"x","na"""))
+        assertNull(AutomationJson.ids("{not json"))
+        assertFalse(AutomationJson.isDamaged("[]"))
+        assertEquals(AutomationJson.encode(listOf(readable)), AutomationJson.encode(listOf(readable), "{not json"))
+    }
 }

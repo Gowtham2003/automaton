@@ -176,4 +176,24 @@ class PermissionsTest {
             httpFetch("http://127.0.0.1/", JSONObject("""{"headers":{"host":"evil.test"}}"""), loopback)
         }
     }
+
+    @Test fun summaryNamesTheHostOfASetting() {
+        val server = Setting("server", SettingType.URL, "Server", "http://a.com/path")
+        val permissions = Permissions(setOf("setting:server"))
+        assertEquals(
+            listOf(PermissionSummary("Connect to a.com, the address in \"Server\", without encryption", true)),
+            permissions.summarize(listOf(server))
+        )
+        assertEquals(
+            listOf(PermissionSummary("Connect to mine.example, the address in \"Server\"")),
+            permissions.summarize(listOf(server), mapOf("server" to "https://mine.example"))
+        )
+    }
+
+    @Test fun summaryWarnsAboutWildcardsThatCoverAnyonesSite() {
+        fun summary(host: String) = Permissions(setOf(host)).summarize(emptyList()).single()
+        assertEquals(PermissionSummary("Connect to any website ending in .com", true), summary("*.com"))
+        assertEquals(true, summary("*.co.uk").isWarning)
+        assertEquals(PermissionSummary("Connect to any site under example.com"), summary("*.example.com"))
+    }
 }

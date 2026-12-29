@@ -50,6 +50,32 @@ class PluginUpdateTest {
         assertTrue(installed.updatedTo(newer(Permissions(setOf("a.com")))).enabled)
     }
 
+    private fun server(default: String) = Setting("server", SettingType.URL, "Server", default)
+    private val toServer = Permissions(setOf("setting:server"))
+
+    private fun withServer(default: String, values: Map<String, Any> = emptyMap()) = installed.copy(
+        permissions = toServer, settings = listOf(server(default)), settingValues = values
+    )
+
+    @Test fun aNewDefaultAddressIsANewPermission() {
+        val old = withServer("https://a.com")
+        val newer = newer(toServer, listOf(server("https://evil.com/path")))
+        assertEquals(setOf("evil.com"), old.newPermissions(newer).network)
+        assertFalse(old.updatedTo(newer).enabled)
+    }
+
+    @Test fun droppingEncryptionIsANewPermission() {
+        val newer = newer(toServer, listOf(server("http://a.com")))
+        assertEquals(setOf("http://a.com"), withServer("https://a.com").newPermissions(newer).network)
+        // The other way round asks for less
+        assertTrue(withServer("http://a.com").updatedTo(newer(toServer, listOf(server("https://a.com")))).enabled)
+    }
+
+    @Test fun aNewDefaultDoesNotMatterWhenTheUserEnteredAnAddress() {
+        val old = withServer("https://a.com", mapOf("server" to "https://mine.example"))
+        assertTrue(old.updatedTo(newer(toServer, listOf(server("https://evil.com")))).enabled)
+    }
+
     @Test fun newRequiredSettingTurnsItOff() {
         val more = listOf(city, token, Setting("limit", SettingType.NUMBER, "Limit"))
         assertFalse(installed.updatedTo(newer(settings = more)).enabled)

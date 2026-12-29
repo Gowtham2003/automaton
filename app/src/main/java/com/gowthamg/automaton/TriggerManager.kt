@@ -122,7 +122,8 @@ class TriggerManager(
     init {
         loading = scope.launch {
             val saved = store.load()
-            StorageStore.migrateShared(context, saved.map { it.id } + StorageStore.EDITOR)
+            // Unreadable automations get their copy too. If some are unknown, the shared data has to stay
+            store.savedIds()?.let { StorageStore.migrateShared(context, it + StorageStore.EDITOR) }
             automations.addAll(saved)
             automations.forEach { primeBattery(it) }
             if (saved.isNotEmpty()) syncTriggers() else syncNotifications()

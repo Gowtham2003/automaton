@@ -11,6 +11,32 @@ fun Permissions.addedIn(newer: Permissions) = Permissions(
     readNotifications = newer.readNotifications && !readNotifications
 )
 
+/** What updating to [newer] would allow that this plugin can't do now. */
+fun Automation.newPermissions(newer: AutomatonPackage): Permissions {
+    val old = permissions ?: Permissions()
+    val added = old.addedIn(newer.permissions)
+    // A new default can point a setting that was already allowed at another server
+    val before = old.resolve(effectiveSettings { it }).network
+    val kept = newer.permissions.copy(network = newer.permissions.network intersect old.network)
+    val moved = kept.resolve(withPackage(newer).effectiveSettings { it }).network
+        .filter { it !in before && "http://$it" !in before }
+    return added.copy(network = added.network + moved)
+}
+
+/** The script, permissions and settings of [newer], with the values the user entered that still apply. */
+private fun Automation.withPackage(newer: AutomatonPackage): Automation {
+    val oldTypes = settings.associate { it.key to it.type }
+    return copy(
+        script = newer.script,
+        permissions = newer.permissions,
+        settings = newer.settings,
+        // A key that changed type must not keep its value: an encrypted secret could end up as text
+        settingValues = settingValues.filterKeys { key ->
+            newer.settings.any { it.key == key && it.type == oldTypes[key] }
+        }
+    )
+}
+
 /**
  * This plugin updated to [newer], keeping the user's name, triggers and settings. It is turned off
  * if it asks for new permissions or has new settings to fill in.
@@ -18,18 +44,8 @@ fun Permissions.addedIn(newer: Permissions) = Permissions(
 fun Automation.updatedTo(newer: AutomatonPackage): Automation {
     val current = requireNotNull(plugin) { "Only plugins can be updated" }
     require(current.id == newer.info.id) { "A different plugin" }
-    val oldTypes = settings.associate { it.key to it.type }
-    val updated = copy(
-        script = newer.script,
-        permissions = newer.permissions,
-        settings = newer.settings,
-        // A key that changed type must not keep its value: an encrypted secret could end up as text
-        settingValues = settingValues.filterKeys { key ->
-            newer.settings.any { it.key == key && it.type == oldTypes[key] }
-        },
-        plugin = newer.info.copy(official = current.official)
-    )
-    val asksForMore = (permissions ?: Permissions()).addedIn(newer.permissions) != Permissions()
+    val updated = withPackage(newer).copy(plugin = newer.info.copy(official = current.official))
+    val asksForMore = newPermissions(newer) != Permissions()
     return updated.copy(enabled = enabled && !asksForMore && updated.missingSettings().isEmpty())
 }
 

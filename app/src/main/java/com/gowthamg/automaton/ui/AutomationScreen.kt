@@ -247,7 +247,7 @@ fun AutomationScreen(
 
             TileSection(automation.tileSlot, hasFreeTile, onAddTile, onRemoveTile)
             // The user's own routines aren't restricted, so there is nothing to tell
-            automation.permissions?.let { PermissionSection(it.summarize(automation.settings)) }
+            automation.permissions?.let { PermissionSection(it.summarize(automation.settings, automation.settingValues)) }
             ScriptSection(automation.script)
         }
     }
