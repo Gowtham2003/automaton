@@ -29,6 +29,12 @@ sealed class Action {
     data class OpenLink(val url: String) : Action()
     data class CopyText(val text: String) : Action()
     data class Wait(val seconds: Int) : Action()
+
+    /**
+     * The user's own JavaScript, in which a [Placeholder] means nothing. `return` ends the whole run, as it does in
+     * a script. [description] is optional and says what it does.
+     */
+    data class RunCode(val code: String, val description: String) : Action()
 }
 
 /** The names are what `setSoundMode` takes, in capitals. */
@@ -81,6 +87,7 @@ fun Action.problem(): String? = when (this) {
         runCatching { linkScheme(withScheme(url)) }.isFailure -> "Automaton can't open this kind of link"
         else -> null
     }
+    is Action.RunCode -> "Write some code".takeIf { code.isBlank() }
     is Action.ShowOnWidget, is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch,
     is Action.Vibrate, is Action.Wait -> null
 }
@@ -138,6 +145,8 @@ private fun Action.toCode(): Code {
         is Action.OpenLink -> "openUrl(${text(url, isLink = true)});"
         is Action.CopyText -> "copyText(${text(text)});"
         is Action.Wait -> "await sleep(${seconds * 1000});"
+        // In a block, so that its names can't clash with those of other actions. The last line can be a comment.
+        is Action.RunCode -> "{\n$code\n}"
     }
     return Code(code, usesInfo)
 }
@@ -198,6 +207,7 @@ object ActionJson {
         is Action.OpenLink -> typed("openLink").put("url", action.url)
         is Action.CopyText -> typed("copyText").put("text", action.text)
         is Action.Wait -> typed("wait").put("seconds", action.seconds)
+        is Action.RunCode -> typed("runCode").put("code", action.code).put("description", action.description)
     }
 
     private fun typed(type: String) = JSONObject().put("type", type)
@@ -218,6 +228,7 @@ object ActionJson {
         "openLink" -> Action.OpenLink(json.getString("url"))
         "copyText" -> Action.CopyText(json.getString("text"))
         "wait" -> Action.Wait(json.requireInt("seconds", 1..MAX_WAIT_SECONDS))
+        "runCode" -> Action.RunCode(json.getString("code"), json.getString("description"))
         else -> throw IllegalArgumentException("Unknown action type: $type")
     }
 }

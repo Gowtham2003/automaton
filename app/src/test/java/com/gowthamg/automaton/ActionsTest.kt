@@ -11,7 +11,8 @@ class ActionsTest {
         Action.Notify("Title", "It's \"quoted\"\n{battery}%"), Action.Alarm("Up", ""), Action.Speak("Hi"),
         Action.Ask("Sure?"), Action.ShowOnWidget(""), Action.SetSound(SoundMode.VIBRATE), Action.DoNotDisturb(false),
         Action.SetVolume(VolumeType.RING, 40), Action.Torch(true), Action.Vibrate, Action.OpenApp("com.example"),
-        Action.OpenLink("https://example.com"), Action.CopyText("{link}"), Action.Wait(5)
+        Action.OpenLink("https://example.com"), Action.CopyText("{link}"), Action.Wait(5),
+        Action.RunCode("const a = 1;\ntoast(a); // done", "Says 1")
     )
 
     private fun automation(actions: List<Action>?) =
@@ -49,6 +50,14 @@ class ActionsTest {
     )
 
     @Test
+    fun `code stays as written, in a block of its own`() = assertEquals(
+        "vibrate(500);\n{\nconst {battery} = await getDeviceInfo(); // {text}\n}\ntorch(true);",
+        listOf(
+            Action.Vibrate, Action.RunCode("const {battery} = await getDeviceInfo(); // {text}", ""), Action.Torch(true)
+        ).toScript()
+    )
+
+    @Test
     fun `braces that aren't a placeholder stay`() =
         assertEquals("copyText('{other} {}');", listOf(Action.CopyText("{other} {}")).toScript())
 
@@ -75,7 +84,8 @@ class ActionsTest {
     fun `what isn't filled in is a problem`() {
         listOf(
             Action.Notify(" ", "text"), Action.Alarm("", ""), Action.Speak(""), Action.Ask(""), Action.CopyText(""),
-            Action.OpenApp(""), Action.OpenLink(""), Action.OpenLink("javascript:alert(1)")
+            Action.OpenApp(""), Action.OpenLink(""), Action.OpenLink("javascript:alert(1)"),
+            Action.RunCode(" \n", "Does something")
         ).forEach { assertNotNull("$it", it.problem()) }
         everything.forEach { assertNull("$it", it.problem()) }
         assertNull(Action.OpenLink("example.com").problem())
@@ -122,6 +132,8 @@ class ActionsTest {
     fun `access and permissions are found in the generated script`() {
         val quiet = listOf(automation(listOf(Action.DoNotDisturb(true))))
         assertEquals(Access.DO_NOT_DISTURB, quiet.neededAccess(setOf(Access.DO_NOT_DISTURB)))
+        val quietCode = listOf(automation(listOf(Action.RunCode("setDoNotDisturb(true)", ""))))
+        assertEquals(Access.DO_NOT_DISTURB, quietCode.neededAccess(setOf(Access.DO_NOT_DISTURB)))
         assertEquals(
             Permissions(deviceInfo = true, sound = true),
             suggestPermissions(listOf(Action.Speak("{battery}")).toScript())

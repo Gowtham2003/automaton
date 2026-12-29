@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
@@ -92,9 +93,19 @@ private fun codeStyles(): Map<CodeKind, SpanStyle> {
     }
 }
 
-/** Edits a script. Long lines wrap, so the numbers show where each one starts. */
+/**
+ * Edits a script, or an action's code. Long lines wrap, so the numbers show where each one starts.
+ * Screen readers call it [label]. Inside a card it needs another [background] to stand out.
+ */
 @Composable
-internal fun CodeField(code: String, onCodeChange: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun CodeField(
+    code: String,
+    onCodeChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Script",
+    background: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    minHeight: Dp = 240.dp
+) {
     val style = MaterialTheme.typography.bodyMedium.copy(
         fontFamily = FontFamily.Monospace,
         color = MaterialTheme.colorScheme.onSurface
@@ -147,11 +158,11 @@ internal fun CodeField(code: String, onCodeChange: (String) -> Unit, modifier: M
             modifier = modifier
                 .onFocusChanged { isFocused = it.isFocused }
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(20.dp))
-                .heightIn(min = 240.dp)
+                .background(background, RoundedCornerShape(20.dp))
+                .heightIn(min = minHeight)
                 .padding(start = 12.dp + numbersWidth + 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)
                 .bringIntoViewRequester(intoView)
-                .semantics { contentDescription = "Script" }
+                .semantics { contentDescription = label }
                 .drawBehind {
                     val shown = layout ?: return@drawBehind
                     var start = 0

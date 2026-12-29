@@ -37,7 +37,8 @@ class ActionScriptTest {
             Action.Notify("{battery}%", "a"), Action.Alarm("a", ""), Action.Speak("a"), Action.Ask("a"),
             Action.ShowOnWidget(""), Action.SetSound(SoundMode.SILENT), Action.DoNotDisturb(true),
             Action.SetVolume(VolumeType.RING, 40), Action.Torch(true), Action.Vibrate, Action.OpenApp("a"),
-            Action.OpenLink("https://example.com/{text}"), Action.CopyText("{link}"), Action.Wait(5)
+            Action.OpenLink("https://example.com/{text}"), Action.CopyText("{link}"), Action.Wait(5),
+            Action.RunCode("const info = await getDeviceInfo(); // a", ""), Action.RunCode("const info = 1;", "")
         )
         // Defined but never called
         assertEquals("ok", run("const all = async () => {\n${actions.toScript()}\n};\nconsole.log('ok');"))
@@ -48,6 +49,15 @@ class ActionScriptTest {
         val text = "it's \"quoted\" \\ \${x} ` \\n\nnext\u2028line 😀 {other}"
         // showOnWidget only prints its text when there is no widget, as in the Playground
         assertEquals("On the widget: $text", run(listOf(Action.ShowOnWidget(text)).toScript()))
+    }
+
+    @Test
+    fun returnInCodeStopsTheRoutineButAnIfDoesNot() {
+        fun around(code: String) = run(
+            listOf(Action.ShowOnWidget("a"), Action.RunCode(code, ""), Action.ShowOnWidget("b")).toScript()
+        )
+        assertEquals("On the widget: a", around("if (true) return;"))
+        assertEquals("On the widget: a\nOn the widget: b", around("if (false) { console.log('skipped'); }"))
     }
 
     @Test

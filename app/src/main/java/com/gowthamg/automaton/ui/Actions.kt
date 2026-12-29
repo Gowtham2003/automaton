@@ -51,6 +51,7 @@ import com.gowthamg.automaton.SoundMode
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.VolumeType
 import com.gowthamg.automaton.WAITS
+import com.gowthamg.automaton.calls
 import com.gowthamg.automaton.problem
 import org.json.JSONArray
 import kotlin.math.roundToInt
@@ -80,6 +81,9 @@ private val ACTION_GROUPS = listOf(
     ),
     "Timing" to listOf(
         ActionType("Wait", "Before the next action", Action.Wait(10))
+    ),
+    "With code" to listOf(
+        ActionType("Run JavaScript", "For what the other actions can't do", Action.RunCode("", ""))
     )
 )
 
@@ -112,6 +116,7 @@ private val Action.icon: ImageVector
         is Action.OpenLink -> AutomatonIcons.Link
         is Action.CopyText -> AutomatonIcons.Copy
         is Action.Wait -> AutomatonIcons.Hourglass
+        is Action.RunCode -> AutomatonIcons.Code
     }
 
 /** All actions look the same, since colours tell triggers apart. */
@@ -156,6 +161,7 @@ private fun Action.sentence(): String = when (this) {
     is Action.OpenLink -> "Open $url"
     is Action.CopyText -> "Copy “$text”"
     is Action.Wait -> "Wait ${duration(seconds)}"
+    is Action.RunCode -> description.trim().ifEmpty { typeName }
 }
 
 private val VolumeType.label
@@ -322,7 +328,9 @@ private fun ActionCard(
 
     val unfinished = action.problem()
     val problem = tryProblem ?: unfinished.takeIf { showProblem }
-    val needsAccess = (action is Action.SetSound || action is Action.DoNotDisturb) && Access.DO_NOT_DISTURB in missingAccess
+    val silences = action is Action.SetSound || action is Action.DoNotDisturb ||
+        action is Action.RunCode && action.code.calls("setSoundMode", "setDoNotDisturb")
+    val needsAccess = silences && Access.DO_NOT_DISTURB in missingAccess
     // Without its fields, a closed one has to say that something is left to fill in
     val hint = unfinished.takeIf { problem == null && !draft.isOpen }
 
@@ -432,6 +440,27 @@ private fun ActionFields(action: Action, placeholders: List<Placeholder>, onChan
         }
         is Action.CopyText -> ActionTextField("Text", action.text, placeholders) { onChange(Action.CopyText(it)) }
         is Action.Wait -> Choice(WAITS, action.seconds, ::duration) { onChange(Action.Wait(it)) }
+        is Action.RunCode -> {
+            var showHelp by remember { mutableStateOf(false) }
+            OutlinedTextField(
+                value = action.description,
+                onValueChange = { onChange(action.copy(description = it)) },
+                label = { Text("What it does (optional)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth()
+            )
+            CodeField(
+                action.code,
+                onCodeChange = { onChange(action.copy(code = it)) },
+                label = "JavaScript",
+                background = MaterialTheme.colorScheme.surfaceContainer,
+                minHeight = 120.dp
+            )
+            SecondaryText("“return” stops the routine, so the actions below don't run. To skip only part of this code, put that part inside an “if”.")
+            TextButton(onClick = { showHelp = true }) { Text("Script help") }
+            if (showHelp) ScriptHelpSheet(onDismiss = { showHelp = false })
+        }
     }
 }
 
