@@ -60,7 +60,8 @@ class TriggerManager(
     private val onNotify: ((title: String, body: String) -> Unit)? = null,
     private val onAutomationRan: ((name: String) -> Unit)? = null,
     private val onAlarm: ((title: String, body: String) -> Unit)? = null,
-    private val onAsk: (suspend (question: String, text: String, buttons: List<String>, maxMs: Long) -> String?)? = null
+    private val onAsk: (suspend (question: String, text: String, buttons: List<String>, maxMs: Long) -> String?)? = null,
+    private val onAskText: (suspend (question: String, text: String, maxMs: Long) -> String?)? = null
 ) {
     val automations = mutableStateListOf<Automation>()
     val runLogs = mutableStateListOf<RunRecord>()
@@ -942,6 +943,11 @@ class TriggerManager(
                         { question, text, buttons ->
                             ask(question, text, buttons, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS)
                         }
+                    },
+                    onAskText = onAskText?.let { ask ->
+                        { question, text ->
+                            ask(question, text, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS)
+                        }
                     }
                 )
 
@@ -1077,6 +1083,10 @@ class TriggerManager(
     async function speak(text)       { return __call('speak', { text: String(text) }); }
     async function ask(question, buttons = ['Yes', 'No'], text = '') {
         const r = await __call('ask', { question: String(question), buttons: [].concat(buttons).map(String), text: String(text) });
+        return r.answer ?? null;
+    }
+    async function askText(question, text = '') {
+        const r = await __call('askText', { question: String(question), text: String(text) });
         return r.answer ?? null;
     }
 

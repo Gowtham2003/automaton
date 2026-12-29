@@ -1,5 +1,6 @@
 package com.gowthamg.automaton
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -20,7 +22,20 @@ import org.junit.runner.RunWith
 class QuestionsTest {
 
     @Test
-    fun answeringNeedsTheUnlockedPhone() = runBlocking {
+    fun answeringNeedsTheUnlockedPhone() {
+        val shown = notificationOf { ask("Locked?", "", listOf("Yes", "No"), 60_000) }
+        assertEquals(listOf(true, true), shown.actions.map { it.isAuthenticationRequired })
+    }
+
+    @Test
+    fun aReplyIsTypedOnTheUnlockedPhone() {
+        val reply = notificationOf { askText("Name?", "", 60_000) }.actions.single()
+        assertEquals(1, reply.remoteInputs.size)
+        assertTrue(reply.isAuthenticationRequired)
+    }
+
+    /** The notification shown while [asking] waits for an answer. */
+    private fun notificationOf(asking: suspend Questions.() -> Unit): Notification = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -28,9 +43,9 @@ class QuestionsTest {
         notifications.createNotificationChannel(
             NotificationChannel(Questions.CHANNEL_ID, "Questions", NotificationManager.IMPORTANCE_HIGH)
         )
-        val asking = launch(Dispatchers.Main) {
-            Questions(context).ask("Locked?", "", listOf("Yes", "No"), 60_000)
-        }
+        // The test before may still have its notification on the way out
+        withTimeout(5_000) { while (notifications.activeNotifications.any { it.notification.channelId == Questions.CHANNEL_ID }) delay(100) }
+        val job = launch(Dispatchers.Main) { Questions(context).asking() }
         val shown = withTimeout(5_000) {
             var found = notifications.activeNotifications.firstOrNull { it.notification.channelId == Questions.CHANNEL_ID }
             while (found == null) {
@@ -39,7 +54,7 @@ class QuestionsTest {
             }
             found
         }
-        assertEquals(listOf(true, true), shown.notification.actions.map { it.isAuthenticationRequired })
-        asking.cancelAndJoin()
+        job.cancelAndJoin()
+        shown.notification
     }
 }

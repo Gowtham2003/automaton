@@ -54,7 +54,7 @@ fun suggestPermissions(script: String) = Permissions(
     network = Regex("https?://[A-Za-z0-9._-]+").findAll(script).mapNotNull { match ->
         Permissions.hostOf(match.value)?.let { if (match.value.startsWith("http://")) "http://$it" else it }
     }.toSet(),
-    notify = script.calls("notify", "ask"),
+    notify = script.calls("notify", "ask", "askText"),
     deviceInfo = script.calls("getDeviceInfo"),
     sound = script.calls("alarm", "speak", "setVolume", "setSoundMode", "setDoNotDisturb"),
     open = script.calls("openUrl", "openApp"),

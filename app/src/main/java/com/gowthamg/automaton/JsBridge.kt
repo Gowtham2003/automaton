@@ -37,14 +37,16 @@ class JsBridge(
     private val onAlarm: ((title: String, body: String) -> Unit)? = null,
     private val onWidgetText: ((String) -> Unit)? = null,
     /** Returns the button that was tapped, or null without an answer. */
-    private val onAsk: (suspend (question: String, text: String, buttons: List<String>) -> String?)? = null
+    private val onAsk: (suspend (question: String, text: String, buttons: List<String>) -> String?)? = null,
+    /** Returns the typed reply, or null without one. */
+    private val onAskText: (suspend (question: String, text: String) -> String?)? = null
 ) : MessagePortClient {
 
     data class OutputLine(val text: String, val isError: Boolean)
 
     private companion object {
         /** Functions whose failure also fails the run when the script doesn't look at the result. */
-        val FAILS_RUN = setOf("speak", "ask", "storageSet")
+        val FAILS_RUN = setOf("speak", "ask", "askText", "storageSet")
     }
 
     private val output = ScriptOutput()
@@ -121,7 +123,15 @@ class JsBridge(
         "ask"           -> {
             permissions?.requireNotify("ask")
             val answer = withContext(Dispatchers.Main) {
-                ask(args.getString("question"), args.getString("text"), questionButtons(args.getJSONArray("buttons")))
+                val buttons = questionButtons(args.getJSONArray("buttons"))
+                untilDone { onAsk?.invoke(args.getString("question"), args.getString("text"), buttons) }
+            }
+            JSONObject().put("answer", answer ?: JSONObject.NULL)
+        }
+        "askText"       -> {
+            permissions?.requireNotify("askText")
+            val answer = withContext(Dispatchers.Main) {
+                untilDone { onAskText?.invoke(args.getString("question"), args.getString("text")) }
             }
             JSONObject().put("answer", answer ?: JSONObject.NULL)
         }
@@ -131,8 +141,8 @@ class JsBridge(
     }
 
     /** Withdraws the question if the script ends without waiting for the answer. */
-    private suspend fun ask(question: String, text: String, buttons: List<String>): String? = coroutineScope {
-        val answer = async { onAsk?.invoke(question, text, buttons) }
+    private suspend fun untilDone(ask: suspend () -> String?): String? = coroutineScope {
+        val answer = async { ask() }
         select {
             answer.onAwait { it }
             done.onAwait { answer.cancel(); null }

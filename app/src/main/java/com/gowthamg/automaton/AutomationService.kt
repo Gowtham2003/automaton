@@ -57,7 +57,8 @@ class AutomationService : Service() {
                 if (!isAppForeground) updateNotification("Ran: $name")
             },
             onAlarm = { title, body -> alarmRinger.ring(title, body) },
-            onAsk = questions::ask
+            onAsk = questions::ask,
+            onAskText = questions::askText
         )
         createNotificationChannels()
         updateNotification()
@@ -78,7 +79,7 @@ class AutomationService : Service() {
             }
             ACTION_TAG -> intent.getStringExtra(EXTRA_TAG_ID)?.let { triggerManager.runForTag(it) }
             ACTION_STOP_ALARM -> alarmRinger.stop()
-            ACTION_ANSWER -> if (!questions.answer(intent) && intent.hasExtra(Questions.EXTRA_ANSWER)) {
+            ACTION_ANSWER -> if (!questions.answer(intent) && questions.isAnswer(intent)) {
                 Toast.makeText(this, "The routine is no longer waiting for an answer", Toast.LENGTH_SHORT).show()
             }
             // syncAlarms is a no-op on a freshly created service, which schedules its alarms once loaded

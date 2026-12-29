@@ -3,6 +3,7 @@ package com.gowthamg.automaton
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -21,7 +22,17 @@ fun questionButtons(labels: JSONArray): List<String> {
     return buttons
 }
 
-/** Asks the user something for a script, in a notification with a button for each answer. Main thread only. */
+/** Longer than any answer someone types in a notification. */
+private const val MAX_REPLY = 1_000
+
+/** A typed reply as the script gets it, or null if nothing was written. */
+fun replyText(typed: CharSequence?): String? {
+    val text = typed?.toString()?.trim().orEmpty().take(MAX_REPLY)
+    // Cutting between the two halves of an emoji would leave a broken character
+    return (if (text.lastOrNull()?.isHighSurrogate() == true) text.dropLast(1) else text).ifEmpty { null }
+}
+
+/** Asks the user something for a script, in a notification with answer buttons or a reply field. Main thread only. */
 class Questions(private val context: Context) {
 
     private val notifications = context.getSystemService(NotificationManager::class.java)
@@ -31,14 +42,29 @@ class Questions(private val context: Context) {
      * Returns the button that was tapped, or null if the question was dismissed or not answered in
      * [maxMs]. Removes the notification if it is cancelled.
      */
-    suspend fun ask(question: String, text: String, buttons: List<String>, maxMs: Long): String? {
-        check(canShowNotification()) { "ask() needs notifications, which are turned off for Automaton" }
+    suspend fun ask(question: String, text: String, buttons: List<String>, maxMs: Long): String? =
+        post("ask", maxMs) { id ->
+            notification(id, question, text, maxMs, buttons.mapIndexed { index, label ->
+                Notification.Action.Builder(null, label, answerIntent(id, index + 1, label))
+            })
+        }
+
+    /** Like [ask], but returns what the user typed as a reply. */
+    suspend fun askText(question: String, text: String, maxMs: Long): String? =
+        post("askText", maxMs) { id ->
+            val reply = Notification.Action.Builder(null, "Reply", replyIntent(id))
+                .addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel("Reply").build())
+            notification(id, question, text, maxMs, listOf(reply))
+        }
+
+    private suspend fun post(function: String, maxMs: Long, build: (id: Int) -> Notification): String? {
+        check(canShowNotification()) { "$function() needs notifications, which are turned off for Automaton" }
         if (maxMs <= 0) return null
         val id = AutomationService.nextNotificationId()
         val answer = CompletableDeferred<String?>()
         open[id] = answer
         try {
-            notifications.notify(id, notification(id, question, text, buttons, maxMs))
+            notifications.notify(id, build(id))
             return withTimeoutOrNull(maxMs) { answer.await() }
         } finally {
             open.remove(id)
@@ -46,32 +72,49 @@ class Questions(private val context: Context) {
         }
     }
 
-    /** Handles a tap on a button. Returns whether the script was still waiting for it. */
+    /** Handles a tap on a button, a reply or a dismissal. Returns whether the script was still waiting for it. */
     fun answer(intent: Intent): Boolean {
         val id = intent.getIntExtra(EXTRA_ID, -1)
         val answer = open[id]
+        val reply = typedReply(intent)
+        // Android shows a spinner, and may ignore cancel(), until the replied-to notification is posted again
+        if (reply != null && canShowNotification()) notifications.notify(id, replied())
         // Left over from before Android stopped Automaton
         if (answer == null) notifications.cancel(id)
-        else answer.complete(intent.getStringExtra(EXTRA_ANSWER))
+        else answer.complete(if (reply != null) replyText(reply) else intent.getStringExtra(EXTRA_ANSWER))
         return answer != null
     }
+
+    /** Whether the intent holds an answer, rather than only saying the question was dismissed. */
+    fun isAnswer(intent: Intent) = intent.hasExtra(EXTRA_ANSWER) || typedReply(intent) != null
+
+    private fun typedReply(intent: Intent) = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)
+
+    private fun replied() = builder()
+        .setContentTitle("Reply sent")
+        .setOnlyAlertOnce(true)
+        .setTimeoutAfter(REPLIED_MS)
+        .build()
+
+    private fun builder() = Notification.Builder(context, CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setColor(context.getColor(R.color.brand_green))
 
     private fun canShowNotification() = notifications.areNotificationsEnabled() &&
         notifications.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
 
-    private fun notification(id: Int, question: String, text: String, buttons: List<String>, maxMs: Long) =
-        Notification.Builder(context, CHANNEL_ID)
+    private fun notification(
+        id: Int, question: String, text: String, maxMs: Long, actions: List<Notification.Action.Builder>
+    ) =
+        builder()
             .setContentTitle(question)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(context.getColor(R.color.brand_green))
             .setDeleteIntent(answerIntent(id, 0, null))
             // In case Android stops Automaton before the script ends
             .setTimeoutAfter(maxMs)
             .apply {
-                buttons.forEachIndexed { index, label ->
-                    val action = Notification.Action.Builder(null, label, answerIntent(id, index + 1, label))
+                actions.forEach { action ->
                     // Otherwise anyone holding the locked phone could answer. Android 10 and 11 can't ask for this.
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) action.setAuthenticationRequired(true)
                     addAction(action.build())
@@ -81,17 +124,28 @@ class Questions(private val context: Context) {
 
     /** Extras don't tell pending intents apart, so each [slot] of a notification has its own request code. */
     private fun answerIntent(id: Int, slot: Int, answer: String?): PendingIntent = PendingIntent.getForegroundService(
-        context, id * (MAX_BUTTONS + 1) + slot,
-        Intent(context, AutomationService::class.java)
-            .setAction(AutomationService.ACTION_ANSWER)
-            .putExtra(EXTRA_ID, id)
-            .putExtra(EXTRA_ANSWER, answer),
+        context, requestCode(id, slot), intent(id).putExtra(EXTRA_ANSWER, answer),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
+
+    /** Mutable, because Android adds the reply to it. It names the service, so nothing else can receive it. */
+    private fun replyIntent(id: Int): PendingIntent = PendingIntent.getForegroundService(
+        context, requestCode(id, 1), intent(id),
+        PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+    )
+
+    private fun requestCode(id: Int, slot: Int) = id * (MAX_BUTTONS + 1) + slot
+
+    private fun intent(id: Int) = Intent(context, AutomationService::class.java)
+        .setAction(AutomationService.ACTION_ANSWER)
+        .putExtra(EXTRA_ID, id)
 
     companion object {
         const val CHANNEL_ID = "questions"
         const val EXTRA_ANSWER = "answer"
         private const val EXTRA_ID = "question_id"
+        private const val KEY_REPLY = "reply"
+        private const val REPLIED_MS = 2_000L
     }
 }
