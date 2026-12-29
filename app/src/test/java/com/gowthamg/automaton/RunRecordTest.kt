@@ -45,6 +45,14 @@ class RunRecordTest {
     }
 
     @Test
+    fun damagedRunsAreLeftOutWithoutLosingTheRest() {
+        val good = run()
+        val wrong = RunRecordJson.encode(good).put("triggeredAt", "then")
+        val saved = JSONArray(listOf(3, "x", JSONObject(), wrong, RunRecordJson.encode(good)))
+        assertEquals(listOf(good), RunRecordJson.decode(saved))
+    }
+
+    @Test
     fun statsUseTheMedian() {
         val stats = RunStats(listOf(run(durationMs = 100), run(durationMs = 300), run(durationMs = 90_000), run()))
         assertEquals(300L, stats.usualDurationMs)

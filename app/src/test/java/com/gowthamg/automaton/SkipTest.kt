@@ -1,5 +1,6 @@
 package com.gowthamg.automaton
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -38,6 +39,14 @@ class SkipTest {
             val skip = Skip(5, "Daily time", it)
             assertEquals(skip, SkipJson.decode(SkipJson.encode(skip)))
         }
+    }
+
+    @Test fun aDamagedSkipIsNotRead() {
+        listOf(
+            "{}", """{"reason":"running"}""", """{"at":"then","event":"e","reason":"running"}""",
+            """{"at":1,"reason":"running"}""", """{"at":1,"event":"e"}""",
+            """{"at":1,"event":"e","condition":{"type":"FromTheFuture"}}"""
+        ).forEach { assertNull(it, SkipJson.decode(JSONObject(it))) }
     }
 
     @Test fun aSkipIsShownOnlyWhileNewerThanTheLatestRun() {
