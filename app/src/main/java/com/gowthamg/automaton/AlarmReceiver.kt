@@ -30,7 +30,13 @@ class AlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
-                AutomationStore(context).load().firstOrNull { it.id == id }?.let { Alarms(context).schedule(it) }
+                AutomationStore(context).load().firstOrNull { it.id == id }?.let { automation ->
+                    Alarms(context).schedule(automation)
+                    val now = System.currentTimeMillis()
+                    dueTrigger(automation.triggers, now)?.let {
+                        SkipStore(context).set(id, Skip(now, it.displayName, SkipReason.NotStarted))
+                    }
+                }
             } finally {
                 pending.finish()
             }

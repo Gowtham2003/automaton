@@ -79,6 +79,11 @@ class TriggerManager(
     private val store = AutomationStore(context)
     private val runLogStore = RunLogStore(context)
     private val widgetTextStore = WidgetTextStore(context)
+    private val skipStore = SkipStore(context)
+
+    /** The latest time each automation was triggered and not run, by its ID. */
+    var skips by mutableStateOf(emptyMap<String, Skip>())
+        private set
     private val secretBox = SecretBox()
     private val actions = ScriptActions(context, scope)
 
@@ -136,6 +141,7 @@ class TriggerManager(
             val known = runLogs.map { it.id }.toSet()
             runLogs.addAll(runLogStore.load().filter { it.id !in known })
             widgetTexts = widgetTextStore.load() + widgetTexts
+            skips = skipStore.load() + skips
             isLoaded = true
             publishStates()
         }
@@ -158,6 +164,7 @@ class TriggerManager(
         syncTriggers()
         persist()
         widgetTexts = widgetTexts - id
+        setSkip(id, null)
         scope.launch {
             StorageStore(context, id).clear()
             widgetTextStore.set(id, "")
@@ -167,7 +174,10 @@ class TriggerManager(
     fun update(automation: Automation) {
         val index = automations.indexOfFirst { it.id == automation.id }
         if (index >= 0) {
-            forgetBattery(automations[index])
+            val old = automations[index]
+            // Its reason may no longer apply
+            if (old.triggers != automation.triggers || old.conditions != automation.conditions) setSkip(automation.id, null)
+            forgetBattery(old)
             automations[index] = automation
             primeBattery(automation)
         }
@@ -842,17 +852,23 @@ class TriggerManager(
             .forEach { fireAutomation(it, trigger.displayName, data) }
     }
 
-    /** Whether the conditions of an automation that a trigger is about to run are met. */
-    private suspend fun conditionsMet(automation: Automation): Boolean {
-        if (automation.conditions == NO_CONDITIONS) return true
+    /** The condition that keeps a triggered automation from running, or null. */
+    private suspend fun unmetCondition(automation: Automation): Condition? {
+        if (automation.conditions == NO_CONDITIONS) return null
         if (automation.conditions.flatten().any { it is Condition.Wifi }) {
             // The service may have just been created and not know the network yet
             loading.join()
             while (wifiSettleJob?.isActive == true) wifiSettleJob?.join()
         }
-        return automation.conditions.isMet(
+        return automation.conditions.unmet(
             Situation.at(System.currentTimeMillis(), isPluggedIn(), batteryLevel(), latestWifi, isScreenOn())
         )
+    }
+
+    private fun setSkip(automationId: String, skip: Skip?) {
+        if (skip == null && automationId !in skips && isLoaded) return
+        skips = if (skip == null) skips - automationId else skips + (automationId to skip)
+        scope.launch { skipStore.set(automationId, skip) }
     }
 
     private fun isScreenOn() = context.getSystemService(PowerManager::class.java).isInteractive
@@ -868,12 +884,17 @@ class TriggerManager(
             .put("data", data)
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            if (event !in USER_EVENTS && !conditionsMet(automation)) {
+            val unmet = if (event in USER_EVENTS) null else unmetCondition(automation)
+            if (unmet != null) {
+                setSkip(automation.id, Skip(triggeredAt, event, SkipReason.NotMet(unmet)))
                 if (event in SEEN_EVENTS) onToast?.invoke("${automation.name}: its conditions aren't met", true)
                 return@launchAwake
             }
             // The screen can turn on and off faster than a run ends. Checked here, with no wait before the id is added
-            if (event in SCREEN_EVENTS && automation.id in runningIds) return@launchAwake
+            if (event in SCREEN_EVENTS && automation.id in runningIds) {
+                setSkip(automation.id, Skip(triggeredAt, event, SkipReason.StillRunning))
+                return@launchAwake
+            }
             runningIds.add(automation.id)
             publishStates()
             // Unlike the time of day, this doesn't jump when the clock is changed
