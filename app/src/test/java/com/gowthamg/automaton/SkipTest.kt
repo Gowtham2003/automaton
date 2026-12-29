@@ -59,7 +59,7 @@ class SkipTest {
 
     @Test fun aRoutineLacksAccessOnlyForWhatItNeedsItself() {
         val routine = Automation(name = "a", triggers = listOf(Trigger.Bluetooth("", "", true)), script = "")
-        assertEquals(false, routine.lacksAccess(setOf(Access.BACKGROUND)))
-        assertEquals(true, routine.lacksAccess(setOf(Access.BACKGROUND, Access.BLUETOOTH)))
+        assertEquals(null, routine.ownNeededAccess(setOf(Access.BACKGROUND)))
+        assertEquals(Access.BLUETOOTH, routine.ownNeededAccess(setOf(Access.BACKGROUND, Access.BLUETOOTH)))
     }
 }

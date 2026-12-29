@@ -43,12 +43,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Access
+import com.gowthamg.automaton.Attention
 import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.TriggerManager
-import com.gowthamg.automaton.lacksAccess
-import com.gowthamg.automaton.missingSettings
+import com.gowthamg.automaton.homeList
 import com.gowthamg.automaton.neededAccess
 import com.gowthamg.automaton.ui.theme.PanelColors
 
@@ -66,6 +66,8 @@ fun AutomationsScreen(
 ) {
     val automations = triggerManager.automations
     val neededAccess = automations.neededAccess(missingAccess)
+    val list = homeList(automations, triggerManager.runLogs, missingAccess)
+    val hasAttention = list.needAttention.isNotEmpty()
 
     val density = LocalDensity.current
     val window = with(density) { LocalWindowInfo.current.containerSize.let { it.width.toDp() to it.height.toDp() } }
@@ -81,6 +83,7 @@ fun AutomationsScreen(
             belowStatusBar = panelScrolls,
             traceHeight = when {
                 isShort || density.fontScale >= 1.5f -> null
+                hasAttention -> 64.dp
                 else -> 96.dp
             }
         )
@@ -130,19 +133,32 @@ fun AutomationsScreen(
                         }
                     }
                 }
-                items(automations, key = { it.id }) { automation ->
-                    AutomationRow(
-                        automation = automation,
-                        lastRun = triggerManager.runLogs.firstOrNull { it.automationId == automation.id },
-                        lacksAccess = automation.lacksAccess(missingAccess),
-                        onToggle = { onToggle(automation) },
-                        onOpen = { onOpen(automation) },
-                        modifier = besideButton
-                    )
+                fun rows(routines: List<Pair<Automation, Attention?>>) =
+                    items(routines, key = { it.first.id }) { (automation, attention) ->
+                        AutomationRow(
+                            automation = automation,
+                            lastRun = triggerManager.runLogs.firstOrNull { it.automationId == automation.id },
+                            attention = attention,
+                            onToggle = { onToggle(automation) },
+                            onOpen = { onOpen(automation) },
+                            // Shows where a routine goes when it no longer needs attention
+                            modifier = Modifier.animateItem().then(besideButton)
+                        )
+                    }
+                if (hasAttention) item(key = "attention-title") { GroupTitle("Needs attention") }
+                rows(list.needAttention)
+                if (hasAttention && list.others.isNotEmpty()) {
+                    item(key = "others-title") { GroupTitle("Other routines") }
                 }
+                rows(list.others.map { it to null })
             }
         }
     }
+}
+
+@Composable
+private fun GroupTitle(text: String) {
+    Box(Modifier.padding(horizontal = 20.dp)) { SectionTitle(text) }
 }
 
 @Composable
@@ -227,11 +243,30 @@ internal fun Access.hint(): String = when (this) {
     Access.NOTIFICATIONS -> "Your routines can't show notifications until you allow them."
 }
 
+/** Why a routine needs attention, on its row. */
+@Composable
+private fun Attention.reason(): String = when (this) {
+    is Attention.NeedsSetup -> "Needs setup: ${labels.joinToString()}"
+    is Attention.NeedsAccess -> when (access) {
+        Access.WIFI_NAMES -> "Needs location access to read Wi-Fi names"
+        Access.BLUETOOTH -> "Needs access to nearby devices"
+        Access.READ_NOTIFICATIONS -> "Needs notification access"
+        Access.DO_NOT_DISTURB -> "Needs Do Not Disturb access"
+        Access.EXACT_ALARMS -> "May run late until you allow exact alarms"
+        Access.NOTIFICATIONS -> "Can't show notifications until you allow them"
+        Access.BACKGROUND -> "Needs to run in the background"
+    }
+    is Attention.Failed -> {
+        val error = run.summaryLine.removePrefix("Error: ")
+        "Failed ${timeAgo(run.triggeredAt)}" + if (error.isEmpty()) "" else ": $error"
+    }
+}
+
 @Composable
 private fun AutomationRow(
     automation: Automation,
     lastRun: RunRecord?,
-    lacksAccess: Boolean,
+    attention: Attention?,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier
@@ -260,10 +295,14 @@ private fun AutomationRow(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
-            if (automation.missingSettings().isNotEmpty()) {
-                Text("Needs setup", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            } else if (lacksAccess) {
-                Text("Needs access", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            if (attention != null) {
+                Text(
+                    attention.reason(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
             } else if (lastRun != null) {
                 Text(
                     text = "${if (lastRun.success) "Ran" else "Failed"} ${timeAgo(lastRun.triggeredAt)}",
