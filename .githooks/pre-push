@@ -1,0 +1,14 @@
+#!/bin/sh
+# Runs the unit tests and lint before a push. Turn on once per clone with:
+#   git config core.hooksPath .githooks
+# Skip once with: git push --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# The checks read the working tree, so it has to match what is being pushed
+paths="app gradle build.gradle.kts settings.gradle.kts gradle.properties plugins"
+if [ -n "$(git status --porcelain -- $paths)" ]; then
+    echo "pre-push: commit or stash your changes to the app first, so that what is pushed is what gets tested" >&2
+    exit 1
+fi
+
+exec ./gradlew :app:testDebugUnitTest :app:lintDebug -q
