@@ -212,6 +212,8 @@ private fun duration(seconds: Int) = when {
     else -> "$seconds seconds"
 }
 
+private val UNFINISHED = Regex(""" \([^()]* yet\)$""")
+
 /** For example "Silence the phone when the charger is connected", or null without any actions. */
 @Composable
 internal fun suggestedName(triggers: List<Trigger>, actions: List<Action>): String? {
@@ -226,7 +228,9 @@ internal fun suggestedName(triggers: List<Trigger>, actions: List<Action>): Stri
     }
     val trigger = triggers.firstOrNull { it !is Trigger.Manual } ?: return what
     if (trigger is Trigger.DailyTime) return "$what at ${timeOfDay(trigger.hour, trigger.minute)}"
-    return "$what ${trigger.sentence().replaceFirstChar { it.lowercase() }}"
+    // What is still to be set up, such as "(no location yet)", doesn't belong in a name
+    val whenItRuns = trigger.sentence().replace(UNFINISHED, "")
+    return "$what ${whenItRuns.replaceFirstChar { it.lowercase() }}"
 }
 
 @Composable
