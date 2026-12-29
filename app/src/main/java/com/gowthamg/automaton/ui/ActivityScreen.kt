@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.EVENT_ROUTINE
 import com.gowthamg.automaton.INTERVALS
 import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.RunStats
@@ -366,6 +367,7 @@ internal fun startedBy(event: String, isDaily: Boolean): String = when (event) {
     Trigger.PhoneStart.displayName -> "The phone starting"
     NFC_EVENT -> "An NFC tag"
     NOTIFICATION_EVENT -> "A notification"
+    EVENT_ROUTINE -> "Another routine"
     in REPEAT_EVENTS -> "Repeat: ${event.replaceFirstChar { it.lowercase() }}"
     // The event itself always has a 24-hour time
     else -> if (isDaily) "Time of day" else event

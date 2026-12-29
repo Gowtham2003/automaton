@@ -27,6 +27,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.Action
 import com.gowthamg.automaton.ActionJson
+import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.BRIGHTNESS_LEVELS
 import com.gowthamg.automaton.JsBridge
 import com.gowthamg.automaton.MediaCommand
@@ -91,10 +93,16 @@ private val ACTION_GROUPS = listOf(
     "Timing" to listOf(
         ActionType("Wait", "Before the next action", Action.Wait(10))
     ),
+    "Other routines" to listOf(
+        ActionType("Run a routine", "Starts another one of yours", Action.RunRoutine(""))
+    ),
     "With code" to listOf(
         ActionType("Run JavaScript", "For what the other actions can't do", Action.RunCode("", ""))
     )
 )
+
+/** The routines an action can name: all of them, or in the editor all but the one being edited. */
+internal val LocalRoutines = compositionLocalOf<List<Automation>> { emptyList() }
 
 private val Action.typeName: String
     get() = ACTION_GROUPS.firstNotNullOf { (_, types) -> types.firstOrNull { it.action::class == this::class } }.name
@@ -103,7 +111,8 @@ internal val ActionDraftsSaver =
     draftsSaver<Action>(encode = { ActionJson.encode(it).toString() }, decode = { ActionJson.decode(JSONArray(it)) })
 
 /** Closed, unless there is something left to fill in. */
-internal fun List<Action>.toDrafts() = map { Draft(it, isOpen = it.problem() != null) }.toMutableStateList()
+internal fun List<Action>.toDrafts(routines: Set<String>? = null) =
+    map { Draft(it, isOpen = it.problem(routines) != null) }.toMutableStateList()
 
 private val Action.icon: ImageVector
     get() = when (this) {
@@ -129,6 +138,7 @@ private val Action.icon: ImageVector
         is Action.CopyText -> AutomatonIcons.Copy
         is Action.Wait -> AutomatonIcons.Hourglass
         is Action.RunCode -> AutomatonIcons.Code
+        is Action.RunRoutine -> AutomatonIcons.Bolt
     }
 
 /** All actions look the same, since colours tell triggers apart. */
@@ -183,6 +193,9 @@ private fun Action.sentence(): String = when (this) {
     is Action.CopyText -> "Copy “$text”"
     is Action.Wait -> "Wait ${duration(seconds)}"
     is Action.RunCode -> description.trim().ifEmpty { typeName }
+    is Action.RunRoutine -> if (routine.isEmpty()) "Run another routine" else {
+        LocalRoutines.current.firstOrNull { it.id == routine }?.let { "Run “${it.name}”" } ?: "Run a routine that was deleted"
+    }
 }
 
 private val VolumeType.label
@@ -207,6 +220,7 @@ internal fun suggestedName(triggers: List<Trigger>, actions: List<Action>): Stri
         is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch, is Action.Vibrate,
         is Action.ControlMedia, is Action.SetBrightness, is Action.SetScreenTimeout -> main.sentence()
         is Action.OpenApp -> if (main.app.isEmpty()) main.typeName else main.sentence()
+        is Action.RunRoutine -> if (main.routine.isEmpty()) main.typeName else main.sentence()
         // The user's own text could be long
         else -> main.typeName
     }
@@ -319,6 +333,7 @@ private fun TryResult(actions: List<Action>, output: List<JsBridge.OutputLine>) 
 @Composable
 private fun TryAll(drafts: List<Draft<Action>>, onTry: OnTry) {
     val actions = drafts.map { it.value }
+    val routines = LocalRoutines.current.map { it.id }.toSet()
     var isTrying by remember { mutableStateOf(false) }
     // Forgotten when the actions change
     var problem by remember(actions) { mutableStateOf<String?>(null) }
@@ -326,7 +341,7 @@ private fun TryAll(drafts: List<Draft<Action>>, onTry: OnTry) {
 
     OutlinedButton(
         onClick = {
-            val unfinished = drafts.filter { it.value.problem() != null }
+            val unfinished = drafts.filter { it.value.problem(routines) != null }
             unfinished.forEach { it.isOpen = true }
             problem = if (unfinished.isEmpty()) actions.problem() else "Fill in every action first"
             if (problem == null) {
@@ -364,7 +379,7 @@ private fun ActionCard(
     var tryProblem by remember(action) { mutableStateOf<String?>(null) }
     var output by remember(action) { mutableStateOf<List<JsBridge.OutputLine>?>(null) }
 
-    val unfinished = action.problem()
+    val unfinished = action.problem(LocalRoutines.current.map { it.id }.toSet())
     val syntaxProblem = if (action is Action.RunCode) syntaxProblems[listOf(action).toScript()] else null
     val problem = tryProblem ?: unfinished.takeIf { showProblem } ?: syntaxProblem?.let { "Mistake in the code: $it" }
     val silences = action is Action.SetSound || action is Action.DoNotDisturb ||
@@ -382,7 +397,8 @@ private fun ActionCard(
 
     StepCard(
         title = action.typeName,
-        sentence = if (unfinished == null) action.sentence() else action.typeName,
+        // A deleted routine is worth saying in the sentence
+        sentence = if (unfinished == null || action is Action.RunRoutine) action.sentence() else action.typeName,
         isOpen = draft.isOpen,
         onOpenChange = { draft.isOpen = it },
         menu = menu,
@@ -507,6 +523,27 @@ private fun ActionFields(action: Action, placeholders: List<Placeholder>, onChan
         }
         is Action.CopyText -> ActionTextField("Text", action.text, placeholders) { onChange(Action.CopyText(it)) }
         is Action.Wait -> Choice(WAITS, action.seconds, ::duration) { onChange(Action.Wait(it)) }
+        is Action.RunRoutine -> {
+            val routines = LocalRoutines.current
+            var isChoosing by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { isChoosing = true }, enabled = routines.isNotEmpty()) {
+                    Text(routines.firstOrNull { it.id == action.routine }?.name ?: "Choose a routine")
+                }
+                DropdownMenu(expanded = isChoosing, onDismissRequest = { isChoosing = false }) {
+                    routines.forEach { routine ->
+                        DropdownMenuItem(
+                            text = { Text(routine.name) },
+                            onClick = { isChoosing = false; onChange(Action.RunRoutine(routine.id)) }
+                        )
+                    }
+                }
+            }
+            SecondaryText(
+                if (routines.isEmpty()) "You have no other routine to run yet."
+                else "Starts it and goes on without waiting. It has to be on, and its “Only if” is checked."
+            )
+        }
         is Action.RunCode -> {
             var showHelp by remember { mutableStateOf(false) }
             OutlinedTextField(

@@ -121,7 +121,8 @@ fun EditAutomationScreen(
     val initialUsesActions = if (automation == null) newScript == null else automation.actions != null
     val initialActions = automation?.actions.orEmpty()
     var usesActions by rememberSaveable { mutableStateOf(initialUsesActions) }
-    val actionDrafts = rememberSaveable(saver = ActionDraftsSaver) { initialActions.toDrafts() }
+    val routineIds = LocalRoutines.current.map { it.id }.toSet()
+    val actionDrafts = rememberSaveable(saver = ActionDraftsSaver) { initialActions.toDrafts(routineIds) }
     val actions = actionDrafts.map { it.value }
     var showReplaceCode by remember { mutableStateOf(false) }
     val triggers = rememberSaveable(saver = TriggerDraftsSaver) {
@@ -211,14 +212,14 @@ fun EditAutomationScreen(
             problems.isNotEmpty() -> settings.first { it.key in problems }
             triggers.isEmpty() -> TRIGGERS_PROBLEM
             else -> triggers.firstOrNull { it.value.isUnfinished }
-                ?: actionDrafts.firstOrNull { usesActions && it.value.problem() != null }
+                ?: actionDrafts.firstOrNull { usesActions && it.value.problem(routineIds) != null }
                 ?: ACTIONS_PROBLEM.takeIf { usesActions && actions.problem() != null }
         }
         if (firstProblem != null) {
             showProblems = true
             problemFinder.show(firstProblem)
             triggers.forEach { if (it.value.isUnfinished) it.isOpen = true }
-            actionDrafts.forEach { if (it.value.problem() != null) it.isOpen = true }
+            actionDrafts.forEach { if (it.value.problem(routineIds) != null) it.isOpen = true }
             return
         }
         val values = settings.filter { it.type != SettingType.SECRET }

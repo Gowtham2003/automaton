@@ -194,6 +194,7 @@ private val FUNCTIONS = listOf(
     HelpEntry("showOnWidget(text)", "Shows a short text on this routine's widgets instead of its last run, until the script changes it. An empty text removes it."),
     HelpEntry("openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Automaton then shows a notification to tap."),
     HelpEntry("openApp(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like openUrl."),
+    HelpEntry("runRoutine(name)", "Starts another routine, by its name or ID, and doesn't wait for it. It has to be on, and its conditions are checked. Routines can run each other 3 deep and can't loop. Not for plugins."),
     HelpEntry("copyText(text)", "Copies text, ready to paste in any app."),
     HelpEntry("mediaControl(action)", "Controls the app that played last: \"play\", \"pause\", \"next\" or \"previous\"."),
     HelpEntry(
@@ -230,7 +231,7 @@ private val FUNCTIONS = listOf(
 )
 
 private val CONTEXT_VALUES = listOf(
-    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, \"share\" for something shared to Automaton, \"nfc\" for an NFC tag, \"start\" after the phone started, and \"notification\" for one from another app."),
+    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, \"share\" for something shared to Automaton, \"nfc\" for an NFC tag, \"start\" after the phone started, and \"notification\" for one from another app. It is \"routine\" when another routine ran this one."),
     HelpEntry(
         "context.data",
         "Details from the trigger, empty for \"manual\" and \"start\":\n" +

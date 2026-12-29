@@ -13,7 +13,7 @@ class ActionsTest {
         Action.SetVolume(VolumeType.RING, 40), Action.Torch(true), Action.Vibrate, Action.OpenApp("com.example"),
         Action.ControlMedia(MediaCommand.NEXT), Action.SetBrightness(null), Action.SetBrightness(30),
         Action.SetScreenTimeout(60),
-        Action.OpenLink("https://example.com"), Action.CopyText("{link}"), Action.Wait(5),
+        Action.OpenLink("https://example.com"), Action.CopyText("{link}"), Action.Wait(5), Action.RunRoutine("id"),
         Action.RunCode("const a = 1;\ntoast(a); // done", "Says 1")
     )
 
@@ -155,5 +155,14 @@ class ActionsTest {
             Permissions(deviceInfo = true, sound = true),
             suggestPermissions(listOf(Action.Speak("{battery}")).toScript())
         )
+    }
+
+    @Test
+    fun `running a routine names it by its ID`() {
+        assertEquals("runRoutine('it\\'s');", listOf(Action.RunRoutine("it's")).toScript())
+        assertNotNull(Action.RunRoutine("").problem())
+        assertNull(Action.RunRoutine("a").problem())
+        assertNull(Action.RunRoutine("a").problem(setOf("a")))
+        assertNotNull(Action.RunRoutine("a").problem(setOf("b")))
     }
 }

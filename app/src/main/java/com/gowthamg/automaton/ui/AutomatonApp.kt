@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -165,66 +166,70 @@ fun AutomatonApp(
                 entry<AutomationRoute> { route ->
                     // Missing while saved automations are loading, and while the screen closes after a delete
                     val automation = triggerManager.automations.firstOrNull { it.id == route.id } ?: return@entry
-                    AutomationScreen(
-                        automation = automation,
-                        runs = triggerManager.runLogs.filter { it.automationId == route.id },
-                        isRunning = route.id in triggerManager.runningIds,
-                        skip = triggerManager.skips[route.id],
-                        missingAccess = missingAccess,
-                        onAllow = onAllow,
-                        hasFreeTile = freeTileSlot(triggerManager.automations) != null,
-                        onAddTile = {
-                            val slot = triggerManager.addTile(automation)
-                            if (slot != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                Tiles.requestAdd(context, slot, automation.name)
-                            }
-                        },
-                        onRemoveTile = { triggerManager.removeTile(automation) },
-                        onToggle = { toggle(automation) },
-                        onRunNow = { triggerManager.runNow(automation) },
-                        onEdit = { navigator.open(EditAutomationRoute(route.id)) },
-                        onDuplicate = {
-                            val copy = automation.duplicated()
-                            triggerManager.add(copy)
-                            navigator.goBack()
-                            navigator.open(EditAutomationRoute(copy.id))
-                        },
-                        onExport = { navigator.open(ExportRoute(route.id)) },
-                        onDelete = {
-                            triggerManager.remove(route.id)
-                            navigator.goBack()
-                        },
-                        onShowAllRuns = {
-                            activityFilterId = route.id
-                            navigator.selectTab(ActivityRoute)
-                        },
-                        onBack = navigator::goBack
-                    )
+                    CompositionLocalProvider(LocalRoutines provides triggerManager.automations) {
+                        AutomationScreen(
+                            automation = automation,
+                            runs = triggerManager.runLogs.filter { it.automationId == route.id },
+                            isRunning = route.id in triggerManager.runningIds,
+                            skip = triggerManager.skips[route.id],
+                            missingAccess = missingAccess,
+                            onAllow = onAllow,
+                            hasFreeTile = freeTileSlot(triggerManager.automations) != null,
+                            onAddTile = {
+                                val slot = triggerManager.addTile(automation)
+                                if (slot != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    Tiles.requestAdd(context, slot, automation.name)
+                                }
+                            },
+                            onRemoveTile = { triggerManager.removeTile(automation) },
+                            onToggle = { toggle(automation) },
+                            onRunNow = { triggerManager.runNow(automation) },
+                            onEdit = { navigator.open(EditAutomationRoute(route.id)) },
+                            onDuplicate = {
+                                val copy = automation.duplicated()
+                                triggerManager.add(copy)
+                                navigator.goBack()
+                                navigator.open(EditAutomationRoute(copy.id))
+                            },
+                            onExport = { navigator.open(ExportRoute(route.id)) },
+                            onDelete = {
+                                triggerManager.remove(route.id)
+                                navigator.goBack()
+                            },
+                            onShowAllRuns = {
+                                activityFilterId = route.id
+                                navigator.selectTab(ActivityRoute)
+                            },
+                            onBack = navigator::goBack
+                        )
+                    }
                 }
                 entry<EditAutomationRoute> { route ->
                     val automation = triggerManager.automations.firstOrNull { it.id == route.id }
                     if (route.id != null && automation == null) return@entry  // still loading
-                    EditAutomationScreen(
-                        automation = automation,
-                        newScript = if (route.fromPlayground) playgroundCode else null,
-                        isSetup = route.isSetup,
-                        missingAccess = missingAccess,
-                        onAllow = onAllow,
-                        onTry = triggerManager::tryActions,
-                        syntaxProblem = triggerManager::syntaxProblem,
-                        onSave = { saved, secrets ->
-                            triggerManager.save(saved, secrets)
-                            // Not again after a small change, such as the name
-                            val isNew = saved.actions != automation?.actions || saved.triggers != automation?.triggers
-                            undoForId = saved.id.takeIf { isNew }
-                            if (route.fromPlayground) {
-                                navigator.openInTab(AutomationsRoute, AutomationRoute(saved.id))
-                            } else {
-                                navigator.goBack()
-                            }
-                        },
-                        onBack = navigator::goBack
-                    )
+                    CompositionLocalProvider(LocalRoutines provides triggerManager.automations.filter { it.id != route.id }) {
+                        EditAutomationScreen(
+                            automation = automation,
+                            newScript = if (route.fromPlayground) playgroundCode else null,
+                            isSetup = route.isSetup,
+                            missingAccess = missingAccess,
+                            onAllow = onAllow,
+                            onTry = triggerManager::tryActions,
+                            syntaxProblem = triggerManager::syntaxProblem,
+                            onSave = { saved, secrets ->
+                                triggerManager.save(saved, secrets)
+                                // Not again after a small change, such as the name
+                                val isNew = saved.actions != automation?.actions || saved.triggers != automation?.triggers
+                                undoForId = saved.id.takeIf { isNew }
+                                if (route.fromPlayground) {
+                                    navigator.openInTab(AutomationsRoute, AutomationRoute(saved.id))
+                                } else {
+                                    navigator.goBack()
+                                }
+                            },
+                            onBack = navigator::goBack
+                        )
+                    }
                 }
                 entry<BackupRoute> {
                     BackupScreen(

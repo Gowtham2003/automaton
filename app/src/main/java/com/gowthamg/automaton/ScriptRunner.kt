@@ -34,6 +34,7 @@ internal class ScriptRunner(
     private val onAsk: (suspend (question: String, text: String, buttons: List<String>, maxMs: Long) -> String?)?,
     private val onAskText: (suspend (question: String, text: String, maxMs: Long) -> String?)?,
     private val onWidgetText: (automationId: String, text: String) -> Unit,
+    private val onRunRoutine: (wanted: String, chain: List<String>) -> Unit,
     private val decrypt: (String) -> String?
 ) {
     private val scriptActions = ScriptActions(context, scope)
@@ -42,8 +43,8 @@ internal class ScriptRunner(
     private val sandboxMutex = Mutex()
     private var jsSandbox: JavaScriptSandbox? = null
 
-    /** Runs an automation's script with its settings and permissions. */
-    suspend fun run(automation: Automation, contextJson: JSONObject): List<JsBridge.OutputLine> {
+    /** Runs an automation's script with its settings and permissions. [chain] is as in [routineToRun]. */
+    suspend fun run(automation: Automation, contextJson: JSONObject, chain: List<String>): List<JsBridge.OutputLine> {
         val values = withContext(Dispatchers.IO) { automation.effectiveSettings(decrypt) }
         val missing = automation.settings.filter { it.key !in values }
         if (missing.isNotEmpty()) return errorLines("Fill in these settings first: ${missing.joinToString { it.label }}")
@@ -52,7 +53,8 @@ internal class ScriptRunner(
             contextJson.put("settings", JSONObject(values)),
             automation.id,
             automation.permissions?.resolve(values),
-            automation.actions
+            automation.actions,
+            chain
         )
     }
 
@@ -65,7 +67,8 @@ internal class ScriptRunner(
         contextJson: JSONObject? = null,
         storageOwner: String = StorageStore.EDITOR,
         permissions: Permissions? = null,
-        actions: List<Action>? = null
+        actions: List<Action>? = null,
+        chain: List<String> = emptyList()
     ): List<JsBridge.OutputLine> {
         val ctx = contextJson ?: JSONObject()
             .put("event", EVENT_MANUAL)
@@ -85,6 +88,7 @@ internal class ScriptRunner(
                     // The Playground has no widget
                     onWidgetText = if (storageOwner == StorageStore.EDITOR) null
                         else { text -> onWidgetText(storageOwner, text) },
+                    onRunRoutine = { wanted -> onRunRoutine(wanted, chain) },
                     onAsk = onAsk?.let { ask ->
                         { question, text, buttons ->
                             ask(question, text, buttons, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS)
@@ -304,6 +308,7 @@ internal class ScriptRunner(
     function setScreenTimeout(seconds) { __send('setScreenTimeout', { seconds: Number(seconds) }); }
     function copyText(text)       { __send('copyText', { text: String(text) }); }
     function openUrl(url)         { __send('openUrl', { url: String(url) }); }
+    function runRoutine(routine)  { __send('runRoutine', { routine: String(routine) }); }
     function openApp(app)         { __send('openApp', { app: String(app) }); }
     function showOnWidget(text = '') { __send('showOnWidget', { text: String(text) }); }
     const storage = {

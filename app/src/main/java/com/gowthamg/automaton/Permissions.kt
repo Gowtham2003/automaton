@@ -130,6 +130,11 @@ data class Permissions(
         if (!display) throw PermissionDeniedException("$function() needs the \"display\" permission")
     }
 
+    /** No permission allows this: the other routine may not be restricted. */
+    fun refuseRunRoutine() {
+        throw PermissionDeniedException("runRoutine() isn't allowed in plugins")
+    }
+
     fun requireHost(url: URL) {
         // The HTTP client parses the URL again and may read these differently from java.net.URL,
         // which would let a URL pass the check for one host and connect to another

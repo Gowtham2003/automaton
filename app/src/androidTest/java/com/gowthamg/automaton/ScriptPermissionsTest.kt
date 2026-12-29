@@ -48,7 +48,8 @@ class ScriptPermissionsTest {
         "setScreenTimeout" to Gated("setScreenTimeout(-1)", needs("setScreenTimeout", "display"), noDisplay),
         "copyText" to Gated("copyText('x')", needs("copyText", "clipboard"), all.copy(clipboard = false)),
         "openUrl" to Gated("openUrl('file:///none')", needs("openUrl", "open"), noOpen),
-        "openApp" to Gated("openApp('no such app')", needs("openApp", "open"), noOpen)
+        "openApp" to Gated("openApp('no such app')", needs("openApp", "open"), noOpen),
+        "runRoutine" to Gated("runRoutine('no such routine')", "runRoutine() isn't allowed in plugins", all)
     )
 
     /** What any script may use: it stays on the phone and is easy to notice or undo. */

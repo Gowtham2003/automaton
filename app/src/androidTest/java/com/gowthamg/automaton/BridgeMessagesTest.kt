@@ -45,7 +45,8 @@ class BridgeMessagesTest {
         "copyText" to listOf("{}"),
         "openUrl" to listOf("{}", "{url: 5}"),
         "openApp" to listOf("{}", "{app: 5}"),
-        "showOnWidget" to listOf("{}")
+        "showOnWidget" to listOf("{}"),
+        "runRoutine" to listOf("{}", "{routine: 5}", "{routine: []}")
     )
 
     /** Their failure fails the run even if the script doesn't look at the result. */

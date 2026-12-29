@@ -34,6 +34,9 @@ sealed class Action {
     data class CopyText(val text: String) : Action()
     data class Wait(val seconds: Int) : Action()
 
+    /** Starts another routine. [routine] is its ID, empty until one is chosen. */
+    data class RunRoutine(val routine: String) : Action()
+
     /**
      * The user's own JavaScript, in which a [Placeholder] means nothing. `return` ends the whole run, as it does in
      * a script. [description] is optional and says what it does.
@@ -85,8 +88,16 @@ val SCREEN_TIMEOUTS = listOf(15, 30, 60, 120, 300, 600)
 /** Leaves the rest of a script's 5 minutes for the other actions. */
 private const val MAX_WAIT_SECONDS = 240
 
-/** What has to be filled in or corrected before this can be saved, or null. */
-fun Action.problem(): String? = when (this) {
+/**
+ * What has to be filled in or corrected before this can be saved, or null. [routines] are the IDs of those that can
+ * be run, or null if they aren't known.
+ */
+fun Action.problem(routines: Set<String>? = null): String? = when (this) {
+    is Action.RunRoutine -> when {
+        routine.isEmpty() -> "Choose a routine"
+        routines != null && routine !in routines -> "That routine was deleted. Choose another"
+        else -> null
+    }
     is Action.Notify -> "Enter a title".takeIf { title.isBlank() }
     is Action.Alarm -> "Enter a title".takeIf { title.isBlank() }
     is Action.Speak -> "Enter what to say".takeIf { text.isBlank() }
@@ -162,6 +173,7 @@ private fun Action.toCode(): Code {
         is Action.OpenLink -> "openUrl(${text(url, isLink = true)});"
         is Action.CopyText -> "copyText(${text(text)});"
         is Action.Wait -> "await sleep(${seconds * 1000});"
+        is Action.RunRoutine -> "runRoutine(${quoted(routine)});"
         // In a block, so that its names can't clash with those of other actions. The last line can be a comment.
         is Action.RunCode -> "{\n$code\n}"
     }
@@ -227,6 +239,7 @@ object ActionJson {
         is Action.OpenLink -> typed("openLink").put("url", action.url)
         is Action.CopyText -> typed("copyText").put("text", action.text)
         is Action.Wait -> typed("wait").put("seconds", action.seconds)
+        is Action.RunRoutine -> typed("runRoutine").put("routine", action.routine)
         is Action.RunCode -> typed("runCode").put("code", action.code).put("description", action.description)
     }
 
@@ -253,6 +266,7 @@ object ActionJson {
         "openLink" -> Action.OpenLink(json.getString("url"))
         "copyText" -> Action.CopyText(json.getString("text"))
         "wait" -> Action.Wait(json.requireInt("seconds", 1..MAX_WAIT_SECONDS))
+        "runRoutine" -> Action.RunRoutine(json.getString("routine"))
         "runCode" -> Action.RunCode(json.getString("code"), json.getString("description"))
         else -> throw IllegalArgumentException("Unknown action type: $type")
     }

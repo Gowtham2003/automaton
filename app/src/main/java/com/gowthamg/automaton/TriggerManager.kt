@@ -61,6 +61,7 @@ class TriggerManager(
     private val runner = ScriptRunner(
         context, scope, isAppForeground, onToast, onNotify, onAlarm, onAsk, onAskText,
         onWidgetText = recorder::showOnWidget,
+        onRunRoutine = ::runRoutine,
         decrypt = secretBox::decrypt
     )
     private val host = TriggerHost(context, scope, automations, fire = ::fireAutomation)
@@ -283,6 +284,10 @@ class TriggerManager(
 
     // — Firing —
 
+    /** For a script: starts another routine and doesn't wait for it. [chain] is as in [routineToRun]. */
+    private fun runRoutine(wanted: String, chain: List<String>) =
+        fireAutomation(routineToRun(automations, wanted, chain), EVENT_ROUTINE, JSONObject(), chain = chain)
+
     private fun launchAwake(maxMs: Long, block: suspend CoroutineScope.() -> Unit) =
         scope.launchAwake(context, maxMs, block)
 
@@ -306,9 +311,13 @@ class TriggerManager(
 
     /**
      * Run a single automation because of [event], with the given payload, and record the run. [scheduledAt] is
-     * the time a daily or repeat trigger was set for. It waits for the automation's earlier runs to end.
+     * the time a daily or repeat trigger was set for. It waits for the automation's earlier runs to end. [chain] has the
+     * IDs of the routines that led to this run.
      */
-    private fun fireAutomation(automation: Automation, event: String, data: JSONObject, scheduledAt: Long? = null) {
+    private fun fireAutomation(
+        automation: Automation, event: String, data: JSONObject, scheduledAt: Long? = null,
+        chain: List<String> = emptyList()
+    ) {
         val triggeredAt = System.currentTimeMillis()
         // Long enough to wait for a full queue. It is released as soon as this run is over
         launchAwake(ScriptRunner.TIMEOUT_MS * (MAX_WAITING_RUNS + 1) + LOAD_WAKE_MS) {
@@ -336,7 +345,7 @@ class TriggerManager(
                     current = automations.firstOrNull { it.id == automation.id } ?: return@run
                     if (!current.enabled && event !in USER_EVENTS) return@run
                 }
-                runAndRecord(current, event, data, triggeredAt, scheduledAt)
+                runAndRecord(current, event, data, triggeredAt, scheduledAt, chain)
             }
             if (!queued) {
                 recorder.setSkip(automation.id, Skip(triggeredAt, event, SkipReason.QueueFull))
@@ -348,14 +357,17 @@ class TriggerManager(
     }
 
     private suspend fun runAndRecord(
-        automation: Automation, event: String, data: JSONObject, triggeredAt: Long, scheduledAt: Long?
+        automation: Automation, event: String, data: JSONObject, triggeredAt: Long, scheduledAt: Long?,
+        chain: List<String>
     ) {
+        // A script may run another routine, so they all have to be there
+        loading.join()
         val lines = recorder.record(automation, event, triggeredAt, scheduledAt) {
             val contextJson = JSONObject()
                 .put("event", event)
                 .put("data", data)
                 .put("appForeground", isAppForeground())
-            runner.run(automation, contextJson)
+            runner.run(automation, contextJson, chain + automation.id)
         }
         onAutomationRan?.invoke(automation.name)
         // In the app, the screen already shows the result

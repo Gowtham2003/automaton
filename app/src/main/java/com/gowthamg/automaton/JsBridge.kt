@@ -36,6 +36,8 @@ class JsBridge(
     private val actions: ScriptActions = ScriptActions(context, scope),
     private val onAlarm: ((title: String, body: String) -> Unit)? = null,
     private val onWidgetText: ((String) -> Unit)? = null,
+    /** Takes a routine's ID or name, and throws if it can't be run. */
+    private val onRunRoutine: ((String) -> Unit)? = null,
     /** Returns the button that was tapped, or null without an answer. */
     private val onAsk: (suspend (question: String, text: String, buttons: List<String>) -> String?)? = null,
     /** Returns the typed reply, or null without one. */
@@ -220,6 +222,10 @@ class JsBridge(
             "openApp" -> {
                 permissions?.requireOpen("openApp")
                 actions.openApp(args.getString("app"))
+            }
+            "runRoutine" -> {
+                permissions?.refuseRunRoutine()
+                onRunRoutine?.invoke(args.getString("routine"))
             }
             "torch" -> actions.torch(args.getBoolean("on"))
             "showOnWidget" -> {
