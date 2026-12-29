@@ -76,6 +76,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     var readNotifications by rememberSaveable {
         mutableStateOf(suggested.readNotifications || automation.triggers.any { it is Trigger.AppNotification })
     }
+    var nowPlaying by rememberSaveable { mutableStateOf(suggested.nowPlaying) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun info() = PluginInfo(
@@ -91,7 +92,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     /** Null, with [problem] set, if something in the form is wrong. */
     fun build(): ByteArray? = try {
         val network = hosts.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.toSet()
-        val permissions = Permissions(network, notify, deviceInfo, sound, open, clipboard, readNotifications)
+        val permissions = Permissions(network, notify, deviceInfo, sound, open, clipboard, readNotifications, nowPlaying)
         AutomatonPackage.write(automation, info(), permissions).also { problem = null }
     } catch (e: InvalidPackageException) {
         problem = e.message
@@ -195,10 +196,11 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             )
             SwitchRow("Show notifications", notify) { notify = it }
             SwitchRow("Read the battery level and network type", deviceInfo) { deviceInfo = it }
-            SwitchRow("Ring an alarm, speak, change the volume and silence the phone", sound) { sound = it }
+            SwitchRow("Ring an alarm, speak, control media, change the volume and silence the phone", sound) { sound = it }
             SwitchRow("Open apps and any website", open) { open = it }
             SwitchRow("Copy text", clipboard) { clipboard = it }
             SwitchRow("Read the notifications that start it", readNotifications) { readNotifications = it }
+            SwitchRow("See what's playing", nowPlaying) { nowPlaying = it }
 
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(

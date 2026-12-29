@@ -46,7 +46,7 @@ class JsBridge(
 
     private companion object {
         /** Functions whose failure also fails the run when the script doesn't look at the result. */
-        val FAILS_RUN = setOf("speak", "ask", "askText", "storageSet")
+        val FAILS_RUN = setOf("speak", "ask", "askText", "storageSet", "getNowPlaying")
     }
 
     private val output = ScriptOutput()
@@ -135,6 +135,11 @@ class JsBridge(
             }
             JSONObject().put("answer", answer ?: JSONObject.NULL)
         }
+        "getNowPlaying" -> {
+            permissions?.requireNowPlaying()
+            val playing = withContext(Dispatchers.Main) { actions.nowPlaying() }
+            JSONObject().put("nowPlaying", playing ?: JSONObject.NULL)
+        }
         "storageGet"    -> JSONObject().put("value", storageStore?.get(args.getString("key")))
         "storageSet"    -> { storageStore?.set(args.getString("key"), args.getString("value")); JSONObject() }
         else            -> JSONObject().put("error", "Unknown method: $method")
@@ -178,6 +183,10 @@ class JsBridge(
             "alarm" -> {
                 permissions?.requireSound("alarm")
                 onAlarm?.invoke(args.getString("title"), args.getString("body"))
+            }
+            "mediaControl" -> {
+                permissions?.requireSound("mediaControl")
+                actions.mediaControl(args.getString("action"))
             }
             "setVolume" -> {
                 permissions?.requireSound("setVolume")

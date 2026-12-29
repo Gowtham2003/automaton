@@ -11,6 +11,7 @@ class ActionsTest {
         Action.Notify("Title", "It's \"quoted\"\n{battery}%"), Action.Alarm("Up", ""), Action.Speak("Hi"),
         Action.Ask("Sure?"), Action.ShowOnWidget(""), Action.SetSound(SoundMode.VIBRATE), Action.DoNotDisturb(false),
         Action.SetVolume(VolumeType.RING, 40), Action.Torch(true), Action.Vibrate, Action.OpenApp("com.example"),
+        Action.ControlMedia(MediaCommand.NEXT),
         Action.OpenLink("https://example.com"), Action.CopyText("{link}"), Action.Wait(5),
         Action.RunCode("const a = 1;\ntoast(a); // done", "Says 1")
     )
@@ -31,6 +32,12 @@ class ActionsTest {
             Action.Ask("Turn the sound off?"), Action.SetSound(SoundMode.SILENT),
             Action.SetVolume(VolumeType.MEDIA, 0), Action.Wait(5), Action.Torch(false)
         ).toScript()
+    )
+
+    @Test
+    fun `media is controlled with the words the script takes`() = assertEquals(
+        "mediaControl('play');\nmediaControl('pause');\nmediaControl('next');\nmediaControl('previous');",
+        MediaCommand.entries.map { Action.ControlMedia(it) }.toScript()
     )
 
     @Test

@@ -195,6 +195,12 @@ private val FUNCTIONS = listOf(
     HelpEntry("openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Automaton then shows a notification to tap."),
     HelpEntry("openApp(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like openUrl."),
     HelpEntry("copyText(text)", "Copies text, ready to paste in any app."),
+    HelpEntry("mediaControl(action)", "Controls the app that played last: \"play\", \"pause\", \"next\" or \"previous\"."),
+    HelpEntry(
+        "await getNowPlaying()",
+        "Returns app (its name), title, artist and playing (true or false) of what is playing or paused, or null " +
+            "if no app has either. Needs notification access, which Automaton asks for in the list of routines."
+    ),
     HelpEntry("setVolume(percent, type)", "Sets a volume from 0 to 100. The type is \"media\" if you leave it out, or \"ring\", \"notification\" or \"alarm\"."),
     HelpEntry("setSoundMode(mode)", "Sets the phone to \"silent\", \"vibrate\" or \"normal\". Android turns Do Not Disturb on with \"silent\" and off with the others. Needs Do Not Disturb access, which Automaton asks for in the list of routines."),
     HelpEntry(

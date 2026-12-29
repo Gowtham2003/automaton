@@ -43,6 +43,7 @@ class ActionScriptTest {
             Action.Notify("{battery}%", "a"), Action.Alarm("a", ""), Action.Speak("a"), Action.Ask("a"),
             Action.ShowOnWidget(""), Action.SetSound(SoundMode.SILENT), Action.DoNotDisturb(true),
             Action.SetVolume(VolumeType.RING, 40), Action.Torch(true), Action.Vibrate, Action.OpenApp("a"),
+            Action.ControlMedia(MediaCommand.PAUSE),
             Action.OpenLink("https://example.com/{text}"), Action.CopyText("{link}"), Action.Wait(5),
             Action.RunCode("const info = await getDeviceInfo(); // a", ""), Action.RunCode("const info = 1;", "")
         )

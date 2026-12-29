@@ -47,6 +47,7 @@ class PluginUpdateTest {
         assertFalse(installed.updatedTo(newer(Permissions(open = true))).enabled)
         assertFalse(installed.updatedTo(newer(Permissions(clipboard = true))).enabled)
         assertFalse(installed.updatedTo(newer(Permissions(readNotifications = true))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(nowPlaying = true))).enabled)
         assertTrue(installed.updatedTo(newer(Permissions(setOf("a.com")))).enabled)
     }
 

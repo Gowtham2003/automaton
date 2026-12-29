@@ -14,8 +14,13 @@ import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
@@ -25,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 private val STREAMS = mapOf(
@@ -38,6 +44,13 @@ private val SOUND_MODES = mapOf(
     "normal" to AudioManager.RINGER_MODE_NORMAL,
     "vibrate" to AudioManager.RINGER_MODE_VIBRATE,
     "silent" to AudioManager.RINGER_MODE_SILENT
+)
+
+private val MEDIA_KEYS = mapOf(
+    "play" to KeyEvent.KEYCODE_MEDIA_PLAY,
+    "pause" to KeyEvent.KEYCODE_MEDIA_PAUSE,
+    "next" to KeyEvent.KEYCODE_MEDIA_NEXT,
+    "previous" to KeyEvent.KEYCODE_MEDIA_PREVIOUS
 )
 
 /** These reach files or parts of apps that a link in a browser can't. */
@@ -75,6 +88,43 @@ class ScriptActions(private val context: Context, private val scope: CoroutineSc
     fun copyText(text: String) {
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Automaton", text))
     }
+
+    /** Android passes it to whichever app last played, as it does the button on a headset. */
+    fun mediaControl(action: String) {
+        val key = requireNotNull(MEDIA_KEYS[action]) {
+            "Unknown media action \"$action\". Use ${MEDIA_KEYS.keys.joinToString()}"
+        }
+        val audio = context.getSystemService(AudioManager::class.java)
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+    }
+
+    /**
+     * What is playing, or else paused, or null if no app has either. Notification access is enough for this, even
+     * while [NotificationListener] is unbound.
+     */
+    fun nowPlaying(): JSONObject? {
+        check(NotificationListener.isAllowed(context)) {
+            "getNowPlaying() needs notification access. Allow it in Android's settings: " +
+                "search there for \"notification access\""
+        }
+        // Android lists the most relevant first
+        val sessions = context.getSystemService(MediaSessionManager::class.java)
+            .getActiveSessions(NotificationListener.component(context))
+        val session = sessions.firstOrNull { it.isPlaying }
+            ?: sessions.firstOrNull { it.metadata != null }
+            ?: return null
+        val metadata = session.metadata
+        fun read(vararg keys: String) =
+            keys.firstNotNullOfOrNull { metadata?.getString(it)?.takeIf(String::isNotBlank) }.orEmpty()
+        return JSONObject()
+            .put("app", context.appLabel(session.packageName) ?: session.packageName)
+            .put("title", read(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE))
+            .put("artist", read(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST))
+            .put("playing", session.isPlaying)
+    }
+
+    private val MediaController.isPlaying get() = playbackState?.state == PlaybackState.STATE_PLAYING
 
     fun setVolume(percent: Int, stream: String) {
         val id = requireNotNull(STREAMS[stream]) { "Unknown volume \"$stream\". Use ${STREAMS.keys.joinToString()}" }

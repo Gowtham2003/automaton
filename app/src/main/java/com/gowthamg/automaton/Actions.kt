@@ -23,6 +23,7 @@ sealed class Action {
     data class SetVolume(val type: VolumeType, val percent: Int) : Action()
     data class Torch(val on: Boolean) : Action()
     object Vibrate : Action()
+    data class ControlMedia(val command: MediaCommand) : Action()
 
     /** [app] is a package name, empty until one is chosen. */
     data class OpenApp(val app: String) : Action()
@@ -42,6 +43,9 @@ enum class SoundMode { SILENT, VIBRATE, NORMAL }
 
 /** The names are what `setVolume` takes, in capitals. */
 enum class VolumeType { MEDIA, RING, NOTIFICATION, ALARM }
+
+/** The names are what `mediaControl` takes, in capitals. */
+enum class MediaCommand { PLAY, PAUSE, NEXT, PREVIOUS }
 
 /** The user writes it as its [key] in braces, and the run fills in [code]. */
 enum class Placeholder(val label: String, internal val code: String) {
@@ -89,7 +93,7 @@ fun Action.problem(): String? = when (this) {
     }
     is Action.RunCode -> "Write some code".takeIf { code.isBlank() }
     is Action.ShowOnWidget, is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch,
-    is Action.Vibrate, is Action.Wait -> null
+    is Action.Vibrate, is Action.ControlMedia, is Action.Wait -> null
 }
 
 /** What is wrong with the list itself, or null. */
@@ -141,6 +145,7 @@ private fun Action.toCode(): Code {
         is Action.SetVolume -> "setVolume($percent, '${type.name.lowercase()}');"
         is Action.Torch -> "torch($on);"
         is Action.Vibrate -> "vibrate(500);"
+        is Action.ControlMedia -> "mediaControl('${command.name.lowercase()}');"
         is Action.OpenApp -> "openApp(${quoted(app)});"
         is Action.OpenLink -> "openUrl(${text(url, isLink = true)});"
         is Action.CopyText -> "copyText(${text(text)});"
@@ -203,6 +208,7 @@ object ActionJson {
         is Action.SetVolume -> typed("setVolume").put("volume", action.type.name).put("percent", action.percent)
         is Action.Torch -> typed("torch").put("on", action.on)
         is Action.Vibrate -> typed("vibrate")
+        is Action.ControlMedia -> typed("controlMedia").put("command", action.command.name)
         is Action.OpenApp -> typed("openApp").put("app", action.app)
         is Action.OpenLink -> typed("openLink").put("url", action.url)
         is Action.CopyText -> typed("copyText").put("text", action.text)
@@ -224,6 +230,7 @@ object ActionJson {
             Action.SetVolume(VolumeType.valueOf(json.getString("volume")), json.requireInt("percent", 0..100))
         "torch" -> Action.Torch(json.getBoolean("on"))
         "vibrate" -> Action.Vibrate
+        "controlMedia" -> Action.ControlMedia(MediaCommand.valueOf(json.getString("command")))
         "openApp" -> Action.OpenApp(json.getString("app"))
         "openLink" -> Action.OpenLink(json.getString("url"))
         "copyText" -> Action.CopyText(json.getString("text"))

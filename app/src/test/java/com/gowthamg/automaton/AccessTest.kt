@@ -46,6 +46,14 @@ class AccessTest {
         assertNull(listOf(notifying, network.copy(triggers = listOf(Trigger.AppNotification("", "")))).neededAccess(missing))
     }
 
+    @Test fun notificationAccessIsNeededByScriptsThatReadWhatIsPlaying() {
+        val missing = setOf(Access.READ_NOTIFICATIONS)
+        val script = network.copy(script = "await getNowPlaying()")
+        assertEquals(Access.READ_NOTIFICATIONS, listOf(script).neededAccess(missing))
+        assertNull(listOf(script.copy(permissions = Permissions())).neededAccess(missing))
+        assertNull(listOf(script.copy(enabled = false)).neededAccess(missing))
+    }
+
     @Test fun doNotDisturbIsOnlyNeededByScriptsThatSilenceThePhone() {
         val missing = setOf(Access.DO_NOT_DISTURB)
         assertEquals(Access.DO_NOT_DISTURB, listOf(network.copy(script = "setSoundMode('silent')")).neededAccess(missing))

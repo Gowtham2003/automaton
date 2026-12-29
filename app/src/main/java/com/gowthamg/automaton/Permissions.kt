@@ -21,13 +21,15 @@ data class Permissions(
     val network: Set<String> = emptySet(),
     val notify: Boolean = false,
     val deviceInfo: Boolean = false,
-    /** Alarms, speech, the volume and silencing the phone. */
+    /** Alarms, speech, controlling media, the volume and silencing the phone. */
     val sound: Boolean = false,
     /** Opening apps and links. A link can carry data to any website, whatever [network] says. */
     val open: Boolean = false,
     val clipboard: Boolean = false,
     /** What the notification that started the script says. */
-    val readNotifications: Boolean = false
+    val readNotifications: Boolean = false,
+    /** Which app is playing, and the title and artist. */
+    val nowPlaying: Boolean = false
 ) {
     /** Settings whose host the script may use. */
     val settingKeys: Set<String>
@@ -79,13 +81,19 @@ data class Permissions(
         }
         if (notify) add(PermissionSummary("Show notifications"))
         if (deviceInfo) add(PermissionSummary("Read the battery level and network type"))
-        if (sound) add(PermissionSummary("Ring an alarm, speak, change the volume and silence the phone"))
+        if (sound) add(PermissionSummary("Ring an alarm, speak, control media, change the volume and silence the phone"))
         if (open) add(PermissionSummary("Open apps and any website", isWarning = true))
         if (clipboard) add(PermissionSummary("Replace the text you last copied"))
+        val canSend = network.isNotEmpty() || open
         if (readNotifications) {
-            val canSend = network.isNotEmpty() || open
             add(PermissionSummary(
                 "Read the notifications that start it" + if (canSend) ", and send them to the places above" else "",
+                isWarning = true
+            ))
+        }
+        if (nowPlaying) {
+            add(PermissionSummary(
+                "See what's playing" + if (canSend) ", and send it to the places above" else "",
                 isWarning = true
             ))
         }
@@ -109,6 +117,10 @@ data class Permissions(
 
     fun requireClipboard() {
         if (!clipboard) throw PermissionDeniedException("copyText() needs the \"clipboard\" permission")
+    }
+
+    fun requireNowPlaying() {
+        if (!nowPlaying) throw PermissionDeniedException("getNowPlaying() needs the \"nowPlaying\" permission")
     }
 
     fun requireHost(url: URL) {
@@ -140,6 +152,7 @@ data class Permissions(
         .put("open", open)
         .put("clipboard", clipboard)
         .put("readNotifications", readNotifications)
+        .put("nowPlaying", nowPlaying)
 
     companion object {
         const val ANY_HOST = "*"
@@ -160,7 +173,7 @@ data class Permissions(
         /** Throws, naming the problem, on anything it doesn't understand. */
         fun fromJson(json: JSONObject): Permissions {
             val unknown = json.keys().asSequence().toSet() -
-                setOf("network", "notify", "deviceInfo", "sound", "open", "clipboard", "readNotifications")
+                setOf("network", "notify", "deviceInfo", "sound", "open", "clipboard", "readNotifications", "nowPlaying")
             require(unknown.isEmpty()) { "Unknown permission: ${unknown.joinToString()}" }
             return Permissions(
                 network = if (json.has("network")) hosts(json.getJSONArray("network")) else emptySet(),
@@ -169,7 +182,8 @@ data class Permissions(
                 sound = json.flag("sound"),
                 open = json.flag("open"),
                 clipboard = json.flag("clipboard"),
-                readNotifications = json.flag("readNotifications")
+                readNotifications = json.flag("readNotifications"),
+                nowPlaying = json.flag("nowPlaying")
             )
         }
 

@@ -1190,11 +1190,17 @@ class TriggerManager(
         return r.answer ?? null;
     }
 
+    async function getNowPlaying() {
+        const r = await __call('getNowPlaying', {});
+        return r.nowPlaying ?? null;
+    }
+
     function __send(method, args) { __port.postMessage(JSON.stringify({ id: -1, method, args })); }
     function toast(msg)           { __send('toast', { msg: String(msg) }); }
     function vibrate(ms)          { __send('vibrate', { ms: ms || 300 }); }
     function notify(title, body)  { __send('notify', { title: String(title), body: String(body) }); }
     function alarm(title = 'Alarm', body = '') { __send('alarm', { title: String(title), body: String(body) }); }
+    function mediaControl(action) { __send('mediaControl', { action: String(action) }); }
     function setVolume(percent, stream = 'media') { __send('setVolume', { percent: Number(percent), stream: String(stream) }); }
     function setSoundMode(mode)   { __send('setSoundMode', { mode: String(mode) }); }
     function setDoNotDisturb(on = true) { __send('setDoNotDisturb', { on: Boolean(on) }); }

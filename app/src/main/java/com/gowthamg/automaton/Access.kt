@@ -10,7 +10,7 @@ enum class Access {
     /** "Nearby devices" on Android 12+, which older versions allow without asking. */
     BLUETOOTH,
 
-    /** "Notification access": what other apps' notifications say. */
+    /** "Notification access": what other apps' notifications say, and what they are playing. */
     READ_NOTIFICATIONS,
 
     /** Lets scripts silence the phone. */
@@ -25,7 +25,8 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
         Access.BACKGROUND in missing -> Access.BACKGROUND
         Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames } -> Access.WIFI_NAMES
         Access.BLUETOOTH in missing && enabled.any { a -> a.triggers.any { it is Trigger.Bluetooth } } -> Access.BLUETOOTH
-        Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications } -> Access.READ_NOTIFICATIONS
+        Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications || it.readsNowPlaying } ->
+            Access.READ_NOTIFICATIONS
         Access.DO_NOT_DISTURB in missing &&
             enabled.any { it.script.calls("setSoundMode", "setDoNotDisturb") } -> Access.DO_NOT_DISTURB
         Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime } } ->
@@ -35,6 +36,10 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
         else -> null
     }
 }
+
+/** A restricted script without the permission can't, whatever it contains. */
+private val Automation.readsNowPlaying
+    get() = permissions?.nowPlaying != false && script.calls("getNowPlaying")
 
 /** An alarm is stopped from its notification, and what can't be opened from the background is offered in one. */
 private val Permissions.usesNotifications get() = notify || sound || open

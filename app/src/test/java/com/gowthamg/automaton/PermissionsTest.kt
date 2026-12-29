@@ -65,13 +65,15 @@ class PermissionsTest {
         assertThrows(PermissionDeniedException::class.java) { none.requireSound("alarm") }
         assertThrows(PermissionDeniedException::class.java) { none.requireOpen("openUrl") }
         assertThrows(PermissionDeniedException::class.java) { none.requireClipboard() }
+        assertThrows(PermissionDeniedException::class.java) { none.requireNowPlaying() }
         assertThrows(PermissionDeniedException::class.java) { none.requireHost(URL("https://example.com")) }
     }
 
     @Test
     fun `every permission survives saving`() {
         val all = Permissions(
-            setOf("a.com"), notify = true, deviceInfo = true, sound = true, open = true, clipboard = true, readNotifications = true
+            setOf("a.com"), notify = true, deviceInfo = true, sound = true, open = true, clipboard = true, readNotifications = true,
+            nowPlaying = true
         )
         assertEquals(all, Permissions.fromJson(all.toJson()))
         val some = Permissions(sound = true)

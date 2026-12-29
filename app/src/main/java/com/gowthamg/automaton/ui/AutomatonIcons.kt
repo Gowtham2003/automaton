@@ -105,6 +105,10 @@ object AutomatonIcons {
             "3L3,4.27 7.73,9H3v6h4l5,5v-6.73l4.25,4.25c-0.67,0.52 -1.42,0.93 -2.25,1.18v2.06c1.38,-0.31 2.63,-0.95 " +
             "3.69,-1.81L19.73,21 21,19.73l-9,-9L4.27,3zM12,4L9.91,6.09 12,8.18V4z"
     )
+    val PlayPause = filled(
+        "PlayPause",
+        "M3,5v14l11,-7zM16,5h2v14h-2zM20,5h2v14h-2z"
+    )
     val Vibrate = filled(
         "Vibrate",
         "M0,15h2V9H0v6zM3,17h2V7H3v10zM22,9v6h2V9h-2zM19,17h2V7h-2v10zM16.5,3h-9C6.67,3 6,3.67 6,4.5v15c0,0.83 0.67,1.5 " +

@@ -158,8 +158,8 @@ internal fun Access.hint(): String = when (this) {
     Access.WIFI_NAMES -> "To recognise a Wi-Fi network by name, Android needs location switched on and " +
         "allowed all the time. Automaton only reads the network's name."
     Access.BLUETOOTH -> "To notice your Bluetooth devices, Automaton needs access to nearby devices."
-    Access.READ_NOTIFICATIONS -> "To notice notifications from other apps, Automaton needs notification " +
-        "access. It only looks at them while a routine needs it."
+    Access.READ_NOTIFICATIONS -> "To notice other apps' notifications or see what's playing, Automaton needs " +
+        "notification access. It only looks while a routine needs it."
     Access.DO_NOT_DISTURB -> "To silence your phone, Automaton needs Do Not Disturb access. Choose Automaton in " +
         "the list that opens."
     Access.EXACT_ALARMS -> "Daily routines may run late until you allow exact alarms."

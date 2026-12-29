@@ -47,6 +47,7 @@ import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.Action
 import com.gowthamg.automaton.ActionJson
 import com.gowthamg.automaton.JsBridge
+import com.gowthamg.automaton.MediaCommand
 import com.gowthamg.automaton.Placeholder
 import com.gowthamg.automaton.SoundMode
 import com.gowthamg.automaton.Trigger
@@ -74,6 +75,7 @@ private val ACTION_GROUPS = listOf(
         ActionType("Silence the phone", "Or set it to vibrate, or turn the sound on", Action.SetSound(SoundMode.SILENT)),
         ActionType("Do Not Disturb", "Turn it on or off", Action.DoNotDisturb(true)),
         ActionType("Set the volume", "Of media, ringing, notifications or alarms", Action.SetVolume(VolumeType.MEDIA, 50)),
+        ActionType("Control media", "Play, pause or skip", Action.ControlMedia(MediaCommand.PAUSE)),
         ActionType("Torch", "Turn it on or off", Action.Torch(true)),
         ActionType("Vibrate", "Once, for half a second", Action.Vibrate)
     ),
@@ -113,6 +115,7 @@ private val Action.icon: ImageVector
         }
         is Action.DoNotDisturb -> AutomatonIcons.DoNotDisturb
         is Action.SetVolume -> AutomatonIcons.Volume
+        is Action.ControlMedia -> AutomatonIcons.PlayPause
         is Action.Torch -> AutomatonIcons.Torch
         is Action.Vibrate -> AutomatonIcons.Vibrate
         is Action.OpenApp -> AutomatonIcons.Open
@@ -160,6 +163,12 @@ private fun Action.sentence(): String = when (this) {
     is Action.SetVolume -> "Set the ${type.label.lowercase()} volume to $percent%"
     is Action.Torch -> "Turn the torch ${if (on) "on" else "off"}"
     is Action.Vibrate -> "Vibrate"
+    is Action.ControlMedia -> when (command) {
+        MediaCommand.PLAY -> "Play media"
+        MediaCommand.PAUSE -> "Pause media"
+        MediaCommand.NEXT -> "Skip to the next track"
+        MediaCommand.PREVIOUS -> "Go back to the previous track"
+    }
     is Action.OpenApp -> "Open ${appName(app)}"
     is Action.OpenLink -> "Open $url"
     is Action.CopyText -> "Copy “$text”"
@@ -186,7 +195,8 @@ private fun duration(seconds: Int) = when {
 internal fun suggestedName(triggers: List<Trigger>, actions: List<Action>): String? {
     val main = actions.firstOrNull { it !is Action.Ask && it !is Action.Wait } ?: actions.firstOrNull() ?: return null
     val what = when (main) {
-        is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch, is Action.Vibrate -> main.sentence()
+        is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch, is Action.Vibrate,
+        is Action.ControlMedia -> main.sentence()
         is Action.OpenApp -> if (main.app.isEmpty()) main.typeName else main.sentence()
         // The user's own text could be long
         else -> main.typeName
@@ -443,6 +453,10 @@ private fun ActionFields(action: Action, placeholders: List<Placeholder>, onChan
         }
         is Action.Torch -> OnOffChips(action.on) { onChange(Action.Torch(it)) }
         is Action.Vibrate -> {}
+        is Action.ControlMedia -> {
+            Choice(MediaCommand.entries, action.command, { it.label }) { onChange(Action.ControlMedia(it)) }
+            SecondaryText("Controls the app that played last, like the buttons on headphones.")
+        }
         is Action.OpenApp -> {
             var isChoosing by remember { mutableStateOf(false) }
             OutlinedButton(onClick = { isChoosing = true }) {
@@ -486,6 +500,14 @@ private fun ActionFields(action: Action, placeholders: List<Placeholder>, onChan
         }
     }
 }
+
+private val MediaCommand.label
+    get() = when (this) {
+        MediaCommand.PLAY -> "Play"
+        MediaCommand.PAUSE -> "Pause"
+        MediaCommand.NEXT -> "Next"
+        MediaCommand.PREVIOUS -> "Previous"
+    }
 
 private val SoundMode.label
     get() = when (this) {
