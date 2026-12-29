@@ -327,4 +327,15 @@ class TriggerLogicTest {
             listOf("wifi", "cellular", "cellular", "wifi").map { changes.update(it) }
         )
     }
+
+    @Test
+    fun theFirstWifiTriggerSharesItsNetworkWithTheOppositeOne() {
+        val join = Trigger.Wifi("", connected = true)
+        val leave = Trigger.Wifi("", connected = false)
+        assertEquals(listOf(2), listOf(join, Trigger.Manual, leave).sharingWifiName(0))
+        // A later one changes only itself, and one given another network is left alone
+        assertEquals(emptyList<Int>(), listOf(join, leave).sharingWifiName(1))
+        assertEquals(emptyList<Int>(), listOf(join, leave.copy(ssid = "Home")).sharingWifiName(0))
+        assertEquals(emptyList<Int>(), listOf(join, join).sharingWifiName(0))
+    }
 }

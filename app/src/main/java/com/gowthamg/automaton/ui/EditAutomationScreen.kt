@@ -78,6 +78,7 @@ import com.gowthamg.automaton.ScreenState
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.cleaned
 import com.gowthamg.automaton.nextIntervalOccurrence
+import com.gowthamg.automaton.sharingWifiName
 import com.gowthamg.automaton.problem
 import com.gowthamg.automaton.toScript
 import kotlinx.coroutines.launch
@@ -348,8 +349,11 @@ fun EditAutomationScreen(
             SectionTitle("Runs when")
             triggers.forEach { draft ->
                 key(draft) {
+                    val sharing = triggers.map { it.value }.sharingWifiName(triggers.indexOf(draft))
+                        .map { triggers[it] }
                     TriggerEditor(
                         draft = draft,
+                        sharingWifiName = sharing,
                         showProblems = showProblems,
                         missingAccess = missingAccess,
                         onAllow = onAllow,
@@ -476,6 +480,8 @@ private val InputsSaver = Saver<SnapshotStateMap<String, String>, HashMap<String
 @Composable
 private fun TriggerEditor(
     draft: Draft<Trigger>,
+    /** Wi-Fi triggers that get the network name entered in this one. */
+    sharingWifiName: List<Draft<Trigger>>,
     showProblems: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
@@ -504,7 +510,12 @@ private fun TriggerEditor(
                 SecondaryText("In another app, tap Share, then Automaton, then this routine. The script gets the text or link in context.data.")
             is Trigger.NetworkChange ->
                 SecondaryText("When the phone changes between Wi-Fi, mobile data and no network.")
-            is Trigger.Wifi -> WifiFields(trigger) { draft.value = it }
+            is Trigger.Wifi -> WifiFields(trigger, isShared = sharingWifiName.isNotEmpty()) { changed ->
+                if (changed.ssid != trigger.ssid) {
+                    sharingWifiName.forEach { it.value = (it.value as Trigger.Wifi).copy(ssid = changed.ssid) }
+                }
+                draft.value = changed
+            }
             is Trigger.DailyTime -> DailyTimeField(trigger) { draft.value = it }
             is Trigger.Interval -> IntervalField(trigger) { draft.value = it }
             is Trigger.PhoneStart ->
@@ -603,7 +614,7 @@ private fun IntervalField(trigger: Trigger.Interval, onChange: (Trigger.Interval
 }
 
 @Composable
-internal fun WifiFields(trigger: Trigger.Wifi, onChange: (Trigger.Wifi) -> Unit) {
+internal fun WifiFields(trigger: Trigger.Wifi, isShared: Boolean = false, onChange: (Trigger.Wifi) -> Unit) {
     ConnectedChips(trigger.connected) { onChange(trigger.copy(connected = it)) }
     OutlinedTextField(
         value = trigger.ssid,
@@ -611,10 +622,11 @@ internal fun WifiFields(trigger: Trigger.Wifi, onChange: (Trigger.Wifi) -> Unit)
         label = { Text("Network name") },
         placeholder = { Text("Any network") },
         supportingText = {
-            Text(
-                if (trigger.ssid.isBlank()) "Leave empty for any Wi-Fi network"
-                else "Exactly as in Wi-Fi settings. Android needs location access for this, which you can allow after saving."
-            )
+            val help = if (trigger.ssid.isBlank()) "Leave empty for any Wi-Fi network."
+            else "Exactly as in Wi-Fi settings. Android needs location access for this, which you can allow after saving."
+            val shared = if (!isShared) ""
+            else " Also used when it ${if (trigger.connected) "disconnects" else "connects"}."
+            Text(help + shared)
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
