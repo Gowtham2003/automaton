@@ -142,6 +142,8 @@ class ScriptActions(private val context: Context, private val scope: CoroutineSc
             check(speech.speak(short, TextToSpeech.QUEUE_FLUSH, null, "automaton") == TextToSpeech.SUCCESS &&
                 withTimeoutOrNull(SPEECH_MAX_MS) { done.await() } == true) { "The text couldn't be spoken" }
         } finally {
+            // The run may be over before everything was said
+            speech.stop()
             speech.shutdown()
         }
     }

@@ -31,10 +31,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
+import androidx.javascriptengine.EvaluationFailedException
+import androidx.javascriptengine.IsolateStartupParameters
+import androidx.javascriptengine.IsolateTerminatedException
 import androidx.javascriptengine.JavaScriptConsoleCallback
 import androidx.javascriptengine.JavaScriptIsolate
 import androidx.javascriptengine.JavaScriptSandbox
-import androidx.javascriptengine.SandboxDeadException
+import androidx.javascriptengine.MemoryLimitExceededException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -285,22 +288,52 @@ class TriggerManager(
             .put("settings", JSONObject())
             .put("appForeground", isAppForeground())
         launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
-            onDone(runScript(actions.cleaned().toScript(), contextJson))
+            val cleaned = actions.cleaned()
+            onDone(runScript(cleaned.toScript(), contextJson, actions = cleaned))
         }
     }
 
     /** What keeps [script] from being JavaScript, or null. It is only read, not run. Null too if that isn't possible. */
-    suspend fun syntaxProblem(script: String): String? = try {
+    suspend fun syntaxProblem(script: String): String? {
+        // Line numbers would mean nothing in what several actions generate
+        val problem = findMistake(script, withLine = false) ?: return null
+        return blockCode(script)?.let { findMistake(it, withLine = true) } ?: problem
+    }
+
+    private suspend fun findMistake(code: String, withLine: Boolean): String? = try {
         withTimeoutOrNull(SYNTAX_TIMEOUT_MS) {
-            // With nothing but } after it, a bracket left open is reported as such
-            openIsolate().second.use { it.evaluateJavaScriptAsync("async function check() {\n$script\n}").await() }
-            null
+            openIsolate().second.use { isolate ->
+                describeMistake(code, withLine) { script ->
+                    try {
+                        isolate.evaluateJavaScriptAsync(script).await()
+                        null
+                    } catch (e: EvaluationFailedException) {
+                        syntaxMistake(e.message.orEmpty())
+                    }
+                }
+            }
         }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        val message = e.message.orEmpty()
-        if (SYNTAX_ERROR in message) message.substringAfter(SYNTAX_ERROR).lineSequence().first().trim() else null
+        null
+    }
+
+    /** What to show when the sandbox couldn't run [code] to its end. Never shows the code Automaton puts around it. */
+    private suspend fun failureText(error: Throwable, code: String, actions: List<Action>?): String {
+        val message = error.message.orEmpty()
+        val syntax = syntaxMistake(message)
+        return when {
+            error is MemoryLimitExceededException -> "The script used more than $MAX_HEAP_MB MB of memory"
+            error is IsolateTerminatedException -> "The JavaScript sandbox stopped while the script was running"
+            syntax != null -> {
+                val found = if (actions == null) findMistake(code, withLine = true)
+                else actions.filterIsInstance<Action.RunCode>()
+                    .firstNotNullOfOrNull { syntaxProblem(listOf(it).toScript()) }
+                "Mistake in the code: ${found ?: syntax.message}"
+            }
+            else -> message.lineSequence().first().ifEmpty { "Unknown error" }
+        }
     }
 
     fun close() {
@@ -889,7 +922,8 @@ class TriggerManager(
             automation.script,
             contextJson.put("settings", JSONObject(values)),
             automation.id,
-            automation.permissions?.resolve(values)
+            automation.permissions?.resolve(values),
+            automation.actions
         )
     }
 
@@ -901,11 +935,12 @@ class TriggerManager(
      */
     private suspend fun openIsolate(): Pair<JavaScriptSandbox, JavaScriptIsolate> = sandboxMutex.withLock {
         jsSandbox?.let { sandbox ->
-            val isolate = sandbox.createIsolate()
+            val isolate = sandbox.newIsolate()
             try {
                 isolate.evaluateJavaScriptAsync("0").await()
                 return@withLock sandbox to isolate
-            } catch (e: SandboxDeadException) {
+            } catch (e: IsolateTerminatedException) {
+                // The sandbox can also die because of another script that ran out of memory
                 sandbox.close()
                 jsSandbox = null
             } catch (e: Exception) {
@@ -916,15 +951,26 @@ class TriggerManager(
         check(JavaScriptSandbox.isSupported()) { "JavaScript sandbox not supported on this device" }
         val sandbox = JavaScriptSandbox.createConnectedInstanceAsync(context).await()
         jsSandbox = sandbox
-        sandbox to sandbox.createIsolate()
+        sandbox to sandbox.newIsolate()
     }
 
-    /** Null [permissions] leave the script unrestricted; always pass an automation's own. */
+    private fun JavaScriptSandbox.newIsolate(): JavaScriptIsolate {
+        if (!isFeatureSupported(JavaScriptSandbox.JS_FEATURE_ISOLATE_MAX_HEAP_SIZE)) return createIsolate()
+        val parameters = IsolateStartupParameters()
+        parameters.maxHeapSizeBytes = MAX_HEAP_MB * 1024L * 1024
+        return createIsolate(parameters)
+    }
+
+    /**
+     * Null [permissions] leave the script unrestricted; always pass an automation's own. [actions] are what
+     * [userCode] was generated from, if it was.
+     */
     suspend fun runScript(
         userCode: String,
         contextJson: JSONObject? = null,
         storageOwner: String = StorageStore.EDITOR,
-        permissions: Permissions? = null
+        permissions: Permissions? = null,
+        actions: List<Action>? = null
     ): List<JsBridge.OutputLine> {
         val ctx = contextJson ?: JSONObject()
             .put("event", EVENT_MANUAL)
@@ -940,7 +986,7 @@ class TriggerManager(
                 val endsAt = SystemClock.elapsedRealtime() + SCRIPT_TIMEOUT_MS
                 val bridge = JsBridge(
                     context, scope, onToast?.let { show -> { msg -> show(msg, byUser) } }, onNotify,
-                    StorageStore(context, storageOwner), permissions, actions, onAlarm,
+                    StorageStore(context, storageOwner), permissions, this@TriggerManager.actions, onAlarm,
                     // The Playground has no widget
                     onWidgetText = if (storageOwner == StorageStore.EDITOR) null
                         else { text -> showOnWidget(storageOwner, text) },
@@ -951,46 +997,63 @@ class TriggerManager(
                     }
                 )
 
-                if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
-                    return@use errorLines("MessagePort not supported on this device")
-                }
+                try {
+                    if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
+                        return@use errorLines("MessagePort not supported on this device")
+                    }
 
-                val port = isolate.createMessageChannel("bridge", context.mainExecutor, bridge)
-                bridge.bind(port)
+                    val port = isolate.createMessageChannel("bridge", context.mainExecutor, bridge)
+                    bridge.bind(port)
 
-                if (sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_CONSOLE_MESSAGING)) {
-                    isolate.setConsoleCallback(context.mainExecutor) { msg ->
-                        when (msg.level) {
-                            JavaScriptConsoleCallback.ConsoleMessage.LEVEL_ERROR ->
-                                bridge.appendError(msg.message)
-                            JavaScriptConsoleCallback.ConsoleMessage.LEVEL_WARNING ->
-                                bridge.appendOutput("Warn: " + msg.message)
-                            else ->
-                                bridge.appendOutput(msg.message)
+                    if (sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_CONSOLE_MESSAGING)) {
+                        isolate.setConsoleCallback(context.mainExecutor) { msg ->
+                            when (msg.level) {
+                                JavaScriptConsoleCallback.ConsoleMessage.LEVEL_ERROR ->
+                                    bridge.appendError(msg.message)
+                                JavaScriptConsoleCallback.ConsoleMessage.LEVEL_WARNING ->
+                                    bridge.appendOutput("Warn: " + msg.message)
+                                else ->
+                                    bridge.appendOutput(msg.message)
+                            }
                         }
                     }
+
+                    val evalFuture = isolate.evaluateJavaScriptAsync(
+                        contextPrefix + PREAMBLE_PREFIX + userCode + PREAMBLE_SUFFIX
+                    )
+
+                    var failure: Throwable? = null
+                    val evalJob = scope.launch {
+                        try {
+                            evalFuture.await()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            failure = e
+                            bridge.forceComplete()
+                        }
+                    }
+
+                    // Calls the script didn't await still finish, as part of the run and within its time
+                    val timedOut = withTimeoutOrNull(SCRIPT_TIMEOUT_MS) {
+                        bridge.awaitDone()
+                        if (failure == null) bridge.awaitCalls()
+                    } == null
+                    evalJob.cancel()
+                    bridge.cancelCalls()
+                    port.close()
+
+                    // Withdraws a question that is still open
+                    bridge.forceComplete()
+
+                    if (timedOut) return@use errorLines("Script timed out after 5 minutes")
+
+                    failure?.let { bridge.appendError(failureText(it, userCode, actions)) }
+                    val lines = bridge.getLines()
+                    lines.ifEmpty { listOf(JsBridge.OutputLine("(no output)", false)) }
+                } finally {
+                    bridge.cancelCalls()
                 }
-
-                val evalFuture = isolate.evaluateJavaScriptAsync(
-                    contextPrefix + PREAMBLE_PREFIX + userCode + PREAMBLE_SUFFIX
-                )
-
-                val evalJob = scope.launch {
-                    runCatching { evalFuture.await() }
-                        .onFailure { bridge.forceComplete(it.message) }
-                }
-
-                val timedOut = withTimeoutOrNull(SCRIPT_TIMEOUT_MS) { bridge.awaitDone() } == null
-                evalJob.cancel()
-                port.close()
-
-                // Withdraws a question that is still open
-                bridge.forceComplete()
-
-                if (timedOut) return@use errorLines("Script timed out after 5 minutes")
-
-                val lines = bridge.getLines()
-                lines.ifEmpty { listOf(JsBridge.OutputLine("(no output)", false)) }
             }
         } catch (e: CancellationException) {
             throw e
@@ -1031,7 +1094,8 @@ class TriggerManager(
         )
         private const val SCRIPT_TIMEOUT_MS = 5 * 60_000L
         private const val SYNTAX_TIMEOUT_MS = 5_000L
-        private const val SYNTAX_ERROR = "SyntaxError:"
+        /** Far more than a script needs, such as for the largest response fetch() accepts. */
+        private const val MAX_HEAP_MB = 128
         private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer
         private const val LOAD_WAKE_MS = 30_000L  // wake lock allowance for loading, sandbox startup etc.
 

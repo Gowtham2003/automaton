@@ -1,23 +1,66 @@
 package com.gowthamg.automaton
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicReference
 
 private const val MAX_REDIRECTS = 10
+
+/** For a whole fetch: the connection's own timeouts don't stop a server that sends a little at a time. */
+private const val MAX_FETCH_MS = 60_000L
 
 /** A response is held in memory, here and in the script. */
 private const val MAX_BODY_MB = 5
 private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+
+/** [httpFetch] that ends when it is cancelled or takes too long, by closing the connection it is blocked on. */
+internal suspend fun cancellableFetch(
+    url: String,
+    opts: JSONObject?,
+    permissions: Permissions?,
+    maxMs: Long = MAX_FETCH_MS
+): JSONObject = coroutineScope {
+    val connection = AtomicReference<HttpURLConnection>()
+    val request = async(Dispatchers.IO) {
+        runCatching {
+            httpFetch(url, opts, permissions) {
+                connection.set(it)
+                // Nothing more is sent once cancelled
+                ensureActive()
+            }
+        }
+    }
+    try {
+        checkNotNull(withTimeoutOrNull(maxMs) { request.await() }) {
+            "fetch() took longer than ${maxMs / 1000} seconds"
+        }.getOrThrow()
+    } finally {
+        if (!request.isCompleted) {
+            request.cancel()
+            connection.get()?.disconnect()
+        }
+    }
+}
 
 /**
  * The script API's `fetch`. Follows redirects itself so that every hop is checked against
  * [permissions]; null permissions allow any host. With the option `redirect: 'manual'` it returns
  * the redirect itself instead.
  */
-internal fun httpFetch(url: String, opts: JSONObject?, permissions: Permissions?): JSONObject {
+internal fun httpFetch(
+    url: String,
+    opts: JSONObject?,
+    permissions: Permissions?,
+    onConnection: (HttpURLConnection) -> Unit = {}
+): JSONObject {
     var method = (opts?.optString("method", "GET") ?: "GET").uppercase()
     var body = opts?.takeUnless { it.isNull("body") }?.get("body")?.toString()?.toByteArray()
     // HttpURLConnection would silently turn a GET with a body into a POST
@@ -47,6 +90,7 @@ internal fun httpFetch(url: String, opts: JSONObject?, permissions: Permissions?
             conn.connectTimeout = 10_000
             conn.readTimeout = 10_000
             headers.forEach { (name, value) -> conn.setRequestProperty(name, value) }
+            onConnection(conn)
             body?.let { bytes ->
                 conn.doOutput = true
                 conn.setFixedLengthStreamingMode(bytes.size)

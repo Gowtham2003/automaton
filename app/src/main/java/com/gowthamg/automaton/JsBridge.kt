@@ -7,15 +7,20 @@ import android.widget.Toast
 import androidx.javascriptengine.Message
 import androidx.javascriptengine.MessagePort
 import androidx.javascriptengine.MessagePortClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -46,6 +51,10 @@ class JsBridge(
     private lateinit var port: MessagePort
     private val done = CompletableDeferred<Unit>()
 
+    /** What the script is still waiting for. It stops with the run. */
+    private val calls = SupervisorJob(scope.coroutineContext[Job])
+    private val callScope = CoroutineScope(scope.coroutineContext + calls)
+
     fun bind(p: MessagePort) { port = p }
 
     fun getLines(): List<OutputLine> = output.lines()
@@ -54,6 +63,13 @@ class JsBridge(
     fun appendError(text: String)  { output.add(text, true) }
 
     suspend fun awaitDone() = done.await()
+
+    /** Returns once nothing the script has asked for is still going on. */
+    suspend fun awaitCalls() {
+        while (true) calls.children.toList().ifEmpty { return }.joinAll()
+    }
+
+    fun cancelCalls() = calls.cancel()
 
     fun forceComplete(errorMessage: String? = null) {
         if (errorMessage != null) appendError(errorMessage)
@@ -72,15 +88,17 @@ class JsBridge(
 
         if (id == -1) { handleCommand(method, args); return }
 
-        scope.launch(Dispatchers.IO) {
+        callScope.launch(Dispatchers.IO) {
             val result = runCatching { dispatch(method, args) }
                 .getOrElse {
+                    if (it is CancellationException) throw it
                     // Scripts often ignore a returned error, so also record it and fail the run
                     if (it is PermissionDeniedException || method in FAILS_RUN) {
                         withContext(Dispatchers.Main) { appendError(it.message.orEmpty()) }
                     }
                     JSONObject().put("error", it.message)
                 }
+            ensureActive()
             port.postMessage(Message.createStringMessage(
                 JSONObject().put("id", id).put("result", result).toString()
             ))
@@ -88,9 +106,13 @@ class JsBridge(
     }
 
     private suspend fun dispatch(method: String, args: JSONObject): JSONObject = when (method) {
-        "fetch"         -> httpFetch(args.getString("url"), args.optJSONObject("opts"), permissions)
+        "fetch"         -> cancellableFetch(args.getString("url"), args.optJSONObject("opts"), permissions)
         "getDeviceInfo" -> { permissions?.requireDeviceInfo(); doGetDeviceInfo() }
-        "sleep"         -> { delay(args.getLong("ms")); JSONObject() }
+        "sleep"         -> {
+            // Nothing is left to wait for once the script has ended, such as after losing a Promise.race
+            if (withTimeoutOrNull(args.getLong("ms")) { done.await() } != null) throw CancellationException()
+            JSONObject()
+        }
         "speak"         -> {
             permissions?.requireSound("speak")
             withContext(Dispatchers.Main) { actions.speak(args.getString("text")) }
