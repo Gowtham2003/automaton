@@ -1,10 +1,15 @@
 package com.gowthamg.automaton
 
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
 private const val MAX_REDIRECTS = 10
+
+/** A response is held in memory, here and in the script. */
+private const val MAX_BODY_MB = 5
 private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
 /**
@@ -53,7 +58,7 @@ internal fun httpFetch(url: String, opts: JSONObject?, permissions: Permissions?
             if (location == null) {
                 // errorStream is null when an error response has no body
                 val text = (if (code < 400) conn.inputStream else conn.errorStream)
-                    ?.bufferedReader()?.use { it.readText() } ?: ""
+                    ?.use { it.readBody() } ?: ""
                 return JSONObject().put("status", code).put("ok", code in 200..299).put("body", text)
             }
 
@@ -74,4 +79,15 @@ internal fun httpFetch(url: String, opts: JSONObject?, permissions: Permissions?
         }
     }
     error("Too many redirects")
+}
+
+private fun InputStream.readBody(): String {
+    val body = ByteArrayOutputStream()
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) return body.toString("UTF-8")
+        require(body.size() + count <= MAX_BODY_MB * 1024 * 1024) { "The response is larger than $MAX_BODY_MB MB" }
+        body.write(buffer, 0, count)
+    }
 }

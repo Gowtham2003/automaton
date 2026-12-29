@@ -37,16 +37,21 @@ class JsBridge(
 
     data class OutputLine(val text: String, val isError: Boolean)
 
-    private val lines = mutableListOf<OutputLine>()
+    private companion object {
+        /** Functions whose failure also fails the run when the script doesn't look at the result. */
+        val FAILS_RUN = setOf("speak", "ask", "storageSet")
+    }
+
+    private val output = ScriptOutput()
     private lateinit var port: MessagePort
     private val done = CompletableDeferred<Unit>()
 
     fun bind(p: MessagePort) { port = p }
 
-    fun getLines(): List<OutputLine> = lines.toList()
+    fun getLines(): List<OutputLine> = output.lines()
 
-    fun appendOutput(text: String) { lines.add(OutputLine(text, false)) }
-    fun appendError(text: String)  { lines.add(OutputLine(text, true)) }
+    fun appendOutput(text: String) { output.add(text, false) }
+    fun appendError(text: String)  { output.add(text, true) }
 
     suspend fun awaitDone() = done.await()
 
@@ -56,10 +61,12 @@ class JsBridge(
     }
 
     override fun onMessage(message: Message) {
-        val json = JSONObject(message.getString())
-        val id = json.getInt("id")
-        val method = json.getString("method")
-        val args = json.getJSONObject("args")
+        // A script can post to the port itself, so a message may be anything
+        val request = runCatching {
+            val json = JSONObject(message.getString())
+            Triple(json.getInt("id"), json.getString("method"), json.getJSONObject("args"))
+        }.getOrNull() ?: return appendError("The script sent a message that Automaton can't read")
+        val (id, method, args) = request
 
         if (method == "__done") { done.complete(Unit); return }
 
@@ -69,7 +76,7 @@ class JsBridge(
             val result = runCatching { dispatch(method, args) }
                 .getOrElse {
                     // Scripts often ignore a returned error, so also record it and fail the run
-                    if (it is PermissionDeniedException || method == "speak" || method == "ask") {
+                    if (it is PermissionDeniedException || method in FAILS_RUN) {
                         withContext(Dispatchers.Main) { appendError(it.message.orEmpty()) }
                     }
                     JSONObject().put("error", it.message)

@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -70,7 +71,10 @@ class Questions(private val context: Context) {
             .setTimeoutAfter(maxMs)
             .apply {
                 buttons.forEachIndexed { index, label ->
-                    addAction(Notification.Action.Builder(null, label, answerIntent(id, index + 1, label)).build())
+                    val action = Notification.Action.Builder(null, label, answerIntent(id, index + 1, label))
+                    // Otherwise anyone holding the locked phone could answer. Android 10 and 11 can't ask for this.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) action.setAuthenticationRequired(true)
+                    addAction(action.build())
                 }
             }
             .build()

@@ -174,7 +174,7 @@ val SCRIPT_EXAMPLES = listOf(
 private class HelpEntry(val code: String, val description: String)
 
 private val FUNCTIONS = listOf(
-    HelpEntry("console.log(text)", "Adds a line to the output. Use JSON.stringify(value) to print an object."),
+    HelpEntry("console.log(text)", "Adds a line to the output, of which about 10,000 characters are kept. Use JSON.stringify(value) to print an object."),
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
     HelpEntry("toast(text)", "Shows a short message on screen if you started the script or Automaton is open. Otherwise it only appears in Automaton's own notification."),
     HelpEntry("notify(title, text)", "Shows a notification."),
@@ -206,12 +206,12 @@ private val FUNCTIONS = listOf(
         "Sends a web request. Returns status, ok (true for 200 to 299) and body, which is always text: " +
             "use JSON.parse(response.body) for JSON. If the request itself failed, it returns only error.\n" +
             "The options are method, headers, body and redirect, and can be left out. " +
-            "With redirect: \"manual\", a redirect is returned instead of followed."
+            "With redirect: \"manual\", a redirect is returned instead of followed. A response can be up to 5 MB."
     ),
     HelpEntry("await storage.get(key)", "Returns the saved text, or null if there is none."),
     HelpEntry(
         "await storage.set(key, value)",
-        "Saves a value as text until the routine is deleted. Each routine has its own storage, and so does the Playground."
+        "Saves a value as text until the routine is deleted. Each routine has its own storage for about 500,000 characters, and so does the Playground."
     )
 )
 

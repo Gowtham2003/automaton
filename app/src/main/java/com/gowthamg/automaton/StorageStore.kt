@@ -23,7 +23,7 @@ class StorageStore(private val context: Context, owner: String) {
 
     suspend fun set(key: String, value: String) {
         context.storageDataStore.edit { prefs ->
-            prefs[dataKey] = prefs[dataKey].toJsonObject().put(key, value).toString()
+            prefs[dataKey] = storedWith(prefs[dataKey], key, value)
         }
     }
 
@@ -42,6 +42,18 @@ class StorageStore(private val context: Context, owner: String) {
 
     companion object {
         const val EDITOR = "editor"
+
+        /** For one owner, as saved. All owners' data is loaded and rewritten together. */
+        internal const val MAX_LENGTH = 500_000
+
+        /** [stored] with [key] set. Data that is already too long may still get shorter. */
+        internal fun storedWith(stored: String?, key: String, value: String): String {
+            val updated = stored.toJsonObject().put(key, value).toString()
+            require(updated.length <= MAX_LENGTH || updated.length <= (stored?.length ?: 0)) {
+                "Storage is full: a routine can keep about $MAX_LENGTH characters"
+            }
+            return updated
+        }
 
         /** Where all scripts used to share their data. */
         internal val KEY_SHARED = stringPreferencesKey("data")
