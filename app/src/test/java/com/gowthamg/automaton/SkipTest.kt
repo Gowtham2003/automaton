@@ -31,7 +31,8 @@ class SkipTest {
     @Test fun skipsSurviveSaving() {
         val reasons = listOf(
             SkipReason.NotMet(charging), SkipReason.NotMet(anyOf(charging, onWifi)),
-            SkipReason.NotMet(anyOf(charging)), SkipReason.StillRunning, SkipReason.NotStarted
+            SkipReason.NotMet(anyOf(charging)), SkipReason.StillRunning, SkipReason.QueueFull,
+            SkipReason.NotStarted
         )
         reasons.forEach {
             val skip = Skip(5, "Daily time", it)

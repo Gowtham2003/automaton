@@ -152,6 +152,7 @@ private fun LastEvent(latest: RunRecord?, skip: Skip?) {
 private fun SkipReason.text(): String = when (this) {
     is SkipReason.NotMet -> "Only if ${condition.sentence()}"
     SkipReason.StillRunning -> "The last run was still going"
+    SkipReason.QueueFull -> "Too many runs were already waiting"
     SkipReason.NotStarted -> "Android didn't let Automaton start. Letting it run in the background fixes this."
 }
 

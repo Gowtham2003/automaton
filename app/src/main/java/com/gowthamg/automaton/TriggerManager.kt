@@ -67,8 +67,11 @@ class TriggerManager(
     val automations = mutableStateListOf<Automation>()
     val runLogs = mutableStateListOf<RunRecord>()
 
-    /** Holds an automation's id once for each of its runs in progress. */
+    /** The automations with a run in progress, by ID. */
     val runningIds = mutableStateListOf<String>()
+
+    /** One routine's runs take turns, since two at once would lose each other's changes to storage. */
+    private val runQueue = RunQueue(MAX_WAITING_RUNS)
 
     // Kept here so that a run and its output survive leaving the Playground
     var playgroundOutput by mutableStateOf(emptyList<JsBridge.OutputLine>())
@@ -234,12 +237,12 @@ class TriggerManager(
             when {
                 automation == null -> onToast?.invoke("This routine was deleted", true)
                 !automation.enabled -> onToast?.invoke("${automation.name} is turned off", true)
-                id !in runningIds -> runNow(automation)
+                !runQueue.isBusy(id) -> runNow(automation)
             }
         }
     }
 
-    /** Unlike [runById], this also runs while an earlier run is in progress, since each share is different. */
+    /** Unlike [runById], this also waits for an earlier run to end and then runs, since each share is different. */
     fun runShared(id: String, text: String, title: String) {
         launchAwake(LOAD_WAKE_MS) {
             val automation = find(id)?.takeIf { it.takesShares } ?: return@launchAwake
@@ -254,7 +257,7 @@ class TriggerManager(
             val matches = automations.mapNotNull { a -> a.nfcTrigger(tagId)?.let { a to it } }
             // Automaton took the tag from Android, so say why nothing happens
             if (matches.isEmpty()) onToast?.invoke("No routine uses this NFC tag", true)
-            matches.filter { (automation) -> automation.id !in runningIds }.forEach { (automation, trigger) ->
+            matches.filter { (automation) -> !runQueue.isBusy(automation.id) }.forEach { (automation, trigger) ->
                 fireAutomation(automation, trigger.displayName, JSONObject().put("tag", trigger.name))
             }
         }
@@ -875,58 +878,85 @@ class TriggerManager(
 
     /**
      * Run a single automation because of [event], with the given payload, and record the run. [scheduledAt] is
-     * the time a daily or repeat trigger was set for.
+     * the time a daily or repeat trigger was set for. It waits for the automation's earlier runs to end.
      */
     private fun fireAutomation(automation: Automation, event: String, data: JSONObject, scheduledAt: Long? = null) {
         val triggeredAt = System.currentTimeMillis()
-        val contextJson = JSONObject()
-            .put("event", event)
-            .put("data", data)
-            .put("appForeground", isAppForeground())
-        launchAwake(SCRIPT_TIMEOUT_MS + LOAD_WAKE_MS) {
+        // Long enough to wait for a full queue. It is released as soon as this run is over
+        launchAwake(SCRIPT_TIMEOUT_MS * (MAX_WAITING_RUNS + 1) + LOAD_WAKE_MS) {
             val unmet = if (event in USER_EVENTS) null else unmetCondition(automation)
             if (unmet != null) {
                 setSkip(automation.id, Skip(triggeredAt, event, SkipReason.NotMet(unmet)))
                 if (event in SEEN_EVENTS) onToast?.invoke("${automation.name}: its conditions aren't met", true)
                 return@launchAwake
             }
-            // The screen can turn on and off faster than a run ends. Checked here, with no wait before the id is added
-            if (event in SCREEN_EVENTS && automation.id in runningIds) {
+            // No waiting between these checks and joining the queue, so they stay true
+            val isBusy = runQueue.isBusy(automation.id)
+            // The screen can turn on and off faster than a run ends
+            if (event in SCREEN_EVENTS && isBusy) {
                 setSkip(automation.id, Skip(triggeredAt, event, SkipReason.StillRunning))
                 return@launchAwake
             }
-            runningIds.add(automation.id)
-            publishStates()
-            // Unlike the time of day, this doesn't jump when the clock is changed
-            val startedAt = SystemClock.elapsedRealtime()
-            val lines = try {
-                runAutomation(automation, contextJson)
-            } finally {
-                runningIds.remove(automation.id)
+            if (isBusy && event in SEEN_EVENTS) {
+                onToast?.invoke("${automation.name} will run after its current run", true)
             }
-            val success = lines.none { it.isError }
-            val output = lines.joinToString("\n") {
-                if (it.isError) "Error: ${it.text}" else it.text
+            val queued = runQueue.run(automation.id) { waited ->
+                var current = automation
+                if (waited) {
+                    // It may have been edited, turned off or deleted since
+                    loading.join()
+                    current = automations.firstOrNull { it.id == automation.id } ?: return@run
+                    if (!current.enabled && event !in USER_EVENTS) return@run
+                }
+                runAndRecord(current, event, data, triggeredAt, scheduledAt)
             }
-            val record = RunRecord(
-                automationId   = automation.id,
-                automationName = automation.name,
-                triggeredAt    = triggeredAt,
-                success        = success,
-                output         = output,
-                durationMs     = SystemClock.elapsedRealtime() - startedAt,
-                event          = event,
-                scheduledAt    = scheduledAt
-            )
-            runLogs.add(0, record)
-            if (runLogs.size > RunLogStore.CAPACITY) runLogs.removeAt(runLogs.lastIndex)
-            publishStates()
-            scope.launch { runLogStore.append(record) }
-            onAutomationRan?.invoke(automation.name)
-            // In the app, the screen already shows the result
-            if (event in SEEN_EVENTS && !isAppForeground()) {
-                lines.firstOrNull { it.isError }?.let { onToast?.invoke(failureMessage(automation.name, it.text), true) }
+            if (!queued) {
+                setSkip(automation.id, Skip(triggeredAt, event, SkipReason.QueueFull))
+                if (event in SEEN_EVENTS) {
+                    onToast?.invoke("${automation.name}: too many runs are already waiting", true)
+                }
             }
+        }
+    }
+
+    private suspend fun runAndRecord(
+        automation: Automation, event: String, data: JSONObject, triggeredAt: Long, scheduledAt: Long?
+    ) {
+        runningIds.add(automation.id)
+        publishStates()
+        // Unlike the time of day, this doesn't jump when the clock is changed
+        val startedAt = SystemClock.elapsedRealtime()
+        val contextJson = JSONObject()
+            .put("event", event)
+            .put("data", data)
+            .put("appForeground", isAppForeground())
+        val lines = try {
+            runAutomation(automation, contextJson)
+        } finally {
+            runningIds.remove(automation.id)
+        }
+        val success = lines.none { it.isError }
+        val output = lines.joinToString("\n") {
+            if (it.isError) "Error: ${it.text}" else it.text
+        }
+        val record = RunRecord(
+            automationId   = automation.id,
+            automationName = automation.name,
+            triggeredAt    = triggeredAt,
+            success        = success,
+            output         = output,
+            durationMs     = SystemClock.elapsedRealtime() - startedAt,
+            event          = event,
+            scheduledAt    = scheduledAt
+        )
+        runLogs.add(0, record)
+        if (runLogs.size > RunLogStore.CAPACITY) runLogs.removeAt(runLogs.lastIndex)
+        publishStates()
+        scope.launch { runLogStore.append(record) }
+        onAutomationRan?.invoke(automation.name)
+        // In the app, the screen already shows the result
+        if (event in SEEN_EVENTS && !isAppForeground()) {
+            lines.firstOrNull { it.isError }?.let { onToast?.invoke(failureMessage(automation.name, it.text), true) }
         }
     }
 
@@ -1124,6 +1154,7 @@ class TriggerManager(
         /** Far more than a script needs, such as for the largest response fetch() accepts. */
         private const val MAX_HEAP_MB = 128
         private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer
+        private const val MAX_WAITING_RUNS = 20
         private const val LOAD_WAKE_MS = 30_000L  // wake lock allowance for loading, sandbox startup etc.
 
         val PREAMBLE_PREFIX = """

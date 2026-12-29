@@ -12,6 +12,9 @@ sealed class SkipReason {
     /** The last run of a routine on a frequent trigger was still going. */
     data object StillRunning : SkipReason()
 
+    /** Too many runs of the routine were already waiting for their turn. */
+    data object QueueFull : SkipReason()
+
     /** Android didn't let Automaton start for an alarm. */
     data object NotStarted : SkipReason()
 }
@@ -43,6 +46,7 @@ object SkipJson {
                     )
                 )
                 SkipReason.StillRunning -> put("reason", "running")
+                SkipReason.QueueFull -> put("reason", "queueFull")
                 SkipReason.NotStarted -> put("reason", "notStarted")
             }
         }
@@ -51,6 +55,7 @@ object SkipJson {
     fun decode(json: JSONObject): Skip? = runCatching {
         val reason = when (json.optString("reason")) {
             "running" -> SkipReason.StillRunning
+            "queueFull" -> SkipReason.QueueFull
             "notStarted" -> SkipReason.NotStarted
             else -> {
                 val group = ConditionJson.decode(json.getJSONObject("condition"))
