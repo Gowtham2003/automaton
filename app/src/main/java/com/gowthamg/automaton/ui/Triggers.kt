@@ -35,6 +35,7 @@ private val Trigger.icon: ImageVector
         is Trigger.NetworkChange -> AutomatonIcons.Wifi
         is Trigger.Wifi -> AutomatonIcons.Router
         is Trigger.DailyTime -> AutomatonIcons.Clock
+        is Trigger.Sun -> AutomatonIcons.Sun
         is Trigger.Interval -> AutomatonIcons.Repeat
         is Trigger.PhoneStart -> AutomatonIcons.Power
         is Trigger.BatteryLevel -> AutomatonIcons.Battery
@@ -54,6 +55,7 @@ internal val Trigger.colors: TriggerColors
             is Trigger.NetworkChange -> it.network
             is Trigger.Wifi -> it.wifi
             is Trigger.DailyTime -> it.time
+            is Trigger.Sun -> it.sun
             is Trigger.Interval -> it.repeat
             is Trigger.PhoneStart -> it.start
             is Trigger.BatteryLevel -> it.battery
@@ -103,7 +105,7 @@ private enum class TriggerGroup(val title: String) {
 
 private val Trigger.group: TriggerGroup
     get() = when (this) {
-        is Trigger.DailyTime, is Trigger.Interval -> TriggerGroup.TIME
+        is Trigger.DailyTime, is Trigger.Sun, is Trigger.Interval -> TriggerGroup.TIME
         is Trigger.Manual, is Trigger.Share, is Trigger.Nfc -> TriggerGroup.YOU
         is Trigger.NetworkChange, is Trigger.Wifi, is Trigger.Headphones, is Trigger.Bluetooth -> TriggerGroup.CONNECTIONS
         is Trigger.PhoneStart, is Trigger.BatteryLevel, is Trigger.Charger, is Trigger.Screen,
@@ -117,6 +119,7 @@ private val Trigger.typeDescription: String
         is Trigger.NetworkChange -> "Between Wi-Fi, mobile data and no network"
         is Trigger.Wifi -> "Connects or disconnects, any network or one"
         is Trigger.DailyTime -> "Every day at the time you set"
+        is Trigger.Sun -> "Follows the daylight through the year"
         is Trigger.Interval -> "From every 15 minutes to every 12 hours"
         is Trigger.PhoneStart -> "After it was turned on or restarted"
         is Trigger.BatteryLevel -> "Goes below or above a percentage"
@@ -173,6 +176,7 @@ internal fun Trigger.sentence(): String = when (this) {
     is Trigger.Wifi -> if (connected) "When connected to $network" else "When disconnected from $network"
     is Trigger.DailyTime -> "Every day at ${timeOfDay(hour, minute)}"
     is Trigger.Interval -> displayName
+    is Trigger.Sun -> (if (offset == 0) "At $time" else displayName) + if (hasLocation) "" else " (no location yet)"
     is Trigger.PhoneStart -> "When the phone starts"
     is Trigger.BatteryLevel -> "When the battery is ${condition.label} $threshold%"
     is Trigger.Charger -> if (connected) "When the charger is connected" else "When the charger is disconnected"

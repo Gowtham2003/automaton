@@ -150,6 +150,7 @@ fun EditAutomationScreen(
         when (val trigger = draft.value) {
             is Trigger.Wifi -> trigger.copy(ssid = trigger.ssid.trim())
             is Trigger.Nfc -> trigger.copy(name = trigger.name.trim())
+            is Trigger.Sun -> trigger.rounded()
             is Trigger.AppNotification -> trigger.copy(words = trigger.words.trim())
             else -> trigger
         }
@@ -468,7 +469,8 @@ private fun NameField(name: String, suggested: String?, onChange: (String) -> Un
 
 /** It could never fire like this. */
 private val Trigger.isUnfinished
-    get() = this is Trigger.Nfc && tagId.isEmpty() || this is Trigger.AppNotification && !isChosen
+    get() = this is Trigger.Nfc && tagId.isEmpty() || this is Trigger.AppNotification && !isChosen ||
+        this is Trigger.Sun && !hasLocation
 
 private val TriggerDraftsSaver =
     draftsSaver(encode = AutomationJson::encodeTriggers, decode = AutomationJson::decodeTriggers)
@@ -519,6 +521,7 @@ private fun TriggerEditor(
             }
             is Trigger.DailyTime -> DailyTimeField(trigger) { draft.value = it }
             is Trigger.Interval -> IntervalField(trigger) { draft.value = it }
+            is Trigger.Sun -> SunFields(trigger, showProblems) { draft.value = it }
             is Trigger.PhoneStart ->
                 SecondaryText("After the phone is turned on or restarted, and you unlock it for the first time.")
             is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.value = it }

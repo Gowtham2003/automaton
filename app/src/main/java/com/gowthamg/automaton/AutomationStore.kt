@@ -143,6 +143,11 @@ object AutomationJson {
                                                .put("hour", hour)
                                                .put("minute", minute)
                                                .put("exact", exact)
+        is Trigger.Sun          -> JSONObject().put("type", "Sun")
+                                               .put("event", event.name)
+                                               .put("offset", offset)
+                                               .putOpt("latitude", latitude)
+                                               .putOpt("longitude", longitude)
         is Trigger.Interval     -> JSONObject().put("type", "Interval")
                                                .put("minutes", minutes)
         is Trigger.PhoneStart   -> JSONObject().put("type", "PhoneStart")
@@ -216,6 +221,13 @@ object AutomationJson {
         "Wifi"          -> Trigger.Wifi(getString("ssid"), getBoolean("connected"))
         "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"), optBoolean("exact"))
         "Interval"      -> Trigger.Interval(getInt("minutes"))
+        "Sun"           -> SunEvent.entries.firstOrNull { it.name == getString("event") }?.let {
+            Trigger.Sun(
+                it, getInt("offset"),
+                if (has("latitude")) getDouble("latitude") else null,
+                if (has("longitude")) getDouble("longitude") else null
+            )
+        }
         "PhoneStart"    -> Trigger.PhoneStart
         "BatteryLevel"  -> Trigger.BatteryLevel(
             threshold = getInt("threshold"),

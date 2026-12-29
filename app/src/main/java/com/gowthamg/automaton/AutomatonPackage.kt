@@ -247,6 +247,9 @@ class AutomatonPackage(
                 JSONObject().put("type", "dailyTime").put("hour", trigger.hour).put("minute", trigger.minute)
                     .apply { if (trigger.exact) put("exact", true) }
             is Trigger.Interval -> JSONObject().put("type", "interval").put("minutes", trigger.minutes)
+            // Without the location, which is where the user lives
+            is Trigger.Sun -> JSONObject().put("type", "sun").put("event", trigger.event.name.lowercase(Locale.ROOT))
+                .apply { if (trigger.offset != 0) put("offset", trigger.offset) }
             is Trigger.PhoneStart -> JSONObject().put("type", "start")
             is Trigger.BatteryLevel -> JSONObject().put("type", "battery")
                 .put("condition", trigger.condition.label)
@@ -273,6 +276,17 @@ class AutomatonPackage(
             )
             "interval" -> Trigger.Interval(json.requireInt("minutes"))
             "start" -> Trigger.PhoneStart
+            "sun" -> {
+                val event = json.requireString("event")
+                val max = Trigger.Sun.MAX_OFFSET
+                Trigger.Sun(
+                    requireNotNull(SunEvent.entries.firstOrNull { it.name.lowercase(Locale.ROOT) == event }) {
+                        "Unknown sun event: $event. Use sunrise or sunset"
+                    },
+                    if (json.has("offset")) json.requireInt("offset", -max..max) else 0,
+                    latitude = null, longitude = null
+                )
+            }
             "battery" ->
                 Trigger.BatteryLevel(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
             "charger" -> Trigger.Charger(json.requireBoolean("connected"))

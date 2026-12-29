@@ -34,7 +34,7 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
             enabled.any { it.script.calls("setSoundMode", "setDoNotDisturb") } -> Access.DO_NOT_DISTURB
         Access.SYSTEM_SETTINGS in missing &&
             enabled.any { it.script.calls("setBrightness", "setScreenTimeout") } -> Access.SYSTEM_SETTINGS
-        Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime } } ->
+        Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime || it is Trigger.Sun } } ->
             Access.EXACT_ALARMS
         Access.NOTIFICATIONS in missing &&
             enabled.any { (it.permissions ?: suggestPermissions(it.script)).usesNotifications } -> Access.NOTIFICATIONS

@@ -240,6 +240,7 @@ private val CONTEXT_VALUES = listOf(
             "• Wi-Fi: ssid (the name you entered, empty for any network), connected\n" +
             "• Time of day: hour, minute\n" +
             "• Repeat: minutes\n" +
+            "• Sunrise or sunset: event (\"sunrise\" or \"sunset\"), offset (minutes, negative for before), hour and minute (of the sunrise or sunset)\n" +
             "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +
             "• Charger: connected, level\n" +
             "• Headphones: connected\n" +

@@ -43,7 +43,6 @@ import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.nextAlarm
-import com.gowthamg.automaton.nextDailyOccurrence
 import com.gowthamg.automaton.ui.theme.PanelColors
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -105,8 +104,8 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>, belowStatus
     val today = runs.filter { it.triggeredAt >= day.first && it.triggeredAt < day.last }
     val enabled = automations.filter { it.enabled }
     // Repeats are left out: they would cover the line in rings
-    val upcoming = enabled.flatMap { it.triggers }.filterIsInstance<Trigger.DailyTime>()
-        .map { nextDailyOccurrence(it.hour, it.minute, shownNow) }.filter { it < day.last }
+    val upcoming = enabled.flatMap { it.triggers }.filter { it is Trigger.DailyTime || it is Trigger.Sun }
+        .mapNotNull { nextAlarm(listOf(it), shownNow) }.filter { it < day.last }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -161,6 +160,8 @@ private fun todaySummary(today: List<RunRecord>): String {
 @Composable
 private fun nextSummary(enabled: List<Automation>, now: Long, day: LongRange): String? {
     val (automation, at) = enabled.mapNotNull { a -> nextAlarm(a.triggers, now)?.let { a to it } }
+        // After a polar day or night it can be months away, which "tomorrow" wouldn't be true for
+        .filter { it.second < day.last + (day.last - day.first) }
         .minByOrNull { it.second }
         // Nothing to wait for if the user starts them all
         ?: return if (enabled.all { a -> a.triggers.all { it is Trigger.Manual || it is Trigger.Share } }) null else "Waiting for something to happen"

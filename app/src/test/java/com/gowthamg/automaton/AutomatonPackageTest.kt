@@ -171,6 +171,15 @@ class AutomatonPackageTest {
     }
 
     @Test
+    fun `the location of a sun trigger is never exported`() {
+        val dusk = Automation(name = "Dusk", triggers = listOf(Trigger.Sun(SunEvent.SUNSET, -30, 51.51, -0.13)), script = "")
+
+        val exported = AutomatonPackage.write(dusk, PluginInfo("a.b", 1), Permissions())
+
+        assertEquals(listOf(Trigger.Sun(SunEvent.SUNSET, -30, null, null)), read(exported).triggers)
+    }
+
+    @Test
     fun `a Bluetooth device is saved but never exported`() {
         val car = Automation(name = "Car", triggers = listOf(Trigger.Bluetooth("AA:BB", "My car", false)), script = "")
         assertEquals(listOf(car), AutomationJson.decode(AutomationJson.encode(listOf(car))))

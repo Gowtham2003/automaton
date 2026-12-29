@@ -1,6 +1,8 @@
 package com.gowthamg.automaton
 
+import java.util.Locale
 import java.util.UUID
+import kotlin.math.abs
 
 sealed class Trigger {
     /** The script's `context.event`, so changing it can break scripts. */
@@ -38,6 +40,34 @@ sealed class Trigger {
     data class DailyTime(val hour: Int, val minute: Int, val exact: Boolean = false) : Trigger() {
         override val displayName = "%02d:%02d daily".format(hour, minute)
         override val typeName    = "Time of day"
+    }
+
+    /**
+     * At sunrise or sunset at a place, [offset] minutes later, or earlier if negative. Without a [latitude]
+     * and [longitude], as in a new plugin, it never fires.
+     */
+    data class Sun(val event: SunEvent, val offset: Int, val latitude: Double?, val longitude: Double?) : Trigger() {
+        val hasLocation get() = latitude != null && longitude != null
+
+        private val moment = event.name.lowercase(Locale.ROOT)
+
+        /** For example "30 minutes before sunset". */
+        val time = when {
+            offset == 0 -> moment
+            else -> "${abs(offset).let { if (it == 1) "1 minute" else "$it minutes" }} " +
+                "${if (offset < 0) "before" else "after"} $moment"
+        }
+        override val displayName = time.replaceFirstChar { it.uppercase() }
+        override val typeName    = "Sunrise or sunset"
+
+        /** To about a kilometre, which is plenty for the sun and says less about where the user lives. */
+        fun rounded() = copy(latitude = latitude?.roundedToCents(), longitude = longitude?.roundedToCents())
+
+        private fun Double.roundedToCents() = Math.round(this * 100) / 100.0
+
+        companion object {
+            const val MAX_OFFSET = 720
+        }
     }
 
     /** Runs at fixed clock times counted from midnight, such as :00 and :30, not from when it was turned on. */
@@ -123,6 +153,8 @@ enum class BatteryCondition(val label: String) {
 
 enum class ScreenState { ON, OFF, UNLOCKED }
 
+enum class SunEvent { SUNRISE, SUNSET }
+
 /** In minutes. Each divides a day evenly, so the clock times are the same every day. Declare before [TRIGGER_TYPES]. */
 val INTERVALS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720)
 
@@ -133,6 +165,7 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.NetworkChange,
     Trigger.Wifi("", connected = true),
     Trigger.DailyTime(8, 0),
+    Trigger.Sun(SunEvent.SUNSET, 0, null, null),
     Trigger.Interval(60),
     Trigger.PhoneStart,
     Trigger.BatteryLevel(20, BatteryCondition.BELOW),

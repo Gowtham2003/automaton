@@ -74,7 +74,9 @@ internal fun StatusCard(
                 Text(if (automation.enabled) "On" else "Off", style = MaterialTheme.typography.headlineSmall)
                 if (automation.enabled) {
                     nextAlarm(automation.triggers, System.currentTimeMillis())?.let {
-                        val time = "${weekday(it)} at ${timeOfDay(it)}"
+                        // A polar day or night can put it months away, where a weekday wouldn't say which
+                        val isSoon = it - System.currentTimeMillis() < 6 * 86_400_000L
+                        val time = "${if (isSoon) weekday(it) else date(it)} at ${timeOfDay(it)}"
                         // Whether the conditions will be met then isn't known yet
                         Text(if (automation.conditions == NO_CONDITIONS) "Next run: $time" else "Next check: $time")
                     }
@@ -155,6 +157,10 @@ private fun SkipReason.text(): String = when (this) {
     SkipReason.QueueFull -> "Too many runs were already waiting"
     SkipReason.NotStarted -> "Android didn't let Automaton start. Letting it run in the background fixes this."
 }
+
+@Composable
+private fun date(epochMs: Long): String =
+    SimpleDateFormat("d MMMM", LocalConfiguration.current.locales[0]).format(Date(epochMs))
 
 @Composable
 private fun weekday(epochMs: Long): String =

@@ -45,6 +45,7 @@ fun nextAlarm(
     when (it) {
         is Trigger.DailyTime -> nextDailyOccurrence(it.hour, it.minute, nowMs, zone)
         is Trigger.Interval -> nextIntervalOccurrence(it.minutes, nowMs, zone)
+        is Trigger.Sun -> nextSunTime(it, nowMs)
         else -> null
     }
 }.minOrNull()
@@ -88,7 +89,7 @@ fun overdueTrigger(
 
 private const val MAX_OVERDUE_MS = 15 * 60_000L
 
-/** The latest time up to [nowMs] that a daily or repeat [trigger] was set for, or null for other triggers. */
+/** The latest time up to [nowMs] that a time-based [trigger] was set for, or null for other triggers. */
 fun lastOccurrence(trigger: Trigger, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Long? = when (trigger) {
     is Trigger.DailyTime -> Calendar.getInstance(zone).apply {
         timeInMillis = nextDailyOccurrence(trigger.hour, trigger.minute, nowMs, zone)
@@ -99,6 +100,7 @@ fun lastOccurrence(trigger: Trigger, nowMs: Long, zone: TimeZone = TimeZone.getD
         val offset = zone.getOffset(nowMs)
         (nowMs + offset) / step * step - offset
     }
+    is Trigger.Sun -> lastSunTime(trigger, nowMs)
     else -> null
 }
 

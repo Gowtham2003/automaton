@@ -9,8 +9,10 @@ import com.gowthamg.automaton.lastOccurrence
 import com.gowthamg.automaton.launchAwake
 import com.gowthamg.automaton.overdueTrigger
 import org.json.JSONObject
+import java.util.Calendar
+import java.util.Locale
 
-/** Daily time and repeat triggers. */
+/** Daily time, repeat, and sunrise and sunset triggers. */
 internal class AlarmSource(
     private val host: TriggerHost,
     private val find: suspend (id: String) -> Automation?
@@ -54,6 +56,12 @@ internal class AlarmSource(
             else -> {}
         }
         val scheduledAt = lastOccurrence(trigger, System.currentTimeMillis())
+        if (trigger is Trigger.Sun && scheduledAt != null) {
+            // The time of the sunrise or sunset itself, without the offset. The location stays private.
+            val sun = Calendar.getInstance().apply { timeInMillis = scheduledAt - trigger.offset * 60_000L }
+            data.put("event", trigger.event.name.lowercase(Locale.ROOT)).put("offset", trigger.offset)
+                .put("hour", sun.get(Calendar.HOUR_OF_DAY)).put("minute", sun.get(Calendar.MINUTE))
+        }
         host.fire(automation, trigger.displayName, data, scheduledAt)
     }
 }
