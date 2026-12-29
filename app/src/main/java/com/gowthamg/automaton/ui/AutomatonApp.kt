@@ -35,11 +35,11 @@ import com.gowthamg.automaton.OfficialPlugins
 import com.gowthamg.automaton.PluginImport
 import com.gowthamg.automaton.Tiles
 import com.gowthamg.automaton.TriggerManager
+import com.gowthamg.automaton.duplicated
 import com.gowthamg.automaton.freeTileSlot
 import com.gowthamg.automaton.missingSettings
 import com.gowthamg.automaton.undoing
 import com.gowthamg.automaton.updatedTo
-import java.util.UUID
 
 private class Tab(val route: NavKey, val label: String, val icon: ImageVector)
 
@@ -181,14 +181,7 @@ fun AutomatonApp(
                         onRunNow = { triggerManager.runNow(automation) },
                         onEdit = { navigator.open(EditAutomationRoute(route.id)) },
                         onDuplicate = {
-                            // Keeps the permissions, so the copy stays restricted
-                            val copy = automation.copy(
-                                id = UUID.randomUUID().toString(),
-                                name = "${automation.name} (copy)",
-                                enabled = false,
-                                plugin = null,
-                                tileSlot = null
-                            )
+                            val copy = automation.duplicated()
                             triggerManager.add(copy)
                             navigator.goBack()
                             navigator.open(EditAutomationRoute(copy.id))

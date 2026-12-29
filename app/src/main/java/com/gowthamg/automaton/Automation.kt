@@ -176,3 +176,14 @@ data class Automation(
         require(plugin == null || permissions != null) { "A plugin must have permissions" }
     }
 }
+
+/** A copy for the user to change: off, no longer the plugin or what was exported, and without the tile. */
+fun Automation.duplicated(): Automation = copy(
+    id = UUID.randomUUID().toString(),
+    name = "$name (copy)",
+    enabled = false,
+    // Permissions are kept, so the copy of a plugin stays restricted
+    plugin = null,
+    exportedAs = null,
+    tileSlot = null
+)

@@ -18,12 +18,21 @@ class Backup(
     /** How many automations in the file this version of Automaton can't read. */
     val unreadable: Int = 0
 ) {
+    /** Throws [InvalidPackageException] rather than make a file that [read] would refuse. */
     fun encode(): ByteArray = JSONObject()
         .put(FORMAT_KEY, FORMAT)
         .put("createdAt", createdAt)
         .put("automations", JSONArray(AutomationJson.encode(automations.map { it.withoutSecrets() })))
         .put("storage", JSONObject(storage.mapValues { JSONObject(it.value) }))
         .toString(2).toByteArray()
+        .also {
+            if (it.size > MAX_BYTES) {
+                throw InvalidPackageException(
+                    "The backup would be over ${MAX_BYTES / (1024 * 1024)} MB, too large to restore. " +
+                        "Delete routines that keep a lot in storage, or their storage."
+                )
+            }
+        }
 
     companion object {
         private const val FORMAT_KEY = "automatonBackup"

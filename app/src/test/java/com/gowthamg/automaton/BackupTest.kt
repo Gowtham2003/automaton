@@ -88,4 +88,10 @@ class BackupTest {
         }
         assertTrue("newer" in problem("{\"automatonBackup\":2}"))
     }
+
+    @org.junit.Test
+    fun aBackupTooLargeToRestoreIsNotMade() {
+        val backup = Backup(0, emptyList(), mapOf("a" to mapOf("k" to "x".repeat(21 * 1024 * 1024))))
+        org.junit.Assert.assertThrows(InvalidPackageException::class.java) { backup.encode() }
+    }
 }

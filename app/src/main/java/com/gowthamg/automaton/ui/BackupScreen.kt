@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.ui
 
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,8 +74,15 @@ fun BackupScreen(triggerManager: TriggerManager, onRestored: () -> Unit, onBack:
         if (uri != null) attempt {
             val backup = triggerManager.createBackup()
             withContext(Dispatchers.IO) {
+                val bytes = try {
+                    backup.encode()
+                } catch (e: InvalidPackageException) {
+                    // The file picker has already made an empty file
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                    throw e
+                }
                 val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no access")
-                output.use { it.write(backup.encode()) }
+                output.use { it.write(bytes) }
             }
             Toast.makeText(context, "Saved ${count(backup.automations.size)}", Toast.LENGTH_SHORT).show()
         }
