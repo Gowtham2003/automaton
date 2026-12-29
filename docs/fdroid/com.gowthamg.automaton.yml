@@ -15,7 +15,7 @@ Binaries: https://github.com/Gowtham2003/automaton/releases/download/v%v/automat
 Builds:
   - versionName: 0.1.0
     versionCode: 1
-    commit: c9e0bc3809c90e98f32ac81fc8d70bf56b933c18
+    commit: ad7b2bd0ce151e977ade62433afabd329be88a49
     subdir: app
     gradle:
       - yes
