@@ -1,14 +1,18 @@
 package com.gowthamg.automaton.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +50,7 @@ import com.gowthamg.automaton.TriggerManager
 import com.gowthamg.automaton.lacksAccess
 import com.gowthamg.automaton.missingSettings
 import com.gowthamg.automaton.neededAccess
+import com.gowthamg.automaton.ui.theme.PanelColors
 
 @Composable
 fun AutomationsScreen(
@@ -60,29 +67,68 @@ fun AutomationsScreen(
     val automations = triggerManager.automations
     val neededAccess = automations.neededAccess(missingAccess)
 
-    Scaffold(
-        topBar = { TodayPanel(automations, triggerManager.runLogs) },
-        floatingActionButton = { AddButton(onBrowsePlugins, onNewAutomation, onOpenPlayground) }
-    ) { innerPadding ->
-        if (automations.isEmpty()) {
-            EmptyMessage(
-                "No routines yet",
-                "Install a ready-made one, or tap Add to make your own.",
-                Modifier.padding(innerPadding)
-            ) {
-                Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
-                TextButton(onClick = onRestore) { Text("Restore a backup") }
+    val density = LocalDensity.current
+    val window = with(density) { LocalWindowInfo.current.containerSize.let { it.width.toDp() to it.height.toDp() } }
+    val isWide = window.first > window.second
+    val isShort = window.second < 500.dp
+    val isLargeText = density.fontScale >= 1.3f
+    // Held at the top, the panel would leave no room for the routines
+    val panelScrolls = isShort || isLargeText
+    val panel: @Composable () -> Unit = {
+        TodayPanel(
+            automations,
+            triggerManager.runLogs,
+            belowStatusBar = panelScrolls,
+            traceHeight = when {
+                isShort || density.fontScale >= 1.5f -> null
+                else -> 96.dp
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                // Leaves room to scroll the last switch out from under the Add button
-                contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp)
-            ) {
+        )
+    }
+
+    LightStatusBarIcons()
+    Scaffold(
+        topBar = {
+            if (panelScrolls) {
+                // Stays behind the status bar while the panel scrolls away under it
+                Box(Modifier.fillMaxWidth().background(PanelColors.background).statusBarsPadding())
+            } else {
+                panel()
+            }
+        },
+        floatingActionButton = {
+            AddButton(isSmall = isWide || isLargeText, onBrowsePlugins, onNewAutomation, onOpenPlayground)
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            // Leaves room to scroll the last switch out from under the Add button
+            contentPadding = PaddingValues(bottom = 96.dp)
+        ) {
+            if (panelScrolls) item(key = "panel") { panel() }
+            // In a wide window the button gets a column of its own, or it would cover a switch
+            val besideButton = Modifier.padding(end = if (isWide) 72.dp else 0.dp)
+            if (automations.isEmpty()) {
+                item(key = "empty") {
+                    EmptyMessage(
+                        "No routines yet",
+                        "Install a ready-made one, or tap Add to make your own.",
+                        if (panelScrolls) Modifier else Modifier.fillParentMaxSize()
+                    ) {
+                        Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
+                        TextButton(onClick = onRestore) { Text("Restore a backup") }
+                    }
+                }
+            } else {
+                item(key = "space") { Spacer(Modifier.height(12.dp)) }
                 if (neededAccess != null) {
-                    item(key = "access-hint") { AccessHint(neededAccess, onAllow = { onAllow(neededAccess) }) }
+                    item(key = "access-hint") {
+                        Box(besideButton) {
+                            AccessHint(neededAccess, isLargeText, onAllow = { onAllow(neededAccess) })
+                        }
+                    }
                 }
                 items(automations, key = { it.id }) { automation ->
                     AutomationRow(
@@ -90,7 +136,8 @@ fun AutomationsScreen(
                         lastRun = triggerManager.runLogs.firstOrNull { it.automationId == automation.id },
                         lacksAccess = automation.lacksAccess(missingAccess),
                         onToggle = { onToggle(automation) },
-                        onOpen = { onOpen(automation) }
+                        onOpen = { onOpen(automation) },
+                        modifier = besideButton
                     )
                 }
             }
@@ -99,11 +146,17 @@ fun AutomationsScreen(
 }
 
 @Composable
-private fun AddButton(onBrowsePlugins: () -> Unit, onNewAutomation: () -> Unit, onOpenPlayground: () -> Unit) {
+private fun AddButton(
+    isSmall: Boolean,
+    onBrowsePlugins: () -> Unit,
+    onNewAutomation: () -> Unit,
+    onOpenPlayground: () -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ExtendedFloatingActionButton(
             onClick = { expanded = true },
+            expanded = !isSmall,
             // The button hides its text from screen readers
             icon = { Icon(Icons.Filled.Add, contentDescription = "Add") },
             text = { Text("Add", style = MaterialTheme.typography.titleMedium) },
@@ -131,7 +184,7 @@ private fun AddButton(onBrowsePlugins: () -> Unit, onNewAutomation: () -> Unit, 
 }
 
 @Composable
-private fun AccessHint(access: Access, onAllow: () -> Unit) {
+private fun AccessHint(access: Access, isLargeText: Boolean, onAllow: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         shape = RoundedCornerShape(16.dp),
@@ -139,16 +192,24 @@ private fun AccessHint(access: Access, onAllow: () -> Unit) {
             .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, bottom = 8.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                access.hint(),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onAllow) { Text("Allow") }
+        val padding = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+        val text: @Composable (Modifier) -> Unit = {
+            Text(access.hint(), style = MaterialTheme.typography.bodyMedium, modifier = it)
+        }
+        val button: @Composable (Modifier) -> Unit = {
+            TextButton(onClick = onAllow, modifier = it) { Text("Allow") }
+        }
+        // Beside large text, the button would leave it a few words a line
+        if (isLargeText) {
+            Column(padding) {
+                text(Modifier.padding(end = 8.dp))
+                button(Modifier.align(Alignment.End))
+            }
+        } else {
+            Row(padding, verticalAlignment = Alignment.CenterVertically) {
+                text(Modifier.weight(1f))
+                button(Modifier)
+            }
         }
     }
 }
@@ -172,11 +233,12 @@ private fun AutomationRow(
     lastRun: RunRecord?,
     lacksAccess: Boolean,
     onToggle: () -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable { onOpen() }
             .padding(horizontal = 20.dp, vertical = 14.dp),

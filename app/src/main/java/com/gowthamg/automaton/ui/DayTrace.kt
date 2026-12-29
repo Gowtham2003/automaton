@@ -34,9 +34,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.gowthamg.automaton.Automation
@@ -88,9 +87,12 @@ internal fun spikes(runs: List<Pair<Long, Boolean>>, day: LongRange, minGap: Flo
             merged
         }
 
-/** The panel at the top of the first screen: what ran today and what runs next. */
+/**
+ * The panel at the top of the first screen: what ran today and what runs next. Without a [traceHeight]
+ * there is no trace. [belowStatusBar] is for when something else is already behind the status bar.
+ */
 @Composable
-fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>) {
+fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>, belowStatusBar: Boolean, traceHeight: Dp?) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(60_000 - System.currentTimeMillis() % 60_000)
@@ -105,17 +107,18 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>) {
     // Repeats are left out: they would cover the line in rings
     val upcoming = enabled.flatMap { it.triggers }.filterIsInstance<Trigger.DailyTime>()
         .map { nextDailyOccurrence(it.hour, it.minute, shownNow) }.filter { it < day.last }
-    val hasRoom = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } > 500.dp
-
-    LightStatusBarIcons()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(PanelColors.background, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .statusBarsPadding()
+            .then(if (belowStatusBar) Modifier else Modifier.statusBarsPadding())
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp)
     ) {
-        Text(todaySummary(today), style = MaterialTheme.typography.headlineLarge, color = PanelColors.content)
+        Text(
+            todaySummary(today),
+            style = if (traceHeight == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
+            color = PanelColors.content
+        )
         nextSummary(enabled, shownNow, day)?.let {
             Text(
                 it,
@@ -124,7 +127,7 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>) {
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-        if (hasRoom) {
+        if (traceHeight != null) {
             DayTrace(
                 runs = today.map { it.triggeredAt to it.success },
                 upcoming = upcoming,
@@ -133,7 +136,7 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>) {
                 modifier = Modifier
                     .padding(top = 12.dp)
                     .fillMaxWidth()
-                    .height(96.dp)
+                    .height(traceHeight)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 listOf(6, 12, 18).forEach {
