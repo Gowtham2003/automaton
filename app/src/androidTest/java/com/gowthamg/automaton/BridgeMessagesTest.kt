@@ -24,6 +24,7 @@ class BridgeMessagesTest {
             "{question: 'q', buttons: ['a']}"
         ),
         "askText" to listOf("{}", "{question: 'q'}", "{text: ''}"),
+        "getNowPlaying" to emptyList(),  // takes no arguments
         "storageGet" to listOf("{}"),
         "storageSet" to listOf("{}", "{key: 'k'}", "{value: 'v'}")
     )
@@ -34,6 +35,7 @@ class BridgeMessagesTest {
         "notify" to listOf("{}", "{title: 't'}", "{body: 'b'}"),
         "vibrate" to listOf("{}", "{ms: 'long'}", "{ms: []}"),
         "alarm" to listOf("{}", "{title: 't'}", "{body: 'b'}"),
+        "mediaControl" to listOf("{}", "{action: 5}", "{action: 'rewind'}"),
         "setVolume" to listOf("{}", "{percent: 50}", "{percent: 'loud', stream: 'media'}", "{percent: -1, stream: 5}"),
         "setSoundMode" to listOf("{}", "{mode: 5}"),
         "setDoNotDisturb" to listOf("{}", "{on: 'yes'}", "{on: 5}"),

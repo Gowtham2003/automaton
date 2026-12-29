@@ -14,7 +14,8 @@ class ScriptPermissionsTest {
 
     private val all = Permissions(
         network = setOf(Permissions.ANY_HOST, "http://*"), notify = true, deviceInfo = true,
-        sound = true, open = true, clipboard = true, readNotifications = true
+        sound = true, open = true, clipboard = true, readNotifications = true,
+        nowPlaying = true
     )
 
     private fun needs(function: String, permission: String) = "$function() needs the \"$permission\" permission"
@@ -30,6 +31,10 @@ class ScriptPermissionsTest {
             all.copy(network = emptySet())
         ),
         "getDeviceInfo" to Gated("await getDeviceInfo()", needs("getDeviceInfo", "deviceInfo"), all.copy(deviceInfo = false)),
+        "getNowPlaying" to Gated(
+            "await getNowPlaying()", needs("getNowPlaying", "nowPlaying"), all.copy(nowPlaying = false)
+        ),
+        "mediaControl" to Gated("mediaControl('none')", needs("mediaControl", "sound"), noSound),
         "speak" to Gated("await speak('')", needs("speak", "sound"), noSound),
         "ask" to Gated("await ask('q')", needs("ask", "notify"), noNotify),
         "askText" to Gated("await askText('q')", needs("askText", "notify"), noNotify),
