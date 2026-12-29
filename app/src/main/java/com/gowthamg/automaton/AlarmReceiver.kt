@@ -3,15 +3,37 @@ package com.gowthamg.automaton
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(AutomationService.EXTRA_AUTOMATION_ID) ?: return
-        context.startForegroundService(
-            Intent(context, AutomationService::class.java).apply {
-                action = AutomationService.ACTION_FIRE_DAILY_TIME
-                putExtra(AutomationService.EXTRA_AUTOMATION_ID, id)
+        try {
+            context.startForegroundService(
+                Intent(context, AutomationService::class.java).apply {
+                    action = AutomationService.ACTION_FIRE_DAILY_TIME
+                    putExtra(AutomationService.EXTRA_AUTOMATION_ID, id)
+                }
+            )
+        } catch (e: IllegalStateException) {
+            // Android 12+ refuses this for an inexact alarm if Automaton was stopped and isn't exempt from
+            // battery optimisation. This run is lost, but without a next alarm all later ones would be too.
+            Log.w("Automaton", "Couldn't start for an alarm", e)
+            scheduleNext(context.applicationContext, id)
+        }
+    }
+
+    private fun scheduleNext(context: Context, id: String) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                AutomationStore(context).load().firstOrNull { it.id == id }?.let { Alarms(context).schedule(it) }
+            } finally {
+                pending.finish()
             }
-        )
+        }
     }
 }

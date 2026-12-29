@@ -1,8 +1,6 @@
 package com.gowthamg.automaton
 
 import android.annotation.SuppressLint
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
@@ -30,7 +28,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
-import androidx.core.content.edit
 import androidx.javascriptengine.EvaluationFailedException
 import androidx.javascriptengine.IsolateStartupParameters
 import androidx.javascriptengine.IsolateTerminatedException
@@ -41,6 +38,7 @@ import androidx.javascriptengine.MemoryLimitExceededException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
@@ -97,7 +95,7 @@ class TriggerManager(
     private var wifiSettleJob: Job? = null
 
     /** The time each automation's alarm is set for, by ID. Saved, since the alarm outlives the process. */
-    private val alarmTimes = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
+    private val alarms = Alarms(context)
 
     private val batteryEdges = EdgeDetector()
     private var batteryReceiverRegistered = false
@@ -150,7 +148,7 @@ class TriggerManager(
 
     fun remove(id: String) {
         val automation = automations.firstOrNull { it.id == id } ?: return
-        cancelAlarm(automation)
+        alarms.cancel(automation)
         forgetBattery(automation)
         automations.remove(automation)
         syncTriggers()
@@ -200,13 +198,16 @@ class TriggerManager(
 
     /** Adds the automations in [backup], replacing those that are already here. Others stay as they are. */
     suspend fun restore(backup: Backup) {
-        loading.join()
-        backup.automations.forEach { saved ->
-            val restored = saved.restoredOver(automations.replacedBy(saved))
-            // First, since a trigger may run it as soon as it is added
-            StorageStore(context, restored.id).replaceAll(backup.storage[saved.id].orEmpty())
-            save(restored)
-        }
+        // On this scope, so that leaving or rotating the screen doesn't stop it halfway
+        scope.async {
+            loading.join()
+            backup.automations.forEach { saved ->
+                val restored = saved.restoredOver(automations.replacedBy(saved))
+                // First, since a trigger may run it as soon as it is added
+                StorageStore(context, restored.id).replaceAll(backup.storage[saved.id].orEmpty())
+                save(restored)
+            }
+        }.await()
     }
 
     /** Works for disabled automations too. */
@@ -407,66 +408,13 @@ class TriggerManager(
     /** Also called when the clock, time zone or exact-alarm permission may have changed. */
     fun syncAlarms() {
         automations.forEach { automation ->
-            val overdue = alarmTime(automation.id)?.takeIf { automation.enabled }
+            val overdue = alarms.timeSet(automation.id)?.takeIf { automation.enabled }
                 ?.let { overdueTrigger(automation.triggers, it, System.currentTimeMillis()) }
             // First, so that the overdue alarm is ignored if it arrives after all
-            scheduleAlarm(automation)
+            alarms.schedule(automation)
             if (overdue != null) fireTimed(automation, overdue)
         }
     }
-
-    private fun alarmTime(id: String): Long? = alarmTimes.getLong(id, 0).takeIf { it > 0 }
-
-    /** Each automation has at most one alarm, set for the earliest of its daily and repeat triggers. */
-    private fun scheduleAlarm(automation: Automation) {
-        val now = System.currentTimeMillis()
-        val at = nextAlarm(automation.triggers, now)
-        if (!automation.enabled || at == null) {
-            cancelAlarm(automation)
-            return
-        }
-        alarmTimes.edit { putLong(automation.id, at) }
-        val am = context.getSystemService(AlarmManager::class.java)
-        val pi = buildAlarmPendingIntent(automation.id)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-        } else if (isNextAlarmExact(automation.triggers, now)) {
-            // Opened from where Android shows the next alarm
-            val openApp = PendingIntent.getActivity(
-                context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-            )
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp), pi)
-        } else {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-        }
-    }
-
-    private fun cancelAlarm(automation: Automation) {
-        alarmTimes.edit { remove(automation.id) }
-        val am = context.getSystemService(AlarmManager::class.java)
-        // FLAG_NO_CREATE returns null if no matching PendingIntent exists — nothing to cancel
-        val pi = PendingIntent.getBroadcast(
-            context,
-            automation.id.hashCode(),
-            Intent(context, AlarmReceiver::class.java).apply {
-                action = AutomationService.ACTION_FIRE_DAILY_TIME
-                putExtra(AutomationService.EXTRA_AUTOMATION_ID, automation.id)
-            },
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        )
-        pi?.let { am.cancel(it) }
-    }
-
-    private fun buildAlarmPendingIntent(id: String, extraFlags: Int = 0): PendingIntent =
-        PendingIntent.getBroadcast(
-            context,
-            id.hashCode(),
-            Intent(context, AlarmReceiver::class.java).apply {
-                action = AutomationService.ACTION_FIRE_DAILY_TIME
-                putExtra(AutomationService.EXTRA_AUTOMATION_ID, id)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE or extraFlags
-        )
 
     fun fireAlarmById(id: String) {
         launchAwake(LOAD_WAKE_MS) {
@@ -474,8 +422,8 @@ class TriggerManager(
             if (automation == null || !automation.enabled) return@launchAwake
             val now = System.currentTimeMillis()
             // MIUI can deliver an alarm minutes early. It is also "early" if syncAlarms already ran it as overdue.
-            val isEarly = (alarmTime(id) ?: now) > now
-            scheduleAlarm(automation)
+            val isEarly = (alarms.timeSet(id) ?: now) > now
+            alarms.schedule(automation)
             if (!isEarly) dueTrigger(automation.triggers, now)?.let { fireTimed(automation, it) }
         }
     }
@@ -1065,7 +1013,11 @@ class TriggerManager(
     // — Persistence —
 
     private fun persist() {
-        scope.launch { store.save(automations.toList()) }
+        scope.launch {
+            // Saving before the saved routines are read would write over them
+            loading.join()
+            store.save(automations.toList())
+        }
     }
 
     private fun errorLines(msg: String) = listOf(JsBridge.OutputLine(msg, true))
