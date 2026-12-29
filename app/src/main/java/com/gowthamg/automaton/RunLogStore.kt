@@ -2,14 +2,20 @@ package com.gowthamg.automaton
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 
-private val Context.runLogDataStore: DataStore<Preferences> by preferencesDataStore(name = "run_log")
+private val Context.runLogDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "run_log",
+    // Starting empty beats crashing every time the file is read
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 private val KEY_RECORDS = stringPreferencesKey("records")
 

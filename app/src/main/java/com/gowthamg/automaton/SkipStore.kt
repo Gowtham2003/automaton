@@ -2,14 +2,20 @@ package com.gowthamg.automaton
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
-private val Context.skipDataStore: DataStore<Preferences> by preferencesDataStore(name = "skips")
+private val Context.skipDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "skips",
+    // Starting empty beats crashing every time the file is read
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 /** The latest skip of each automation, by its ID. */
 class SkipStore(private val context: Context) {

@@ -2,14 +2,20 @@ package com.gowthamg.automaton
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
-internal val Context.storageDataStore: DataStore<Preferences> by preferencesDataStore(name = "storage")
+internal val Context.storageDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "storage",
+    // Starting empty beats crashing every time the file is read
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 /** Backs the script `storage` API. Each [owner] (an automation ID, or [EDITOR]) only sees its own data. */
 class StorageStore(private val context: Context, owner: String) {

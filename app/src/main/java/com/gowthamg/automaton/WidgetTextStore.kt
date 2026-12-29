@@ -2,13 +2,19 @@ package com.gowthamg.automaton
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 
-private val Context.widgetTextDataStore: DataStore<Preferences> by preferencesDataStore(name = "widget_text")
+private val Context.widgetTextDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "widget_text",
+    // Starting empty beats crashing every time the file is read
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 private const val MAX_LENGTH = 100
 
