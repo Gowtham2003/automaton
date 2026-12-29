@@ -161,7 +161,8 @@ class AutomatonPackageTest {
 
     @Test
     fun `every trigger type survives being exported`() {
-        val triggers = TRIGGER_TYPES + Trigger.Charger(connected = false) + Trigger.DailyTime(6, 45, exact = true)
+        val triggers = TRIGGER_TYPES + Trigger.Charger(connected = false) + Trigger.DailyTime(6, 45, exact = true) +
+            Trigger.Screen(ScreenState.OFF) + Trigger.Screen(ScreenState.UNLOCKED)
         val exported = AutomatonPackage.write(
             Automation(name = "All", triggers = triggers, script = ""), PluginInfo("a.b", 1),
             Permissions(readNotifications = true)

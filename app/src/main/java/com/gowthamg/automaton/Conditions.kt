@@ -16,6 +16,8 @@ sealed class Condition {
 
     data class Charger(val connected: Boolean) : Condition()
 
+    data class Screen(val on: Boolean) : Condition()
+
     data class Battery(val threshold: Int, val condition: BatteryCondition) : Condition()
 
     /** An empty [ssid] means any Wi-Fi network, which works without location access. */
@@ -37,16 +39,18 @@ data class Situation(
     val isPluggedIn: Boolean,
     val batteryLevel: Int,
     /** The network's name, null for no Wi-Fi, or [WifiTracker.UNREADABLE]. */
-    val wifi: String?
+    val wifi: String?,
+    val isScreenOn: Boolean
 ) {
     companion object {
         fun at(
-            nowMs: Long, isPluggedIn: Boolean, batteryLevel: Int, wifi: String?, zone: TimeZone = TimeZone.getDefault()
+            nowMs: Long, isPluggedIn: Boolean, batteryLevel: Int, wifi: String?, isScreenOn: Boolean,
+            zone: TimeZone = TimeZone.getDefault()
         ): Situation {
             val now = Calendar.getInstance(zone).apply { timeInMillis = nowMs }
             return Situation(
                 now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), now.get(Calendar.DAY_OF_WEEK),
-                isPluggedIn, batteryLevel, wifi
+                isPluggedIn, batteryLevel, wifi, isScreenOn
             )
         }
     }
@@ -60,6 +64,7 @@ fun Condition.isMet(now: Situation): Boolean = when (this) {
     }
     is Condition.Days -> now.dayOfWeek in days
     is Condition.Charger -> now.isPluggedIn == connected
+    is Condition.Screen -> now.isScreenOn == on
     is Condition.Battery -> Trigger.BatteryLevel(threshold, condition).isMet(now.batteryLevel)
     is Condition.Wifi -> when {
         ssid.isEmpty() -> (now.wifi != null) == connected
@@ -111,6 +116,7 @@ object ConditionJson {
         is Condition.Days -> JSONObject().put("type", "days")
             .put("days", JSONArray(condition.days.sorted().map { DAYS[it - Calendar.SUNDAY] }))
         is Condition.Charger -> JSONObject().put("type", "charger").put("connected", condition.connected)
+        is Condition.Screen -> JSONObject().put("type", "screen").put("on", condition.on)
         is Condition.Battery -> JSONObject().put("type", "battery")
             .put("condition", condition.condition.label)
             .put("threshold", condition.threshold)
@@ -143,6 +149,7 @@ object ConditionJson {
                 }.toSet())
             }
             "charger" -> Condition.Charger(json.requireBoolean("connected"))
+            "screen" -> Condition.Screen(json.requireBoolean("on"))
             "battery" ->
                 Condition.Battery(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
             "wifi" -> Condition.Wifi(json.optionalSsid(), json.requireBoolean("connected"))

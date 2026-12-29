@@ -74,6 +74,7 @@ import com.gowthamg.automaton.INTERVALS
 import com.gowthamg.automaton.Idea
 import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.SettingType
+import com.gowthamg.automaton.ScreenState
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.cleaned
 import com.gowthamg.automaton.nextIntervalOccurrence
@@ -510,6 +511,7 @@ private fun TriggerEditor(
                 SecondaryText("After the phone is turned on or restarted, and you unlock it for the first time.")
             is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.value = it }
             is Trigger.Charger -> ChargerField(trigger) { draft.value = it }
+            is Trigger.Screen -> ScreenFields(trigger) { draft.value = it }
             is Trigger.Headphones -> {
                 ConnectedChips(trigger.connected) { draft.value = Trigger.Headphones(it) }
                 SecondaryText("Wired, USB or Bluetooth. Bluetooth speakers and cars count too; to choose one device, use Bluetooth device.")
@@ -618,6 +620,20 @@ internal fun WifiFields(trigger: Trigger.Wifi, onChange: (Trigger.Wifi) -> Unit)
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+@Composable
+private fun ScreenFields(trigger: Trigger.Screen, onChange: (Trigger.Screen) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(ScreenState.ON to "Turns on", ScreenState.OFF to "Turns off", ScreenState.UNLOCKED to "Unlocked")
+            .forEach { (state, label) ->
+                FilterChip(trigger.state == state, onClick = { onChange(Trigger.Screen(state)) }, label = { Text(label) })
+            }
+    }
+    if (trigger.state == ScreenState.UNLOCKED) {
+        SecondaryText("Some phones without a screen lock don't report this.")
+    }
+    SecondaryText("It isn't started again while an earlier run is still going.")
 }
 
 @Composable

@@ -70,6 +70,15 @@ sealed class Trigger {
         override val typeName    = "Charger"
     }
 
+    data class Screen(val state: ScreenState) : Trigger() {
+        override val displayName = when (state) {
+            ScreenState.ON -> "Screen on"
+            ScreenState.OFF -> "Screen off"
+            ScreenState.UNLOCKED -> "Phone unlocked"
+        }
+        override val typeName    = "Screen"
+    }
+
     /** Wired, USB or Bluetooth. Android can't tell Bluetooth headphones from a speaker or a car. */
     data class Headphones(val connected: Boolean) : Trigger() {
         override val displayName = if (connected) "Headphones connected" else "Headphones disconnected"
@@ -112,6 +121,8 @@ enum class BatteryCondition(val label: String) {
     ABOVE("above")
 }
 
+enum class ScreenState { ON, OFF, UNLOCKED }
+
 /** In minutes. Each divides a day evenly, so the clock times are the same every day. Declare before [TRIGGER_TYPES]. */
 val INTERVALS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720)
 
@@ -126,6 +137,7 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.PhoneStart,
     Trigger.BatteryLevel(20, BatteryCondition.BELOW),
     Trigger.Charger(connected = true),
+    Trigger.Screen(ScreenState.ON),
     Trigger.Headphones(connected = true),
     Trigger.Bluetooth("", "", connected = true),
     Trigger.Nfc("", ""),

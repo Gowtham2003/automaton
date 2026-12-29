@@ -24,6 +24,7 @@ import com.gowthamg.automaton.BatteryCondition
 import com.gowthamg.automaton.Condition
 import com.gowthamg.automaton.ConditionJson
 import com.gowthamg.automaton.MAX_GROUP_DEPTH
+import com.gowthamg.automaton.ScreenState
 import com.gowthamg.automaton.Trigger
 import org.json.JSONObject
 import java.text.DateFormatSymbols
@@ -36,6 +37,7 @@ private val CONDITION_TYPES = listOf(
     ConditionType("Time of day", "Between two times", Condition.TimeRange(9 * 60, 18 * 60)),
     ConditionType("Days of the week", "Such as weekdays only", Condition.Days((Calendar.MONDAY..Calendar.FRIDAY).toSet())),
     ConditionType("Charger", "Connected or not", Condition.Charger(connected = true)),
+    ConditionType("Screen", "On or off", Condition.Screen(on = true)),
     ConditionType("Battery level", "Below or above a percentage", Condition.Battery(20, BatteryCondition.ABOVE)),
     ConditionType("Wi-Fi network", "Connected or not, any network or one", Condition.Wifi("", connected = true)),
     // Mostly wanted for "or" inside "and"
@@ -51,6 +53,7 @@ internal val ConditionsSaver = Saver<Condition.Group, String>(
 private fun Condition.lookalike(): Trigger = when (this) {
     is Condition.TimeRange, is Condition.Days, is Condition.Group -> Trigger.DailyTime(0, 0)
     is Condition.Charger -> Trigger.Charger(connected)
+    is Condition.Screen -> Trigger.Screen(if (on) ScreenState.ON else ScreenState.OFF)
     is Condition.Battery -> Trigger.BatteryLevel(threshold, condition)
     is Condition.Wifi -> Trigger.Wifi(ssid, connected)
 }
@@ -72,6 +75,7 @@ internal fun Condition.sentence(): String = when (this) {
         if (from == to) "it is any time of day"
         else "it is between ${timeOfDay(from / 60, from % 60)} and ${timeOfDay(to / 60, to % 60)}"
     is Condition.Days -> "it is ${joinedWithOr(orderedDays().filter { it in days }.map { dayName(it) })}"
+    is Condition.Screen -> if (on) "the screen is on" else "the screen is off"
     is Condition.Charger -> if (connected) "the charger is connected" else "the charger is disconnected"
     is Condition.Battery -> "the battery is ${condition.label} $threshold%"
     is Condition.Wifi -> when {
@@ -177,6 +181,10 @@ private fun ConditionCard(
             is Condition.TimeRange -> TimeRangeFields(condition, onChange)
             is Condition.Days -> DaysField(condition, onChange)
             is Condition.Charger -> ConnectedChips(condition.connected) { onChange(Condition.Charger(it)) }
+            is Condition.Screen -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(condition.on, onClick = { onChange(Condition.Screen(true)) }, label = { Text("On") })
+                FilterChip(!condition.on, onClick = { onChange(Condition.Screen(false)) }, label = { Text("Off") })
+            }
             is Condition.Battery ->
                 BatteryLevelFields(Trigger.BatteryLevel(condition.threshold, condition.condition)) {
                     onChange(Condition.Battery(it.threshold, it.condition))

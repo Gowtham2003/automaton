@@ -12,7 +12,8 @@ import java.util.TimeZone
 class ConditionsTest {
 
     private val now = Situation(
-        minuteOfDay = 10 * 60, dayOfWeek = Calendar.MONDAY, isPluggedIn = true, batteryLevel = 50, wifi = "Office"
+        minuteOfDay = 10 * 60, dayOfWeek = Calendar.MONDAY, isPluggedIn = true, batteryLevel = 50, wifi = "Office",
+        isScreenOn = true
     )
     private val yes = Condition.Charger(true)
     private val no = Condition.Charger(false)
@@ -52,6 +53,20 @@ class ConditionsTest {
     }
 
     @Test
+    fun screenOnAndOff() {
+        assertTrue(Condition.Screen(on = true).isMet(now))
+        assertFalse(Condition.Screen(on = false).isMet(now))
+        assertTrue(Condition.Screen(on = false).isMet(now.copy(isScreenOn = false)))
+        assertFalse(Condition.Screen(on = true).isMet(now.copy(isScreenOn = false)))
+    }
+
+    @Test
+    fun screenConditionsSurviveARoundTrip() {
+        val group = all(Condition.Screen(true), Condition.Screen(false))
+        assertEquals(group, ConditionJson.decode(ConditionJson.encode(group)))
+    }
+
+    @Test
     fun wifiNames() {
         assertTrue(Condition.Wifi("Office", connected = true).isMet(now))
         assertFalse(Condition.Wifi("Home", connected = true).isMet(now))
@@ -84,9 +99,9 @@ class ConditionsTest {
     @Test
     fun situationFollowsTheTimeZone() {
         // Thursday 1 January 1970, 00:00 UTC
-        val utc = Situation.at(0, false, 50, null, TimeZone.getTimeZone("UTC"))
+        val utc = Situation.at(0, false, 50, null, isScreenOn = true, TimeZone.getTimeZone("UTC"))
         assertEquals(0 to Calendar.THURSDAY, utc.minuteOfDay to utc.dayOfWeek)
-        val newYork = Situation.at(0, false, 50, null, TimeZone.getTimeZone("GMT-5"))
+        val newYork = Situation.at(0, false, 50, null, isScreenOn = true, TimeZone.getTimeZone("GMT-5"))
         assertEquals(19 * 60 to Calendar.WEDNESDAY, newYork.minuteOfDay to newYork.dayOfWeek)
     }
 

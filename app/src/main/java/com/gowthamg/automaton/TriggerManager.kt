@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.javascriptengine.EvaluationFailedException
 import androidx.javascriptengine.IsolateStartupParameters
@@ -105,6 +106,8 @@ class TriggerManager(
     private var chargerChanges: ChangeDetector<Boolean>? = null
     private var latestPluggedIn = false
     private var chargerSettleJob: Job? = null
+
+    private var screenReceiverRegistered = false
 
     // Headphones: null while the callback isn't registered
     private var headphoneChanges: ChangeDetector<Boolean>? = null
@@ -344,6 +347,7 @@ class TriggerManager(
         if (networkChanges != null) unregisterNetworkCallback()
         unregisterWifiCallback()
         if (batteryReceiverRegistered) unregisterBatteryReceiver()
+        if (screenReceiverRegistered) unregisterScreenReceiver()
         chargerSettleJob?.cancel()
         if (headphoneChanges != null) unregisterHeadphones()
         if (bluetoothTracker != null) unregisterBluetooth()
@@ -359,6 +363,7 @@ class TriggerManager(
         syncAlarms()
         syncCharger()
         syncBatteryReceiver()
+        syncScreenReceiver()
         syncHeadphones()
         syncBluetooth()
         syncNotifications()
@@ -458,6 +463,12 @@ class TriggerManager(
             automations.any { a -> a.enabled && a.triggers.any { it is Trigger.BatteryLevel } }
         if (needed && !batteryReceiverRegistered) registerBatteryReceiver()
         else if (!needed && batteryReceiverRegistered) unregisterBatteryReceiver()
+    }
+
+    private fun syncScreenReceiver() {
+        val needed = automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Screen } }
+        if (needed && !screenReceiverRegistered) registerScreenReceiver()
+        else if (!needed && screenReceiverRegistered) unregisterScreenReceiver()
     }
 
     private fun syncHeadphones() {
@@ -694,6 +705,37 @@ class TriggerManager(
     /** Any power source counts, even if the battery is full and not charging. */
     private fun Intent.isPluggedIn() = getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
 
+    // — Screen trigger —
+
+    /** These can't be declared in the manifest. */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val state = when (intent.action) {
+                Intent.ACTION_SCREEN_ON -> ScreenState.ON
+                Intent.ACTION_SCREEN_OFF -> ScreenState.OFF
+                Intent.ACTION_USER_PRESENT -> ScreenState.UNLOCKED
+                else -> return
+            }
+            fireAll(Trigger.Screen(state), JSONObject())
+        }
+    }
+
+    private fun registerScreenReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        // Exported, since the unlock is sent by System UI rather than the system itself
+        ContextCompat.registerReceiver(context, screenReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        screenReceiverRegistered = true
+    }
+
+    private fun unregisterScreenReceiver() {
+        context.unregisterReceiver(screenReceiver)
+        screenReceiverRegistered = false
+    }
+
     // — Headphones trigger —
 
     private val audioCallback = object : AudioDeviceCallback() {
@@ -793,7 +835,7 @@ class TriggerManager(
         return scope.launch(block = block).apply { invokeOnCompletion { wakeLock.release() } }
     }
 
-    /** Fire all enabled automations that have exactly this [trigger] (used for network, Wi-Fi, charger and headphones). */
+    /** Fire all enabled automations that have exactly this [trigger] (used for network, Wi-Fi, charger, screen and headphones). */
     private fun fireAll(trigger: Trigger, data: JSONObject) {
         automations
             .filter { it.enabled && trigger in it.triggers }
@@ -809,9 +851,11 @@ class TriggerManager(
             while (wifiSettleJob?.isActive == true) wifiSettleJob?.join()
         }
         return automation.conditions.isMet(
-            Situation.at(System.currentTimeMillis(), isPluggedIn(), batteryLevel(), latestWifi)
+            Situation.at(System.currentTimeMillis(), isPluggedIn(), batteryLevel(), latestWifi, isScreenOn())
         )
     }
+
+    private fun isScreenOn() = context.getSystemService(PowerManager::class.java).isInteractive
 
     /**
      * Run a single automation because of [event], with the given payload, and record the run. [scheduledAt] is
@@ -828,6 +872,8 @@ class TriggerManager(
                 if (event in SEEN_EVENTS) onToast?.invoke("${automation.name}: its conditions aren't met", true)
                 return@launchAwake
             }
+            // The screen can turn on and off faster than a run ends. Checked here, with no wait before the id is added
+            if (event in SCREEN_EVENTS && automation.id in runningIds) return@launchAwake
             runningIds.add(automation.id)
             publishStates()
             // Unlike the time of day, this doesn't jump when the clock is changed
@@ -1033,6 +1079,8 @@ class TriggerManager(
 
         /** Runs the user just started by choosing the automation, so its conditions don't matter. */
         private val USER_EVENTS = setOf(EVENT_MANUAL, Trigger.Share.displayName)
+
+        private val SCREEN_EVENTS = ScreenState.entries.map { Trigger.Screen(it).displayName }.toSet()
 
         /** Runs that follow something the user just did with the phone, so they should see the result. */
         private val SEEN_EVENTS = USER_EVENTS + Trigger.Nfc("", "").displayName

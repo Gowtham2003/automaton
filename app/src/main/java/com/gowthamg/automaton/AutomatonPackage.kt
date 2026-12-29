@@ -7,6 +7,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -248,6 +249,7 @@ class AutomatonPackage(
                 .put("condition", trigger.condition.label)
                 .put("threshold", trigger.threshold)
             is Trigger.Charger -> JSONObject().put("type", "charger").put("connected", trigger.connected)
+            is Trigger.Screen -> JSONObject().put("type", "screen").put("state", trigger.state.name.lowercase(Locale.ROOT))
             is Trigger.Headphones -> JSONObject().put("type", "headphones").put("connected", trigger.connected)
             // Without the device, which means nothing on another phone
             is Trigger.Bluetooth -> JSONObject().put("type", "bluetooth").put("connected", trigger.connected)
@@ -271,6 +273,12 @@ class AutomatonPackage(
             "battery" ->
                 Trigger.BatteryLevel(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
             "charger" -> Trigger.Charger(json.requireBoolean("connected"))
+            "screen" -> {
+                val state = json.requireString("state")
+                Trigger.Screen(requireNotNull(ScreenState.entries.firstOrNull { it.name.lowercase(Locale.ROOT) == state }) {
+                    "Unknown screen state: $state. Use on, off or unlocked"
+                })
+            }
             "headphones" -> Trigger.Headphones(json.requireBoolean("connected"))
             "bluetooth" -> Trigger.Bluetooth("", "", json.requireBoolean("connected"))
             "nfc" -> Trigger.Nfc("", "")

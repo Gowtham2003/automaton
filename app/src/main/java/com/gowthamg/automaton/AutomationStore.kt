@@ -151,6 +151,8 @@ object AutomationJson {
                                                .put("condition", condition.name)
         is Trigger.Charger      -> JSONObject().put("type", "Charger")
                                                .put("connected", connected)
+        is Trigger.Screen       -> JSONObject().put("type", "Screen")
+                                               .put("state", state.name)
         is Trigger.Headphones   -> JSONObject().put("type", "Headphones")
                                                .put("connected", connected)
         is Trigger.Bluetooth    -> JSONObject().put("type", "Bluetooth")
@@ -221,6 +223,7 @@ object AutomationJson {
                             .getOrDefault(BatteryCondition.BELOW)
         )
         "Charger"       -> Trigger.Charger(getBoolean("connected"))
+        "Screen"        -> ScreenState.entries.firstOrNull { it.name == getString("state") }?.let { Trigger.Screen(it) }
         "Headphones"    -> Trigger.Headphones(getBoolean("connected"))
         "Bluetooth"     -> Trigger.Bluetooth(getString("address"), getString("name"), getBoolean("connected"))
         "Nfc"           -> Trigger.Nfc(getString("tagId"), getString("name"))

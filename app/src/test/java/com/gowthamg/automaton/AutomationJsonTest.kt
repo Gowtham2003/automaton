@@ -24,6 +24,12 @@ class AutomationJsonTest {
     }
 
     @Test
+    fun `every screen state survives a round trip`() {
+        val saved = listOf(Automation(name = "screen", triggers = ScreenState.entries.map { Trigger.Screen(it) }, script = ""))
+        assertEquals(saved, AutomationJson.decode(AutomationJson.encode(saved)))
+    }
+
+    @Test
     fun `automations saved with a single trigger still load`() {
         val json = """[{"id":"x","name":"old","script":"s","enabled":false,"trigger":{"type":"DailyTime","hour":7,"minute":30}}]"""
         assertEquals(

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.ScreenState
 import com.gowthamg.automaton.TRIGGER_TYPES
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.ui.theme.LocalTriggerPalette
@@ -39,6 +40,7 @@ private val Trigger.icon: ImageVector
         is Trigger.BatteryLevel -> AutomatonIcons.Battery
         is Trigger.Charger -> AutomatonIcons.Plug
         is Trigger.Headphones -> AutomatonIcons.Headphones
+        is Trigger.Screen -> AutomatonIcons.Screen
         is Trigger.Bluetooth -> AutomatonIcons.Bluetooth
         is Trigger.Nfc -> AutomatonIcons.Nfc
         is Trigger.AppNotification -> Icons.Filled.Notifications
@@ -57,6 +59,7 @@ internal val Trigger.colors: TriggerColors
             is Trigger.BatteryLevel -> it.battery
             is Trigger.Charger -> it.charger
             is Trigger.Headphones -> it.headphones
+            is Trigger.Screen -> it.screen
             is Trigger.Bluetooth -> it.bluetooth
             is Trigger.Nfc -> it.nfc
             is Trigger.AppNotification -> it.notification
@@ -103,7 +106,8 @@ private val Trigger.group: TriggerGroup
         is Trigger.DailyTime, is Trigger.Interval -> TriggerGroup.TIME
         is Trigger.Manual, is Trigger.Share, is Trigger.Nfc -> TriggerGroup.YOU
         is Trigger.NetworkChange, is Trigger.Wifi, is Trigger.Headphones, is Trigger.Bluetooth -> TriggerGroup.CONNECTIONS
-        is Trigger.PhoneStart, is Trigger.BatteryLevel, is Trigger.Charger, is Trigger.AppNotification -> TriggerGroup.PHONE
+        is Trigger.PhoneStart, is Trigger.BatteryLevel, is Trigger.Charger, is Trigger.Screen,
+        is Trigger.AppNotification -> TriggerGroup.PHONE
     }
 
 private val Trigger.typeDescription: String
@@ -118,6 +122,7 @@ private val Trigger.typeDescription: String
         is Trigger.BatteryLevel -> "Goes below or above a percentage"
         is Trigger.Charger -> "Connects or disconnects"
         is Trigger.Headphones -> "Wired, USB or Bluetooth"
+        is Trigger.Screen -> "Turns on or off, or you unlock the phone"
         is Trigger.Bluetooth -> "Such as your car, watch or speaker"
         is Trigger.Nfc -> "You hold the phone to a tag"
         is Trigger.AppNotification -> "From an app, or with words you choose"
@@ -171,6 +176,11 @@ internal fun Trigger.sentence(): String = when (this) {
     is Trigger.PhoneStart -> "When the phone starts"
     is Trigger.BatteryLevel -> "When the battery is ${condition.label} $threshold%"
     is Trigger.Charger -> if (connected) "When the charger is connected" else "When the charger is disconnected"
+    is Trigger.Screen -> when (state) {
+        ScreenState.ON -> "When the screen turns on"
+        ScreenState.OFF -> "When the screen turns off"
+        ScreenState.UNLOCKED -> "When the phone is unlocked"
+    }
     is Trigger.Headphones -> if (connected) "When headphones are connected" else "When headphones are disconnected"
     is Trigger.Bluetooth -> if (connected) "When connected to $device" else "When disconnected from $device"
     is Trigger.Nfc -> when {
