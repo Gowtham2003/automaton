@@ -8,6 +8,7 @@ import com.gowthamg.automaton.script.Gate
 import com.gowthamg.automaton.script.Phone
 import com.gowthamg.automaton.script.RunContext
 import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
+import com.gowthamg.automaton.script.functionsNeeding
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,13 @@ class FunctionsTest {
 
     @Test fun everyFunctionHasTheExpectedGate() {
         assertEquals(gates, SCRIPT_FUNCTIONS.associate { it.name to if (it.gate is Gate.Free) free else it.gate })
+    }
+
+    @Test fun accessNamesItsFunctions() {
+        fun names(access: Access) = functionsNeeding(access).toList()
+        assertEquals(listOf("setSoundMode", "setDoNotDisturb"), names(Access.DO_NOT_DISTURB))
+        assertEquals(listOf("setBrightness", "setScreenTimeout"), names(Access.SYSTEM_SETTINGS))
+        assertEquals(listOf("getNowPlaying"), names(Access.READ_NOTIFICATIONS))
     }
 
     @Test fun namesAreUnique() {

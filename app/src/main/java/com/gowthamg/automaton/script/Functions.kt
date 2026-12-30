@@ -87,6 +87,10 @@ private val CALLS: List<Call<*>> = listOf(
 
 val SCRIPT_FUNCTIONS: List<ScriptFunction<*>> = COMMANDS + CALLS
 
+/** The names of the functions that only work once the user has allowed [access]. */
+fun functionsNeeding(access: Access): Array<String> =
+    SCRIPT_FUNCTIONS.filter { it.access == access }.map { it.name }.toTypedArray()
+
 private fun <A> command(
     name: String,
     gate: Gate,

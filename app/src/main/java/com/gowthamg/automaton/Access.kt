@@ -1,5 +1,7 @@
 package com.gowthamg.automaton
 
+import com.gowthamg.automaton.script.functionsNeeding
+
 /** What the user can allow in Android so that automations work as expected. */
 enum class Access {
     NOTIFICATIONS, BACKGROUND, EXACT_ALARMS,
@@ -31,9 +33,9 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
         Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications || it.readsNowPlaying } ->
             Access.READ_NOTIFICATIONS
         Access.DO_NOT_DISTURB in missing &&
-            enabled.any { it.script.calls("setSoundMode", "setDoNotDisturb") } -> Access.DO_NOT_DISTURB
+            enabled.any { it.script.calls(*functionsNeeding(Access.DO_NOT_DISTURB)) } -> Access.DO_NOT_DISTURB
         Access.SYSTEM_SETTINGS in missing &&
-            enabled.any { it.script.calls("setBrightness", "setScreenTimeout") } -> Access.SYSTEM_SETTINGS
+            enabled.any { it.script.calls(*functionsNeeding(Access.SYSTEM_SETTINGS)) } -> Access.SYSTEM_SETTINGS
         Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime || it is Trigger.Sun } } ->
             Access.EXACT_ALARMS
         Access.NOTIFICATIONS in missing &&
@@ -44,7 +46,7 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
 
 /** A restricted script without the permission can't, whatever it contains. */
 private val Automation.readsNowPlaying
-    get() = permissions?.let { Permission.NOW_PLAYING in it } != false && script.calls("getNowPlaying")
+    get() = permissions?.let { Permission.NOW_PLAYING in it } != false && script.calls(*functionsNeeding(Access.READ_NOTIFICATIONS))
 
 /** An alarm is stopped from its notification, and what can't be opened from the background is offered in one. */
 private val Permissions.usesNotifications get() = Permission.NOTIFY in this || Permission.SOUND in this || Permission.OPEN in this

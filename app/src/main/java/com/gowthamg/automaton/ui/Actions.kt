@@ -58,6 +58,7 @@ import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.VolumeType
 import com.gowthamg.automaton.WAITS
 import com.gowthamg.automaton.calls
+import com.gowthamg.automaton.script.functionsNeeding
 import com.gowthamg.automaton.cleaned
 import com.gowthamg.automaton.problem
 import com.gowthamg.automaton.toScript
@@ -387,9 +388,9 @@ private fun ActionCard(
     val syntaxProblem = if (action is Action.RunCode) syntaxProblems[listOf(action).toScript()] else null
     val problem = tryProblem ?: unfinished.takeIf { showProblem } ?: syntaxProblem?.let { "Mistake in the code: $it" }
     val silences = action is Action.SetSound || action is Action.DoNotDisturb ||
-        action is Action.RunCode && action.code.calls("setSoundMode", "setDoNotDisturb")
+        action is Action.RunCode && action.code.calls(*functionsNeeding(Access.DO_NOT_DISTURB))
     val changesScreen = action is Action.SetBrightness || action is Action.SetScreenTimeout ||
-        action is Action.RunCode && action.code.calls("setBrightness", "setScreenTimeout")
+        action is Action.RunCode && action.code.calls(*functionsNeeding(Access.SYSTEM_SETTINGS))
     val needed = listOfNotNull(
         Access.DO_NOT_DISTURB.takeIf { silences && it in missingAccess },
         Access.SYSTEM_SETTINGS.takeIf { changesScreen && it in missingAccess }

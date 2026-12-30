@@ -1,5 +1,8 @@
 package com.gowthamg.automaton
 
+import com.gowthamg.automaton.script.Gate
+import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
+
 /** What [newer] allows that this doesn't. */
 fun Permissions.addedIn(newer: Permissions) = Permissions(newer.network - network, newer.granted - granted)
 
@@ -46,15 +49,8 @@ fun suggestPermissions(script: String) = Permissions(
     network = Regex("https?://[A-Za-z0-9._-]+").findAll(script).mapNotNull { match ->
         Permissions.hostOf(match.value)?.let { if (match.value.startsWith("http://")) "http://$it" else it }
     }.toSet(),
-    granted = buildSet {
-        if (script.calls("notify", "ask", "askText")) add(Permission.NOTIFY)
-        if (script.calls("getDeviceInfo")) add(Permission.DEVICE_INFO)
-        if (script.calls("alarm", "speak", "mediaControl", "setVolume", "setSoundMode", "setDoNotDisturb")) add(Permission.SOUND)
-        if (script.calls("openUrl", "openApp")) add(Permission.OPEN)
-        if (script.calls("copyText")) add(Permission.CLIPBOARD)
-        if (script.calls("getNowPlaying")) add(Permission.NOW_PLAYING)
-        if (script.calls("setBrightness", "setScreenTimeout")) add(Permission.DISPLAY)
-    }
+    granted = SCRIPT_FUNCTIONS.filter { script.calls(it.name) }
+        .mapNotNull { (it.gate as? Gate.Needs)?.permission }.toSet()
 )
 
 /** Whether a script calls any of these [functions], as far as can be told without running it. */
