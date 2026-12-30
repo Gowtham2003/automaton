@@ -12,18 +12,22 @@ import kotlinx.coroutines.withContext
 val BRIDGE_METHODS: Set<String> =
     Regex("__(?:call|send)\\('(\\w+)'").findAll(ScriptRunner.PREAMBLE_PREFIX).map { it.groupValues[1] }.toSet()
 
-/** Runs [script] in the real sandbox. What would reach the user is added to [reached] instead. */
+/**
+ * Runs [script] in the real sandbox. What would reach the user is added to [reached] instead,
+ * and what a toast or notification says to [details].
+ */
 fun runBridgeScript(
     script: String,
     permissions: Permissions? = null,
-    reached: MutableList<String> = mutableListOf()
+    reached: MutableList<String> = mutableListOf(),
+    details: MutableList<String> = mutableListOf()
 ): List<JsBridge.OutputLine> = runBlocking {
     withContext(Dispatchers.Main) {
         val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         val manager = TriggerManager(
             InstrumentationRegistry.getInstrumentation().targetContext, scope,
-            onToast = { _, _ -> reached.add("toast") },
-            onNotify = { _, _ -> reached.add("notify") },
+            onToast = { msg, _ -> reached.add("toast"); details.add("toast:$msg") },
+            onNotify = { title, body -> reached.add("notify"); details.add("notify:$title|$body") },
             onAlarm = { _, _ -> reached.add("alarm") },
             onAsk = { _, _, _, _ -> reached.add("ask"); null },
             onAskText = { _, _, _ -> reached.add("askText"); null }
