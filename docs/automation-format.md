@@ -94,10 +94,14 @@ A package can come from anyone, so Automaton:
 | `network` | none | `type`, `connected` |
 | `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `ssid` (empty for any network), `connected` |
 | `dailyTime` | `hour`, `minute`, optional `exact` (`true` to run on time on phones that delay alarms; Android then shows it as the user's next alarm) | `hour`, `minute` |
+| `sun` | `event` (`"sunrise"` or `"sunset"`), optional `offset` (minutes after it, negative for before, from -720 to 720). The location is not part of the package: the user adds theirs before turning it on | `event`, `offset`, `hour`, `minute` (of the sunrise or sunset) |
 | `interval` | `minutes`: 15, 30, 60, 120, 180, 240, 360, 480 or 720. Counted from midnight, so 30 runs at :00 and :30 | `minutes` |
 | `start` | none. Runs after the phone was turned on or restarted, once the user has unlocked it; `context.event` is `"start"` | empty |
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
-| `charger` | `connected` (`true` when plugged in, `false` when unplugged) | `connected`, `level` |
+| `usb` | `connected` (`true` when a USB device is plugged into the phone, `false` when unplugged; not for plain keyboards and mice) | `connected`, `name`, `vendorId`, `productId` |
+| `vpn` | `connected` (`true` when any VPN connects, `false` when the last one disconnects) | `connected` |
+| `charger` | `connected` (`true` when plugged in, `false` when unplugged), optional `source`: `any` (default), `ac`, `usb`, `wireless` or `dock` (Android 13+). Versions of Automaton without it read any source | `connected`, `level`, `source` (the one connected or lost, if known) |
+| `screen` | `state`: `"on"`, `"off"` or `"unlocked"`. Not started again while the routine is still running. A phone without a screen lock may not report `"unlocked"` | empty |
 | `headphones` | `connected`. Wired, USB or Bluetooth, including Bluetooth speakers and cars | `connected` |
 | `bluetooth` | `connected`. For any device until the user chooses one | `name` (of the chosen device, empty for any), `connected` |
 | `nfc` | None. The user scans their own tag before turning it on | `tag` (the name the user gave it, may be empty) |
@@ -128,6 +132,7 @@ These are defaults: the user can change times, thresholds and network names afte
 | `time` | `from`, `to`: 24-hour times such as `"09:00"` | It is `from` or later, and earlier than `to`. `"22:00"` to `"06:00"` passes midnight |
 | `days` | `days`: a list of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | It is one of these days |
 | `charger` | `connected` | The charger is connected, or with `false` disconnected |
+| `screen` | `on` | The screen is on, or with `false` off |
 | `battery` | `condition`, `threshold`, as in the trigger | The battery is below or above the level |
 | `wifi` | `connected`, optional `ssid` | The phone is on this network (any if `ssid` is missing), or with `false` isn't. If Android doesn't let Automaton read the name, a condition with `ssid` isn't met either way |
 
@@ -138,17 +143,20 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | Key | Value | Allows |
 |---|---|---|
 | `network` | list of hosts, or `"setting:<key>"` | `fetch` to those hosts |
-| `notify` | `true` | `notify()` and `ask()` |
+| `notify` | `true` | `notify()`, `ask()` and `askText()` |
 | `deviceInfo` | `true` | `getDeviceInfo()` |
-| `sound` | `true` | `alarm()`, `speak()`, `setVolume()`, `setSoundMode()` and `setDoNotDisturb()` |
+| `sound` | `true` | `alarm()`, `speak()`, `mediaControl()`, `setVolume()`, `setSoundMode()` and `setDoNotDisturb()` |
 | `open` | `true` | `openUrl()` and `openApp()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
 | `clipboard` | `true` | `copyText()` |
+| `display` | `true` | `setBrightness()` and `setScreenTimeout()`. The user also has to let Automaton modify system settings |
 | `readNotifications` | `true` | What the notification that started the script says, in `context.data`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, `context.data` is empty |
+| `nowPlaying` | `true` | `getNowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
 
 `toast`, `vibrate`, `torch`, `showOnWidget`, `sleep` and `storage` need no permission.
 
 - Hosts match exactly, on any port. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
 - Hosts are `https` only. `"http://192.168.1.5"` also allows plain `http`, which others on the network can read, and is shown as a warning.
+- A wildcard under an ending that anyone can register under, such as `*.com` or `*.co.uk`, is shown as a warning.
 - `"setting:server"` allows only the host of the address the user enters in the `url` setting `server`. Use it for a user's own server, such as Home Assistant. Plain `http` works if the user's address starts with `http://`, with a warning next to the field.
 - Every redirect is checked against the list too. `fetch(url, { redirect: 'manual' })` returns the redirect (status 301, for example) instead of following it.
 - Calling something that wasn't declared fails with an error naming the missing permission, and marks the run as failed.
@@ -156,6 +164,24 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 - Permissions are enforced in the Kotlin bridge, which is the only way out of the sandbox.
 
 Routines written in the app are not restricted. An installed plugin's script can't be edited in place, because an update would overwrite the changes. "Duplicate and edit" makes a separate copy that no longer updates and stays restricted.
+
+No permission allows `runRoutine()`: an imported script that calls it fails, since the other routine may not be restricted.
+
+### Limits
+
+These apply to every script, including ones written in the app. Using a function more often than one run may, or passing an address or text to copy that is too long, fails the run; the script itself goes on.
+
+- `notify()`: 20 a run.
+- `ask()` and `askText()`: 20 a run between them.
+- `alarm()`: 3 a run.
+- `openUrl()` and `openApp()`: 3 a run between them.
+- `runRoutine()`: 10 a run.
+- `toast()`: 50 a run, each cut to 500 characters.
+- `fetch()`: 500 a run, 6 at once. The others wait their turn.
+- The texts of `notify()`, `alarm()`, `ask()` and `askText()` are cut to 5,000 characters.
+- `vibrate()` is cut to 10 seconds.
+- The address for `openUrl()` and the text for `copyText()` can be up to 100,000 characters.
+- A function's arguments can be about 10 million characters in all.
 
 ## Settings
 
@@ -176,6 +202,6 @@ Each has a `key`, a `label` and an optional `default`. A setting without a defau
 
 - **Install:** from a file or an `https` link. Automaton shows the description, triggers, permissions and script first, and adds the routine turned off.
 - **One copy:** a plugin can be installed once, since updates are matched by `id`.
-- **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger and condition changes, and storage. If it asks for new permissions, Automaton shows them and turns the routine off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
+- **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger and condition changes, and storage. If it asks for new permissions, including a new default address for a setting that the network permission refers to, Automaton shows them and turns the routine off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
 - **Impersonation:** an `id` proves nothing about who made a package, so Automaton always asks before replacing an installed routine and shows the script changes. A package from a file or link can't use the `id` of an official plugin.
-- **Export:** routines written in the app, and copies of plugins, can be saved as a package. Setting values, Wi-Fi network names, Bluetooth devices, NFC tags and the words to look for in notifications are left out. Automaton suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.
+- **Export:** routines written in the app, and copies of plugins, can be saved as a package. Setting values, Wi-Fi network names, Bluetooth devices, NFC tags, sunrise and sunset locations and the words to look for in notifications are left out. Automaton suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.
