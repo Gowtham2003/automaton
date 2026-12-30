@@ -1,5 +1,6 @@
 package com.gowthamg.automaton
 
+import android.util.Log
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -64,6 +65,13 @@ class AutomationService : Service() {
         updateNotification()
         serviceScope.launch {
             RunStates.current.filterNotNull().collect { AutomationWidget.updateAll(this@AutomationService) }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            serviceScope.launch {
+                // Only the widget picker would be the worse for it
+                runCatching { AutomationWidget.publishPreviews(this@AutomationService) }
+                    .onFailure { Log.w("AutomationService", "Widget previews weren't published", it) }
+            }
         }
     }
 

@@ -4,11 +4,14 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.text.format.DateUtils
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -62,6 +65,9 @@ sealed class AutomationWidget : GlanceAppWidget() {
     /** Whether it shows one automation rather than a list. */
     abstract val isSingle: Boolean
 
+    /** The examples shown in the widget picker, which never names the user's own routines. */
+    protected open val examples: List<RunState> get() = listOf(example("Lights off", "Tap to run"))
+
     /** [states] is empty if nothing was chosen or it has been deleted since. */
     @Composable
     protected abstract fun Content(states: List<RunState>, onChoose: Action)
@@ -81,7 +87,40 @@ sealed class AutomationWidget : GlanceAppWidget() {
         }
     }
 
+    /** For the widget picker of Android 15 and higher. Older versions use the layouts in the XML. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent {
+            GlanceTheme(WIDGET_COLORS) {
+                Content(examples, onChoose = actionStartActivity(Intent(context, MainActivity::class.java)))
+            }
+        }
+    }
+
+    protected fun example(name: String, text: String?) = RunState(
+        automationId = name, name = name, tileSlot = null, isEnabled = true, needsSetup = false,
+        isRunning = false, lastRanAt = null, lastRunFailed = false, customText = text
+    )
+
     companion object {
+        /** Publishes the previews again after an update, and if the phone has lost them in a restart. */
+        @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+        suspend fun publishPreviews(context: Context) {
+            val saved = context.getSharedPreferences("widget_previews", Context.MODE_PRIVATE)
+            val updatedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+            val published = AppWidgetManager.getInstance(context)
+                .getInstalledProvidersForPackage(context.packageName, null)
+                .all { it.generatedPreviewCategories != 0 }
+            if (published && saved.getLong("updatedAt", 0) == updatedAt) return
+
+            val manager = GlanceAppWidgetManager(context)
+            // Android allows about two an hour, so one that is refused waits for a later start
+            val results = listOf(RunWidgetReceiver::class, RunRowWidgetReceiver::class, RunButtonWidgetReceiver::class)
+                .map { manager.setWidgetPreviews(it) }
+            if (results.all { it == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }) {
+                saved.edit().putLong("updatedAt", updatedAt).apply()
+            }
+        }
+
         /** The ids of the automations a widget shows, in its own Glance state. */
         val KEY_AUTOMATIONS = stringSetPreferencesKey("automations")
 
@@ -109,6 +148,12 @@ sealed class AutomationWidget : GlanceAppWidget() {
 /** A list of automations. */
 class RunWidget : AutomationWidget() {
     override val isSingle = false
+    override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 200.dp)))
+    override val examples
+        get() = listOf(
+            example("Lights off", "Tap to run"),
+            example("Morning briefing", "Rain after 4 pm")
+        )
 
     @Composable
     override fun Content(states: List<RunState>, onChoose: Action) = WidgetCard(8.dp) {
@@ -129,6 +174,7 @@ class RunRowWidget : AutomationWidget() {
 
     // It can be made wider, which leaves room for more
     override val sizeMode = SizeMode.Exact
+    override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(220.dp, 64.dp)))
 
     @Composable
     override fun Content(states: List<RunState>, onChoose: Action) = WidgetCard(4.dp) {
@@ -147,6 +193,10 @@ class RunButtonWidget : AutomationWidget() {
 
     // One cell is too low for the name in some launchers
     override val sizeMode = SizeMode.Exact
+    override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(80.dp, 80.dp)))
+
+    // The button shows a script's text instead of the name, so the example has none
+    override val examples get() = listOf(example("Lights off", null))
 
     @Composable
     override fun Content(states: List<RunState>, onChoose: Action) = WidgetCard(4.dp) {
