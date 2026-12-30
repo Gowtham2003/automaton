@@ -44,10 +44,10 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
 
 /** A restricted script without the permission can't, whatever it contains. */
 private val Automation.readsNowPlaying
-    get() = permissions?.nowPlaying != false && script.calls("getNowPlaying")
+    get() = permissions?.let { Permission.NOW_PLAYING in it } != false && script.calls("getNowPlaying")
 
 /** An alarm is stopped from its notification, and what can't be opened from the background is offered in one. */
-private val Permissions.usesNotifications get() = notify || sound || open
+private val Permissions.usesNotifications get() = Permission.NOTIFY in this || Permission.SOUND in this || Permission.OPEN in this
 
 /** What this automation itself lacks, or null. Running in the background is left out: all of them need it. */
 fun Automation.ownNeededAccess(missing: Set<Access>): Access? = listOf(this).neededAccess(missing - Access.BACKGROUND)

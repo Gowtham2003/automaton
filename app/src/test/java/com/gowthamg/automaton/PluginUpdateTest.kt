@@ -19,14 +19,14 @@ class PluginUpdateTest {
         triggers = listOf(Trigger.DailyTime(6, 15)),
         script = "old",
         enabled = true,
-        permissions = Permissions(setOf("a.com"), notify = true),
+        permissions = Permissions(setOf("a.com"), granted = setOf(Permission.NOTIFY)),
         settings = listOf(city, token),
         settingValues = mapOf("city" to "Chennai", "token" to "encrypted"),
         plugin = info
     )
 
     private fun newer(
-        permissions: Permissions = Permissions(setOf("a.com"), notify = true),
+        permissions: Permissions = Permissions(setOf("a.com"), granted = setOf(Permission.NOTIFY)),
         settings: List<Setting> = listOf(city, token)
     ) = AutomatonPackage(
         "Test", info.copy(version = 2), listOf(Trigger.NetworkChange), NO_CONDITIONS, permissions, settings, "new", null, null, null, emptyList()
@@ -41,13 +41,13 @@ class PluginUpdateTest {
     }
 
     @Test fun newPermissionsTurnItOff() {
-        assertFalse(installed.updatedTo(newer(Permissions(setOf("a.com", "b.com"), notify = true))).enabled)
-        assertFalse(installed.updatedTo(newer(Permissions(setOf("a.com"), notify = true, deviceInfo = true))).enabled)
-        assertFalse(installed.updatedTo(newer(Permissions(sound = true))).enabled)
-        assertFalse(installed.updatedTo(newer(Permissions(open = true))).enabled)
-        assertFalse(installed.updatedTo(newer(Permissions(clipboard = true))).enabled)
-        assertFalse(installed.updatedTo(newer(Permissions(readNotifications = true))).enabled)
-        assertFalse(installed.updatedTo(newer(Permissions(nowPlaying = true))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(setOf("a.com", "b.com"), granted = setOf(Permission.NOTIFY)))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(setOf("a.com"), granted = setOf(Permission.NOTIFY, Permission.DEVICE_INFO)))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(granted = setOf(Permission.SOUND)))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(granted = setOf(Permission.OPEN)))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(granted = setOf(Permission.CLIPBOARD)))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(granted = setOf(Permission.READ_NOTIFICATIONS)))).enabled)
+        assertFalse(installed.updatedTo(newer(Permissions(granted = setOf(Permission.NOW_PLAYING)))).enabled)
         assertTrue(installed.updatedTo(newer(Permissions(setOf("a.com")))).enabled)
     }
 
@@ -99,7 +99,7 @@ class PluginUpdateTest {
         )
         val threshold = Setting("threshold", SettingType.NUMBER, "Threshold", 50.0)
         val own = installed.copy(plugin = null, triggers = triggers, settings = listOf(city, token, threshold))
-        val permissions = Permissions(setOf("a.com", "http://192.168.1.5"), deviceInfo = true)
+        val permissions = Permissions(setOf("a.com", "http://192.168.1.5"), granted = setOf(Permission.DEVICE_INFO))
         val bytes = AutomatonPackage.write(own, info, permissions)
         val read = AutomatonPackage.read(bytes.inputStream())
 
@@ -135,14 +135,14 @@ class PluginUpdateTest {
             await fetch("http://192.168.1.5:8123/api");
             notify ('a', 'b');
         """
-        assertEquals(Permissions(setOf("api.example.com", "http://192.168.1.5"), notify = true), suggestPermissions(script))
+        assertEquals(Permissions(setOf("api.example.com", "http://192.168.1.5"), granted = setOf(Permission.NOTIFY)), suggestPermissions(script))
         assertEquals(Permissions(), suggestPermissions("console.log('hi')"))
-        assertEquals(Permissions(notify = true), suggestPermissions("if (await ask('Ready?') === 'Yes') toast('Go')"))
-        assertEquals(Permissions(notify = true), suggestPermissions("await askText('a')"))
-        assertEquals(Permissions(sound = true), suggestPermissions("await speak('hi')"))
-        assertEquals(Permissions(sound = true), suggestPermissions("setDoNotDisturb(true)"))
-        assertEquals(Permissions(sound = true), suggestPermissions("setSoundMode('vibrate')"))
-        assertEquals(Permissions(open = true, clipboard = true), suggestPermissions("copyText('a'); openApp('Clock')"))
+        assertEquals(Permissions(granted = setOf(Permission.NOTIFY)), suggestPermissions("if (await ask('Ready?') === 'Yes') toast('Go')"))
+        assertEquals(Permissions(granted = setOf(Permission.NOTIFY)), suggestPermissions("await askText('a')"))
+        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("await speak('hi')"))
+        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("setDoNotDisturb(true)"))
+        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("setSoundMode('vibrate')"))
+        assertEquals(Permissions(granted = setOf(Permission.OPEN, Permission.CLIPBOARD)), suggestPermissions("copyText('a'); openApp('Clock')"))
     }
 
     @Test fun diffShowsAddedAndRemovedLines() {

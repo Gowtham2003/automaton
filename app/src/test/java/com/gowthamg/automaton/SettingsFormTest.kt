@@ -60,7 +60,7 @@ class SettingsFormTest {
     fun `permissions are described in plain words`() {
         val permissions = Permissions(
             network = setOf("api.example.com", "*.example.org", "http://10.0.0.2", "*", "setting:server"),
-            notify = true, deviceInfo = true
+            granted = setOf(Permission.NOTIFY, Permission.DEVICE_INFO)
         )
         assertEquals(
             listOf(

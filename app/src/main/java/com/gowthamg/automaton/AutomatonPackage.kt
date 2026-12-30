@@ -201,7 +201,7 @@ class AutomatonPackage(
             val permissions =
                 if (json.has("permissions")) Permissions.fromJson(json.getJSONObject("permissions")) else Permissions()
             val urlKeys = settings.filter { it.type == SettingType.URL }.map { it.key }.toSet()
-            require(permissions.readNotifications || triggers.none { it is Trigger.AppNotification }) {
+            require(Permission.READ_NOTIFICATIONS in permissions || triggers.none { it is Trigger.AppNotification }) {
                 "The notification trigger needs the \"readNotifications\" permission"
             }
             val badKeys = permissions.settingKeys - urlKeys

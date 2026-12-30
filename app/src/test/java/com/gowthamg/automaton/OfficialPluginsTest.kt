@@ -34,7 +34,7 @@ class OfficialPluginsTest {
             assertTrue(plugin.name, plugin.info.summary.isNotEmpty())
             assertTrue(plugin.name, plugin.info.description.isNotEmpty())
             // Reading notifications always warns, and its trigger can't do without
-            val others = plugin.permissions.copy(readNotifications = false)
+            val others = plugin.permissions.copy(granted = plugin.permissions.granted - Permission.READ_NOTIFICATIONS)
             assertTrue(plugin.name, others.summarize(plugin.settings).none { it.isWarning })
         }
         assertEquals(plugins.size, plugins.distinctBy { it.info.id }.size)

@@ -165,7 +165,7 @@ class AutomatonPackageTest {
             Trigger.Screen(ScreenState.OFF) + Trigger.Screen(ScreenState.UNLOCKED)
         val exported = AutomatonPackage.write(
             Automation(name = "All", triggers = triggers, script = ""), PluginInfo("a.b", 1),
-            Permissions(readNotifications = true)
+            Permissions(granted = setOf(Permission.READ_NOTIFICATIONS))
         )
         assertEquals(triggers, read(exported).triggers)
     }
@@ -199,7 +199,7 @@ class AutomatonPackageTest {
     fun `an export names the app whose notifications it needs, but not the words`() {
         val rent = Automation(name = "Rent", triggers = listOf(Trigger.AppNotification("com.bank", "Priya")), script = "")
         assertEquals(listOf(rent), AutomationJson.decode(AutomationJson.encode(listOf(rent))))
-        val exported = AutomatonPackage.write(rent, PluginInfo("a.b", 1), Permissions(readNotifications = true))
+        val exported = AutomatonPackage.write(rent, PluginInfo("a.b", 1), Permissions(granted = setOf(Permission.READ_NOTIFICATIONS)))
         assertEquals(listOf(Trigger.AppNotification("com.bank", "")), read(exported).triggers)
     }
 

@@ -73,12 +73,32 @@ class PermissionsTest {
     @Test
     fun `every permission survives saving`() {
         val all = Permissions(
-            setOf("a.com"), notify = true, deviceInfo = true, sound = true, open = true, clipboard = true, readNotifications = true,
-            nowPlaying = true, display = true
+            setOf("a.com"), granted = Permission.entries.toSet()
         )
         assertEquals(all, Permissions.fromJson(all.toJson()))
-        val some = Permissions(sound = true)
+        val some = Permissions(granted = setOf(Permission.SOUND))
         assertEquals(some, Permissions.fromJson(some.toJson()))
+    }
+
+    @Test fun savedPermissionsReadTheSame() {
+        val saved = """{"network":["a.com"],"notify":true,"sound":false,"display":true}"""
+        assertEquals(
+            Permissions(setOf("a.com"), setOf(Permission.NOTIFY, Permission.DISPLAY)),
+            Permissions.fromJson(JSONObject(saved))
+        )
+    }
+
+    @Test fun jsonHasEveryPermission() {
+        assertEquals(
+            Permission.entries.map { it.key }.toSet() + "network",
+            Permissions().toJson().keys().asSequence().toSet()
+        )
+    }
+
+    @Test fun anyNewPermissionIsSeenOnUpdate() {
+        Permission.entries.forEach {
+            assertEquals(setOf(it), Permissions().addedIn(Permissions(granted = setOf(it))).granted)
+        }
     }
 
     @Test
@@ -190,6 +210,33 @@ class PermissionsTest {
         assertEquals(
             listOf(PermissionSummary("Connect to mine.example, the address in \"Server\"")),
             permissions.summarize(listOf(server), mapOf("server" to "https://mine.example"))
+        )
+    }
+
+    @Test fun summaryOfEveryPermission() {
+        val all = Permissions(
+            setOf("a.com"), granted = Permission.entries.toSet()
+        )
+        assertEquals(
+            listOf(
+                PermissionSummary("Connect to a.com"),
+                PermissionSummary("Show notifications"),
+                PermissionSummary("Read the battery level and network type"),
+                PermissionSummary("Ring an alarm, speak, control media, change the volume and silence the phone"),
+                PermissionSummary("Open apps and any website", true),
+                PermissionSummary("Replace the text you last copied"),
+                PermissionSummary("Change the screen's brightness and how long it stays on"),
+                PermissionSummary("Read the notifications that start it, and send them to the places above", true),
+                PermissionSummary("See what's playing, and send it to the places above", true)
+            ),
+            all.summarize(emptyList())
+        )
+        assertEquals(
+            listOf(
+                PermissionSummary("Read the notifications that start it", true),
+                PermissionSummary("See what's playing", true)
+            ),
+            Permissions(granted = setOf(Permission.READ_NOTIFICATIONS, Permission.NOW_PLAYING)).summarize(emptyList())
         )
     }
 

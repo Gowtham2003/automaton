@@ -9,6 +9,35 @@ class PermissionDeniedException(message: String) : Exception(message)
 /** A permission in plain words. */
 data class PermissionSummary(val text: String, val isWarning: Boolean = false)
 
+/** Something an imported script may use only if it says so. [summarize] lists them in this order. */
+enum class Permission(
+    /** Its name in saved and packaged JSON. */
+    val key: String,
+    val text: String,
+    val isWarning: Boolean = false,
+    /** Added to [text] if the script can send what it reads elsewhere. */
+    val ifItCanSend: String = ""
+) {
+    NOTIFY("notify", "Show notifications"),
+    DEVICE_INFO("deviceInfo", "Read the battery level and network type"),
+    /** Alarms, speech, controlling media, the volume and silencing the phone. */
+    SOUND("sound", "Ring an alarm, speak, control media, change the volume and silence the phone"),
+    /** Opening apps and links. A link can carry data to any website, whatever the network permission says. */
+    OPEN("open", "Open apps and any website", isWarning = true),
+    CLIPBOARD("clipboard", "Replace the text you last copied"),
+    /** The screen's brightness and timeout. */
+    DISPLAY("display", "Change the screen's brightness and how long it stays on"),
+    /** What the notification that started the script says. */
+    READ_NOTIFICATIONS(
+        "readNotifications", "Read the notifications that start it",
+        isWarning = true, ifItCanSend = ", and send them to the places above"
+    ),
+    /** Which app is playing, and the title and artist. */
+    NOW_PLAYING("nowPlaying", "See what's playing", isWarning = true, ifItCanSend = ", and send it to the places above")
+}
+
+operator fun Permissions.contains(permission: Permission): Boolean = permission in granted
+
 /**
  * What an imported script may use; see docs/automation-format.md. Scripts written in the app
  * have no [Permissions] (null) and aren't restricted.
@@ -19,19 +48,7 @@ data class Permissions(
      * host in a setting. Hosts are https only unless they start with `http://`, which allows both.
      */
     val network: Set<String> = emptySet(),
-    val notify: Boolean = false,
-    val deviceInfo: Boolean = false,
-    /** Alarms, speech, controlling media, the volume and silencing the phone. */
-    val sound: Boolean = false,
-    /** Opening apps and links. A link can carry data to any website, whatever [network] says. */
-    val open: Boolean = false,
-    val clipboard: Boolean = false,
-    /** What the notification that started the script says. */
-    val readNotifications: Boolean = false,
-    /** Which app is playing, and the title and artist. */
-    val nowPlaying: Boolean = false,
-    /** The screen's brightness and timeout. */
-    val display: Boolean = false
+    val granted: Set<Permission> = emptySet()
 ) {
     /** Settings whose host the script may use. */
     val settingKeys: Set<String>
@@ -81,53 +98,38 @@ data class Permissions(
                 isWarning = plain || broad
             ))
         }
-        if (notify) add(PermissionSummary("Show notifications"))
-        if (deviceInfo) add(PermissionSummary("Read the battery level and network type"))
-        if (sound) add(PermissionSummary("Ring an alarm, speak, control media, change the volume and silence the phone"))
-        if (open) add(PermissionSummary("Open apps and any website", isWarning = true))
-        if (clipboard) add(PermissionSummary("Replace the text you last copied"))
-        if (display) add(PermissionSummary("Change the screen's brightness and how long it stays on"))
-        val canSend = network.isNotEmpty() || open
-        if (readNotifications) {
-            add(PermissionSummary(
-                "Read the notifications that start it" + if (canSend) ", and send them to the places above" else "",
-                isWarning = true
-            ))
-        }
-        if (nowPlaying) {
-            add(PermissionSummary(
-                "See what's playing" + if (canSend) ", and send it to the places above" else "",
-                isWarning = true
-            ))
+        val canSend = network.isNotEmpty() || Permission.OPEN in granted
+        Permission.entries.filter { it in granted }.forEach {
+            add(PermissionSummary(it.text + if (canSend) it.ifItCanSend else "", it.isWarning))
         }
     }
 
     fun requireNotify(function: String) {
-        if (!notify) throw PermissionDeniedException("$function() needs the \"notify\" permission")
+        if (Permission.NOTIFY !in granted) throw PermissionDeniedException("$function() needs the \"notify\" permission")
     }
 
     fun requireDeviceInfo() {
-        if (!deviceInfo) throw PermissionDeniedException("getDeviceInfo() needs the \"deviceInfo\" permission")
+        if (Permission.DEVICE_INFO !in granted) throw PermissionDeniedException("getDeviceInfo() needs the \"deviceInfo\" permission")
     }
 
     fun requireSound(function: String) {
-        if (!sound) throw PermissionDeniedException("$function() needs the \"sound\" permission")
+        if (Permission.SOUND !in granted) throw PermissionDeniedException("$function() needs the \"sound\" permission")
     }
 
     fun requireOpen(function: String) {
-        if (!open) throw PermissionDeniedException("$function() needs the \"open\" permission")
+        if (Permission.OPEN !in granted) throw PermissionDeniedException("$function() needs the \"open\" permission")
     }
 
     fun requireClipboard() {
-        if (!clipboard) throw PermissionDeniedException("copyText() needs the \"clipboard\" permission")
+        if (Permission.CLIPBOARD !in granted) throw PermissionDeniedException("copyText() needs the \"clipboard\" permission")
     }
 
     fun requireNowPlaying() {
-        if (!nowPlaying) throw PermissionDeniedException("getNowPlaying() needs the \"nowPlaying\" permission")
+        if (Permission.NOW_PLAYING !in granted) throw PermissionDeniedException("getNowPlaying() needs the \"nowPlaying\" permission")
     }
 
     fun requireDisplay(function: String) {
-        if (!display) throw PermissionDeniedException("$function() needs the \"display\" permission")
+        if (Permission.DISPLAY !in granted) throw PermissionDeniedException("$function() needs the \"display\" permission")
     }
 
     /** No permission allows this: the other routine may not be restricted. */
@@ -158,14 +160,7 @@ data class Permissions(
 
     fun toJson(): JSONObject = JSONObject()
         .put("network", JSONArray(network))
-        .put("notify", notify)
-        .put("deviceInfo", deviceInfo)
-        .put("sound", sound)
-        .put("open", open)
-        .put("clipboard", clipboard)
-        .put("readNotifications", readNotifications)
-        .put("nowPlaying", nowPlaying)
-        .put("display", display)
+        .also { json -> Permission.entries.forEach { json.put(it.key, it in granted) } }
 
     companion object {
         const val ANY_HOST = "*"
@@ -185,23 +180,13 @@ data class Permissions(
 
         /** Throws, naming the problem, on anything it doesn't understand. */
         fun fromJson(json: JSONObject): Permissions {
-            val unknown = json.keys().asSequence().toSet() -
-                setOf("network", "notify", "deviceInfo", "sound", "open", "clipboard", "readNotifications", "nowPlaying", "display")
+            val unknown = json.keys().asSequence().toSet() - Permission.entries.map { it.key }.toSet() - "network"
             require(unknown.isEmpty()) { "Unknown permission: ${unknown.joinToString()}" }
             return Permissions(
                 network = if (json.has("network")) hosts(json.getJSONArray("network")) else emptySet(),
-                notify = json.flag("notify"),
-                deviceInfo = json.flag("deviceInfo"),
-                sound = json.flag("sound"),
-                open = json.flag("open"),
-                clipboard = json.flag("clipboard"),
-                readNotifications = json.flag("readNotifications"),
-                nowPlaying = json.flag("nowPlaying"),
-                display = json.flag("display")
+                granted = Permission.entries.filter { json.has(it.key) && json.getBoolean(it.key) }.toSet()
             )
         }
-
-        private fun JSONObject.flag(key: String) = has(key) && getBoolean(key)
 
         private fun hosts(array: JSONArray): Set<String> =
             (0 until array.length()).map { i ->

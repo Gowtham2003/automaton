@@ -13,17 +13,17 @@ class ScriptPermissionsTest {
     private class Gated(val call: String, val error: String, val without: Permissions)
 
     private val all = Permissions(
-        network = setOf(Permissions.ANY_HOST, "http://*"), notify = true, deviceInfo = true,
-        sound = true, open = true, clipboard = true, readNotifications = true,
-        nowPlaying = true, display = true
+        network = setOf(Permissions.ANY_HOST, "http://*"), granted = Permission.entries.toSet()
     )
 
     private fun needs(function: String, permission: String) = "$function() needs the \"$permission\" permission"
 
-    private val noNotify = all.copy(notify = false)
-    private val noSound = all.copy(sound = false)
-    private val noOpen = all.copy(open = false)
-    private val noDisplay = all.copy(display = false)
+    private fun without(permission: Permission) = all.copy(granted = all.granted - permission)
+
+    private val noNotify = without(Permission.NOTIFY)
+    private val noSound = without(Permission.SOUND)
+    private val noOpen = without(Permission.OPEN)
+    private val noDisplay = without(Permission.DISPLAY)
 
     private val gated = mapOf(
         "fetch" to Gated(
@@ -31,9 +31,9 @@ class ScriptPermissionsTest {
             "fetch() to example.invalid needs \"example.invalid\" in the \"network\" permission",
             all.copy(network = emptySet())
         ),
-        "getDeviceInfo" to Gated("await getDeviceInfo()", needs("getDeviceInfo", "deviceInfo"), all.copy(deviceInfo = false)),
+        "getDeviceInfo" to Gated("await getDeviceInfo()", needs("getDeviceInfo", "deviceInfo"), without(Permission.DEVICE_INFO)),
         "getNowPlaying" to Gated(
-            "await getNowPlaying()", needs("getNowPlaying", "nowPlaying"), all.copy(nowPlaying = false)
+            "await getNowPlaying()", needs("getNowPlaying", "nowPlaying"), without(Permission.NOW_PLAYING)
         ),
         "mediaControl" to Gated("mediaControl('none')", needs("mediaControl", "sound"), noSound),
         "speak" to Gated("await speak('')", needs("speak", "sound"), noSound),
@@ -46,7 +46,7 @@ class ScriptPermissionsTest {
         "setDoNotDisturb" to Gated("setDoNotDisturb(false)", needs("setDoNotDisturb", "sound"), noSound),
         "setBrightness" to Gated("setBrightness(-1)", needs("setBrightness", "display"), noDisplay),
         "setScreenTimeout" to Gated("setScreenTimeout(-1)", needs("setScreenTimeout", "display"), noDisplay),
-        "copyText" to Gated("copyText('x')", needs("copyText", "clipboard"), all.copy(clipboard = false)),
+        "copyText" to Gated("copyText('x')", needs("copyText", "clipboard"), without(Permission.CLIPBOARD)),
         "openUrl" to Gated("openUrl('file:///none')", needs("openUrl", "open"), noOpen),
         "openApp" to Gated("openApp('no such app')", needs("openApp", "open"), noOpen),
         "runRoutine" to Gated("runRoutine('no such routine')", "runRoutine() isn't allowed in plugins", all)

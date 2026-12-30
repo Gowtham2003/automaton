@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.InvalidPackageException
+import com.gowthamg.automaton.Permission
 import com.gowthamg.automaton.Permissions
 import com.gowthamg.automaton.PluginInfo
 import com.gowthamg.automaton.AutomatonPackage
@@ -68,16 +69,10 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     var summary by rememberSaveable { mutableStateOf(previous?.summary.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(previous?.description.orEmpty()) }
     var hosts by rememberSaveable { mutableStateOf(suggested.network.joinToString("\n")) }
-    var notify by rememberSaveable { mutableStateOf(suggested.notify) }
-    var deviceInfo by rememberSaveable { mutableStateOf(suggested.deviceInfo) }
-    var sound by rememberSaveable { mutableStateOf(suggested.sound) }
-    var open by rememberSaveable { mutableStateOf(suggested.open) }
-    var clipboard by rememberSaveable { mutableStateOf(suggested.clipboard) }
-    var readNotifications by rememberSaveable {
-        mutableStateOf(suggested.readNotifications || automation.triggers.any { it is Trigger.AppNotification })
+    var granted by rememberSaveable {
+        val reads = automation.triggers.any { it is Trigger.AppNotification }
+        mutableStateOf(if (reads) suggested.granted + Permission.READ_NOTIFICATIONS else suggested.granted)
     }
-    var nowPlaying by rememberSaveable { mutableStateOf(suggested.nowPlaying) }
-    var display by rememberSaveable { mutableStateOf(suggested.display) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun info() = PluginInfo(
@@ -93,7 +88,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     /** Null, with [problem] set, if something in the form is wrong. */
     fun build(): ByteArray? = try {
         val network = hosts.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.toSet()
-        val permissions = Permissions(network, notify, deviceInfo, sound, open, clipboard, readNotifications, nowPlaying, display)
+        val permissions = Permissions(network, granted)
         AutomatonPackage.write(automation, info(), permissions).also { problem = null }
     } catch (e: InvalidPackageException) {
         problem = e.message
@@ -195,14 +190,19 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
                 placeholder = { Text("api.example.com") },
                 modifier = Modifier.fillMaxWidth()
             )
-            SwitchRow("Show notifications", notify) { notify = it }
-            SwitchRow("Read the battery level and network type", deviceInfo) { deviceInfo = it }
-            SwitchRow("Ring an alarm, speak, control media, change the volume and silence the phone", sound) { sound = it }
-            SwitchRow("Open apps and any website", open) { open = it }
-            SwitchRow("Copy text", clipboard) { clipboard = it }
-            SwitchRow("Read the notifications that start it", readNotifications) { readNotifications = it }
-            SwitchRow("See what's playing", nowPlaying) { nowPlaying = it }
-            SwitchRow("Change the screen's brightness and timeout", display) { display = it }
+            @Composable
+            fun PermissionSwitch(label: String, permission: Permission) =
+                SwitchRow(label, permission in granted) { on ->
+                    granted = if (on) granted + permission else granted - permission
+                }
+            PermissionSwitch("Show notifications", Permission.NOTIFY)
+            PermissionSwitch("Read the battery level and network type", Permission.DEVICE_INFO)
+            PermissionSwitch("Ring an alarm, speak, control media, change the volume and silence the phone", Permission.SOUND)
+            PermissionSwitch("Open apps and any website", Permission.OPEN)
+            PermissionSwitch("Copy text", Permission.CLIPBOARD)
+            PermissionSwitch("Read the notifications that start it", Permission.READ_NOTIFICATIONS)
+            PermissionSwitch("See what's playing", Permission.NOW_PLAYING)
+            PermissionSwitch("Change the screen's brightness and timeout", Permission.DISPLAY)
 
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(

@@ -140,7 +140,7 @@ class ActionsTest {
     fun `screen actions call the display functions`() {
         val script = listOf(Action.SetBrightness(null), Action.SetBrightness(30), Action.SetScreenTimeout(60)).toScript()
         assertEquals("setBrightness('auto');\nsetBrightness(30);\nsetScreenTimeout(60);", script)
-        assertEquals(Permissions(display = true), suggestPermissions(script))
+        assertEquals(Permissions(granted = setOf(Permission.DISPLAY)), suggestPermissions(script))
         val screen = listOf(automation(listOf(Action.SetScreenTimeout(60))))
         assertEquals(Access.SYSTEM_SETTINGS, screen.neededAccess(setOf(Access.SYSTEM_SETTINGS)))
     }
@@ -152,7 +152,7 @@ class ActionsTest {
         val quietCode = listOf(automation(listOf(Action.RunCode("setDoNotDisturb(true)", ""))))
         assertEquals(Access.DO_NOT_DISTURB, quietCode.neededAccess(setOf(Access.DO_NOT_DISTURB)))
         assertEquals(
-            Permissions(deviceInfo = true, sound = true),
+            Permissions(granted = setOf(Permission.DEVICE_INFO, Permission.SOUND)),
             suggestPermissions(listOf(Action.Speak("{battery}")).toScript())
         )
     }

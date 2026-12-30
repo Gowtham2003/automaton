@@ -241,7 +241,7 @@ class NotificationTracker {
  * it says with the permission for that, since the user can add this trigger to any plugin.
  */
 fun notificationData(shown: ShownNotification, appName: String, permissions: Permissions?): JSONObject =
-    if (permissions?.readNotifications == false) JSONObject() else JSONObject()
+    if (permissions != null && Permission.READ_NOTIFICATIONS !in permissions) JSONObject() else JSONObject()
         .put("app", appName)
         .put("package", shown.app)
         .put("title", shown.title)

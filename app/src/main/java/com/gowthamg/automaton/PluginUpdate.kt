@@ -1,17 +1,7 @@
 package com.gowthamg.automaton
 
 /** What [newer] allows that this doesn't. */
-fun Permissions.addedIn(newer: Permissions) = Permissions(
-    network = newer.network - network,
-    notify = newer.notify && !notify,
-    deviceInfo = newer.deviceInfo && !deviceInfo,
-    sound = newer.sound && !sound,
-    open = newer.open && !open,
-    clipboard = newer.clipboard && !clipboard,
-    readNotifications = newer.readNotifications && !readNotifications,
-    nowPlaying = newer.nowPlaying && !nowPlaying,
-    display = newer.display && !display
-)
+fun Permissions.addedIn(newer: Permissions) = Permissions(newer.network - network, newer.granted - granted)
 
 /** What updating to [newer] would allow that this plugin can't do now. */
 fun Automation.newPermissions(newer: AutomatonPackage): Permissions {
@@ -56,13 +46,15 @@ fun suggestPermissions(script: String) = Permissions(
     network = Regex("https?://[A-Za-z0-9._-]+").findAll(script).mapNotNull { match ->
         Permissions.hostOf(match.value)?.let { if (match.value.startsWith("http://")) "http://$it" else it }
     }.toSet(),
-    notify = script.calls("notify", "ask", "askText"),
-    deviceInfo = script.calls("getDeviceInfo"),
-    sound = script.calls("alarm", "speak", "mediaControl", "setVolume", "setSoundMode", "setDoNotDisturb"),
-    open = script.calls("openUrl", "openApp"),
-    clipboard = script.calls("copyText"),
-    nowPlaying = script.calls("getNowPlaying"),
-    display = script.calls("setBrightness", "setScreenTimeout")
+    granted = buildSet {
+        if (script.calls("notify", "ask", "askText")) add(Permission.NOTIFY)
+        if (script.calls("getDeviceInfo")) add(Permission.DEVICE_INFO)
+        if (script.calls("alarm", "speak", "mediaControl", "setVolume", "setSoundMode", "setDoNotDisturb")) add(Permission.SOUND)
+        if (script.calls("openUrl", "openApp")) add(Permission.OPEN)
+        if (script.calls("copyText")) add(Permission.CLIPBOARD)
+        if (script.calls("getNowPlaying")) add(Permission.NOW_PLAYING)
+        if (script.calls("setBrightness", "setScreenTimeout")) add(Permission.DISPLAY)
+    }
 )
 
 /** Whether a script calls any of these [functions], as far as can be told without running it. */

@@ -315,8 +315,8 @@ class TriggerLogicTest {
     fun `a script only sees what a notification says if it is allowed to`() {
         val shown = ShownNotification("com.chat", "Priya", "ok")
         assertEquals("Priya", notificationData(shown, "Chat", null).getString("title"))
-        assertEquals("ok", notificationData(shown, "Chat", Permissions(readNotifications = true)).getString("text"))
-        assertEquals(0, notificationData(shown, "Chat", Permissions(notify = true)).length())
+        assertEquals("ok", notificationData(shown, "Chat", Permissions(granted = setOf(Permission.READ_NOTIFICATIONS))).getString("text"))
+        assertEquals(0, notificationData(shown, "Chat", Permissions(granted = setOf(Permission.NOTIFY))).length())
     }
 
     @Test

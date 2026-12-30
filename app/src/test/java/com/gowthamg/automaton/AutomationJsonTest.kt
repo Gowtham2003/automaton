@@ -16,7 +16,7 @@ class AutomationJsonTest {
             Automation(name = "off", triggers = TRIGGER_TYPES.take(1), script = "", enabled = false),
             Automation(
                 name = "imported", triggers = TRIGGER_TYPES, script = "",
-                permissions = Permissions(setOf("example.com", "*.example.org"), notify = true)
+                permissions = Permissions(setOf("example.com", "*.example.org"), granted = setOf(Permission.NOTIFY))
             ),
             Automation(name = "none", triggers = TRIGGER_TYPES, script = "", permissions = Permissions())
         )
