@@ -4,6 +4,17 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 
+/** What powers the phone. [ANY] is also how a kind of power Android doesn't name is read. */
+enum class PlugType(
+    /** Starts [Trigger.Charger]'s name, which scripts see. */
+    val label: String
+) {
+    ANY("Charger"), AC("Wall charger"), USB("USB power"), WIRELESS("Wireless charger"), DOCK("Dock");
+
+    /** In packages and in the script's `context.data`. */
+    val key get() = name.lowercase(Locale.ROOT)
+}
+
 sealed class Trigger {
     /** The script's `context.event`, so changing it can break scripts. */
     abstract val displayName: String
@@ -95,9 +106,21 @@ sealed class Trigger {
         override val typeName    = "Battery level"
     }
 
-    data class Charger(val connected: Boolean) : Trigger() {
-        override val displayName = if (connected) "Charger connected" else "Charger disconnected"
+    data class Charger(val connected: Boolean, val source: PlugType = PlugType.ANY) : Trigger() {
+        override val displayName = "${source.label} ${if (connected) "connected" else "disconnected"}"
         override val typeName    = "Charger"
+    }
+
+    /** Any VPN, as Android doesn't say which app it belongs to. */
+    data class Vpn(val connected: Boolean) : Trigger() {
+        override val displayName = if (connected) "VPN connected" else "VPN disconnected"
+        override val typeName    = "VPN"
+    }
+
+    /** Any accessory plugged into the phone's USB port. Android doesn't report plain keyboards and mice. */
+    data class UsbDevice(val connected: Boolean) : Trigger() {
+        override val displayName = if (connected) "USB device connected" else "USB device disconnected"
+        override val typeName    = "USB device"
     }
 
     data class Screen(val state: ScreenState) : Trigger() {
@@ -172,6 +195,8 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.Charger(connected = true),
     Trigger.Screen(ScreenState.ON),
     Trigger.Headphones(connected = true),
+    Trigger.Vpn(connected = true),
+    Trigger.UsbDevice(connected = true),
     Trigger.Bluetooth("", "", connected = true),
     Trigger.Nfc("", ""),
     Trigger.AppNotification("", "")

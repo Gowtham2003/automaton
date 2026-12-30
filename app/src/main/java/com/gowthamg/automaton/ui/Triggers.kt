@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.ScreenState
 import com.gowthamg.automaton.TRIGGER_TYPES
+import com.gowthamg.automaton.PlugType
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.ui.theme.LocalTriggerPalette
 import com.gowthamg.automaton.ui.theme.TriggerColors
@@ -41,6 +42,8 @@ private val Trigger.icon: ImageVector
         is Trigger.BatteryLevel -> AutomatonIcons.Battery
         is Trigger.Charger -> AutomatonIcons.Plug
         is Trigger.Headphones -> AutomatonIcons.Headphones
+        is Trigger.Vpn -> AutomatonIcons.Key
+        is Trigger.UsbDevice -> AutomatonIcons.Usb
         is Trigger.Screen -> AutomatonIcons.Screen
         is Trigger.Bluetooth -> AutomatonIcons.Bluetooth
         is Trigger.Nfc -> AutomatonIcons.Nfc
@@ -61,6 +64,8 @@ internal val Trigger.colors: TriggerColors
             is Trigger.BatteryLevel -> it.battery
             is Trigger.Charger -> it.charger
             is Trigger.Headphones -> it.headphones
+            is Trigger.Vpn -> it.vpn
+            is Trigger.UsbDevice -> it.usb
             is Trigger.Screen -> it.screen
             is Trigger.Bluetooth -> it.bluetooth
             is Trigger.Nfc -> it.nfc
@@ -107,7 +112,7 @@ private val Trigger.group: TriggerGroup
     get() = when (this) {
         is Trigger.DailyTime, is Trigger.Sun, is Trigger.Interval -> TriggerGroup.TIME
         is Trigger.Manual, is Trigger.Share, is Trigger.Nfc -> TriggerGroup.YOU
-        is Trigger.NetworkChange, is Trigger.Wifi, is Trigger.Headphones, is Trigger.Bluetooth -> TriggerGroup.CONNECTIONS
+        is Trigger.NetworkChange, is Trigger.Wifi, is Trigger.Vpn, is Trigger.UsbDevice, is Trigger.Headphones, is Trigger.Bluetooth -> TriggerGroup.CONNECTIONS
         is Trigger.PhoneStart, is Trigger.BatteryLevel, is Trigger.Charger, is Trigger.Screen,
         is Trigger.AppNotification -> TriggerGroup.PHONE
     }
@@ -123,8 +128,10 @@ private val Trigger.typeDescription: String
         is Trigger.Interval -> "From every 15 minutes to every 12 hours"
         is Trigger.PhoneStart -> "After it was turned on or restarted"
         is Trigger.BatteryLevel -> "Goes below or above a percentage"
-        is Trigger.Charger -> "Connects or disconnects"
+        is Trigger.Charger -> "Connects or disconnects, any or one kind"
         is Trigger.Headphones -> "Wired, USB or Bluetooth"
+        is Trigger.Vpn -> "Any VPN connects or disconnects"
+        is Trigger.UsbDevice -> "Such as a drive or an adapter"
         is Trigger.Screen -> "Turns on or off, or you unlock the phone"
         is Trigger.Bluetooth -> "Such as your car, watch or speaker"
         is Trigger.Nfc -> "You hold the phone to a tag"
@@ -179,12 +186,20 @@ internal fun Trigger.sentence(): String = when (this) {
     is Trigger.Sun -> (if (offset == 0) "At $time" else displayName) + if (hasLocation) "" else " (no location yet)"
     is Trigger.PhoneStart -> "When the phone starts"
     is Trigger.BatteryLevel -> "When the battery is ${condition.label} $threshold%"
-    is Trigger.Charger -> if (connected) "When the charger is connected" else "When the charger is disconnected"
+    is Trigger.Charger -> when (source) {
+        PlugType.ANY -> if (connected) "When the charger is connected" else "When the charger is disconnected"
+        PlugType.AC -> if (connected) "When a wall charger is connected" else "When a wall charger is disconnected"
+        PlugType.USB -> if (connected) "When a USB port starts powering the phone" else "When a USB port stops powering the phone"
+        PlugType.WIRELESS -> if (connected) "When put on a wireless charger" else "When taken off a wireless charger"
+        PlugType.DOCK -> if (connected) "When put on a charging dock" else "When taken off a charging dock"
+    }
     is Trigger.Screen -> when (state) {
         ScreenState.ON -> "When the screen turns on"
         ScreenState.OFF -> "When the screen turns off"
         ScreenState.UNLOCKED -> "When the phone is unlocked"
     }
+    is Trigger.UsbDevice -> if (connected) "When a USB device is plugged in" else "When a USB device is unplugged"
+    is Trigger.Vpn -> if (connected) "When a VPN connects" else "When the VPN disconnects"
     is Trigger.Headphones -> if (connected) "When headphones are connected" else "When headphones are disconnected"
     is Trigger.Bluetooth -> if (connected) "When connected to $device" else "When disconnected from $device"
     is Trigger.Nfc -> when {

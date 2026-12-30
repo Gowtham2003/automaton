@@ -156,8 +156,13 @@ object AutomationJson {
                                                .put("condition", condition.name)
         is Trigger.Charger      -> JSONObject().put("type", "Charger")
                                                .put("connected", connected)
+                                               .apply { if (source != PlugType.ANY) put("source", source.name) }
         is Trigger.Screen       -> JSONObject().put("type", "Screen")
                                                .put("state", state.name)
+        is Trigger.UsbDevice    -> JSONObject().put("type", "UsbDevice")
+                                               .put("connected", connected)
+        is Trigger.Vpn          -> JSONObject().put("type", "Vpn")
+                                               .put("connected", connected)
         is Trigger.Headphones   -> JSONObject().put("type", "Headphones")
                                                .put("connected", connected)
         is Trigger.Bluetooth    -> JSONObject().put("type", "Bluetooth")
@@ -234,8 +239,11 @@ object AutomationJson {
             condition = runCatching { BatteryCondition.valueOf(getString("condition")) }
                             .getOrDefault(BatteryCondition.BELOW)
         )
-        "Charger"       -> Trigger.Charger(getBoolean("connected"))
+        "Charger"       -> PlugType.entries.firstOrNull { it.name == optString("source", PlugType.ANY.name) }
+                            ?.let { Trigger.Charger(getBoolean("connected"), it) }
         "Screen"        -> ScreenState.entries.firstOrNull { it.name == getString("state") }?.let { Trigger.Screen(it) }
+        "UsbDevice"     -> Trigger.UsbDevice(getBoolean("connected"))
+        "Vpn"           -> Trigger.Vpn(getBoolean("connected"))
         "Headphones"    -> Trigger.Headphones(getBoolean("connected"))
         "Bluetooth"     -> Trigger.Bluetooth(getString("address"), getString("name"), getBoolean("connected"))
         "Nfc"           -> Trigger.Nfc(getString("tagId"), getString("name"))

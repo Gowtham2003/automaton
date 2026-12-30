@@ -242,7 +242,9 @@ private val CONTEXT_VALUES = listOf(
             "• Repeat: minutes\n" +
             "• Sunrise or sunset: event (\"sunrise\" or \"sunset\"), offset (minutes, negative for before), hour and minute (of the sunrise or sunset)\n" +
             "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +
-            "• Charger: connected, level\n" +
+            "• Charger: connected, level, source (\"ac\", \"usb\", \"wireless\" or \"dock\")\n" +
+            "• VPN: connected\n" +
+            "• USB device: connected, name (of the device, or empty), vendorId, productId\n" +
             "• Headphones: connected\n" +
             "• Bluetooth: name (of the device you chose, empty for any device), connected\n" +
             "• NFC tag: tag (the name you gave it)\n" +

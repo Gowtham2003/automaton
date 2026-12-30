@@ -125,8 +125,29 @@ class EdgeDetector {
     fun remove(id: String) { met.remove(id) }
 }
 
+/** The triggers to fire when the power source goes from [old] to [new], each null while unplugged. */
+fun chargerTriggers(old: PlugType?, new: PlugType?): List<Trigger.Charger> {
+    fun powers(current: PlugType?, source: PlugType) =
+        current != null && (source == PlugType.ANY || source == current)
+    return PlugType.entries.filter { powers(old, it) != powers(new, it) }.map { Trigger.Charger(powers(new, it), it) }
+}
+
+/**
+ * Which of the [fired] charger triggers a routine with these triggers runs for: at most one for connecting and one
+ * for disconnecting, the one that names a source if it has that too.
+ */
+fun List<Trigger>.runsFor(fired: List<Trigger.Charger>): List<Trigger.Charger> =
+    fired.filter { it in this }.groupBy { it.connected }.values.map { it.last() }
+
+/** The script's `source`: what [trigger] is about, or null if Android doesn't say which kind it is. */
+fun sourceKey(trigger: Trigger.Charger, old: PlugType?, new: PlugType?): String? =
+    (if (trigger.connected) new else old)?.takeIf { it != PlugType.ANY }?.key
+
 /** Reports a value only when it differs from the previous one. */
-class ChangeDetector<T>(private var last: T) {
+class ChangeDetector<T>(last: T) {
+    var last = last
+        private set
+
     fun update(value: T): Boolean {
         if (value == last) return false
         last = value

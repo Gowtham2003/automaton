@@ -12,6 +12,8 @@ internal class TriggerSources(host: TriggerHost, find: suspend (id: String) -> A
     /** Synced in this order. */
     private val sources = listOf(
         NetworkSource(host),
+        VpnSource(host),
+        UsbSource(host),
         wifi,
         alarms,
         power,

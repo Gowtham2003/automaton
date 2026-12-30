@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.triggers
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,9 +10,13 @@ import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.ChangeDetector
 import com.gowthamg.automaton.EdgeDetector
 import com.gowthamg.automaton.LOAD_WAKE_MS
+import com.gowthamg.automaton.PlugType
 import com.gowthamg.automaton.Trigger
+import com.gowthamg.automaton.chargerTriggers
 import com.gowthamg.automaton.isMet
 import com.gowthamg.automaton.launchAwake
+import com.gowthamg.automaton.runsFor
+import com.gowthamg.automaton.sourceKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -32,7 +37,18 @@ private fun Intent.batteryLevel(): Int? {
 }
 
 /** Any power source counts, even if the battery is full and not charging. */
-private fun Intent.isPluggedIn() = getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+private fun Intent.isPluggedIn() = plugType() != null
+
+/** Null while unplugged. */
+@SuppressLint("InlinedApi") // Older versions never report a dock
+private fun Intent.plugType(): PlugType? = when (getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
+    0 -> null
+    BatteryManager.BATTERY_PLUGGED_AC -> PlugType.AC
+    BatteryManager.BATTERY_PLUGGED_USB -> PlugType.USB
+    BatteryManager.BATTERY_PLUGGED_WIRELESS -> PlugType.WIRELESS
+    BatteryManager.BATTERY_PLUGGED_DOCK -> PlugType.DOCK
+    else -> PlugType.ANY
+}
 
 /** Battery level and charger triggers, which share one broadcast. */
 internal class PowerSource(private val host: TriggerHost) : TriggerSource {
@@ -42,8 +58,8 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
     private var batteryReceiverRegistered = false
 
     // Charger: null while no enabled automation needs it
-    private var chargerChanges: ChangeDetector<Boolean>? = null
-    private var latestPluggedIn = false
+    private var chargerChanges: ChangeDetector<PlugType?>? = null
+    private var latestPlug: PlugType? = null
     private var chargerSettleJob: Job? = null
 
     override fun sync() {
@@ -60,8 +76,8 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
         val needed = host.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Charger } }
         if (needed && chargerChanges == null) {
             // Registering the receiver reports the current state straight away; that isn't a change
-            latestPluggedIn = context.isPluggedInNow()
-            chargerChanges = ChangeDetector(latestPluggedIn)
+            latestPlug = context.batteryStatus()?.plugType()
+            chargerChanges = ChangeDetector(latestPlug)
         } else if (!needed) {
             chargerSettleJob?.cancel()
             chargerChanges = null
@@ -79,7 +95,7 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             intent.batteryLevel()?.let { checkBatteryTriggers(it) }
-            if (chargerChanges != null) onPluggedIn(intent.isPluggedIn())
+            if (chargerChanges != null) onPlug(intent.plugType())
         }
     }
 
@@ -124,17 +140,24 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
     }
 
     /** Waits for the connection to settle, since a loose plug or fast charging can drop it briefly. */
-    private fun onPluggedIn(pluggedIn: Boolean) {
-        if (pluggedIn == latestPluggedIn) return
-        latestPluggedIn = pluggedIn
+    private fun onPlug(plug: PlugType?) {
+        if (plug == latestPlug) return
+        latestPlug = plug
         chargerSettleJob?.cancel()
         chargerSettleJob = host.launchAwake(CHARGER_SETTLE_MS + LOAD_WAKE_MS) {
             delay(CHARGER_SETTLE_MS)
-            if (chargerChanges?.update(pluggedIn) == true) {
-                host.fireAll(
-                    Trigger.Charger(pluggedIn),
-                    JSONObject().put("connected", pluggedIn).put("level", context.currentBatteryLevel())
-                )
+            val changes = chargerChanges ?: return@launchAwake
+            val old = changes.last
+            if (!changes.update(plug)) return@launchAwake
+            val fired = chargerTriggers(old, plug)
+            host.automations.filter { it.enabled }.forEach { automation ->
+                automation.triggers.runsFor(fired).forEach { trigger ->
+                    val data = JSONObject()
+                        .put("connected", trigger.connected)
+                        .put("level", context.currentBatteryLevel())
+                        .putOpt("source", sourceKey(trigger, old, plug))
+                    host.fire(automation, trigger.displayName, data, null)
+                }
             }
         }
     }

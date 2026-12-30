@@ -76,6 +76,7 @@ import com.gowthamg.automaton.Idea
 import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.SettingType
 import com.gowthamg.automaton.ScreenState
+import com.gowthamg.automaton.PlugType
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.cleaned
 import com.gowthamg.automaton.nextIntervalOccurrence
@@ -528,6 +529,20 @@ private fun TriggerEditor(
             is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.value = it }
             is Trigger.Charger -> ChargerField(trigger) { draft.value = it }
             is Trigger.Screen -> ScreenFields(trigger) { draft.value = it }
+            is Trigger.UsbDevice -> {
+                ConnectedChips(trigger.connected) { draft.value = Trigger.UsbDevice(it) }
+                SecondaryText(
+                    "Drives, adapters and other accessories plugged into the phone. " +
+                        "Android doesn't report plain keyboards and mice, and a charger or computer isn't one."
+                )
+            }
+            is Trigger.Vpn -> {
+                ConnectedChips(trigger.connected) { draft.value = Trigger.Vpn(it) }
+                SecondaryText(
+                    if (Build.VERSION.SDK_INT >= 31) "Any VPN app counts. Android doesn't say which one it is."
+                    else "Any VPN app counts, unless it is set to leave Automaton out."
+                )
+            }
             is Trigger.Headphones -> {
                 ConnectedChips(trigger.connected) { draft.value = Trigger.Headphones(it) }
                 SecondaryText("Wired, USB or Bluetooth. Bluetooth speakers and cars count too; to choose one device, use Bluetooth device.")
@@ -653,9 +668,39 @@ private fun ScreenFields(trigger: Trigger.Screen, onChange: (Trigger.Screen) -> 
     SecondaryText("It isn't started again while an earlier run is still going.")
 }
 
+private val PlugType.chipLabel
+    get() = when (this) {
+        PlugType.ANY -> "Any"
+        PlugType.AC -> "Wall charger"
+        PlugType.USB -> "USB port"
+        PlugType.WIRELESS -> "Wireless"
+        PlugType.DOCK -> "Dock"
+    }
+
 @Composable
 private fun ChargerField(trigger: Trigger.Charger, onChange: (Trigger.Charger) -> Unit) {
-    ConnectedChips(trigger.connected) { onChange(Trigger.Charger(it)) }
+    ConnectedChips(trigger.connected) { onChange(trigger.copy(connected = it)) }
+    SecondaryText("Power from")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Older versions of Android never report a dock, but a plugin may ask for one
+        PlugType.entries
+            .filter { it != PlugType.DOCK || Build.VERSION.SDK_INT >= 33 || trigger.source == it }
+            .forEach { source ->
+                FilterChip(
+                    selected = trigger.source == source,
+                    onClick = { onChange(trigger.copy(source = source)) },
+                    label = { Text(source.chipLabel) }
+                )
+            }
+    }
+    when (trigger.source) {
+        PlugType.USB -> SecondaryText("A computer, or anything else with a USB port that gives power.")
+        PlugType.DOCK -> SecondaryText(
+            if (Build.VERSION.SDK_INT >= 33) "Only docks that charge the phone and say they are one."
+            else "This phone's version of Android can't tell a dock apart, so this never fires."
+        )
+        else -> {}
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

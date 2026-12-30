@@ -255,7 +255,10 @@ class AutomatonPackage(
                 .put("condition", trigger.condition.label)
                 .put("threshold", trigger.threshold)
             is Trigger.Charger -> JSONObject().put("type", "charger").put("connected", trigger.connected)
+                .apply { if (trigger.source != PlugType.ANY) put("source", trigger.source.key) }
             is Trigger.Screen -> JSONObject().put("type", "screen").put("state", trigger.state.name.lowercase(Locale.ROOT))
+            is Trigger.UsbDevice -> JSONObject().put("type", "usb").put("connected", trigger.connected)
+            is Trigger.Vpn -> JSONObject().put("type", "vpn").put("connected", trigger.connected)
             is Trigger.Headphones -> JSONObject().put("type", "headphones").put("connected", trigger.connected)
             // Without the device, which means nothing on another phone
             is Trigger.Bluetooth -> JSONObject().put("type", "bluetooth").put("connected", trigger.connected)
@@ -289,13 +292,23 @@ class AutomatonPackage(
             }
             "battery" ->
                 Trigger.BatteryLevel(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
-            "charger" -> Trigger.Charger(json.requireBoolean("connected"))
+            "charger" -> {
+                val source = if (json.has("source")) json.requireString("source") else PlugType.ANY.key
+                Trigger.Charger(
+                    json.requireBoolean("connected"),
+                    requireNotNull(PlugType.entries.firstOrNull { it.key == source }) {
+                        "Unknown power source: $source. Use any, ac, usb, wireless or dock"
+                    }
+                )
+            }
             "screen" -> {
                 val state = json.requireString("state")
                 Trigger.Screen(requireNotNull(ScreenState.entries.firstOrNull { it.name.lowercase(Locale.ROOT) == state }) {
                     "Unknown screen state: $state. Use on, off or unlocked"
                 })
             }
+            "usb" -> Trigger.UsbDevice(json.requireBoolean("connected"))
+            "vpn" -> Trigger.Vpn(json.requireBoolean("connected"))
             "headphones" -> Trigger.Headphones(json.requireBoolean("connected"))
             "bluetooth" -> Trigger.Bluetooth("", "", json.requireBoolean("connected"))
             "nfc" -> Trigger.Nfc("", "")

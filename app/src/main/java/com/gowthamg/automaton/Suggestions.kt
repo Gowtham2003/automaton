@@ -81,6 +81,8 @@ private fun Action.undone(): Action? = when (this) {
 /** For a time of day this is only a guess that the user should confirm. */
 private fun Trigger.opposite(): Trigger? = when (this) {
     is Trigger.Charger -> copy(connected = !connected)
+    is Trigger.UsbDevice -> copy(connected = !connected)
+    is Trigger.Vpn -> copy(connected = !connected)
     is Trigger.Headphones -> copy(connected = !connected)
     // Turning off is also the closest there is to locking the phone
     is Trigger.Screen -> copy(state = if (state == ScreenState.OFF) ScreenState.ON else ScreenState.OFF)
