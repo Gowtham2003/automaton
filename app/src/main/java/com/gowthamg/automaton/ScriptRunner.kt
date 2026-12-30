@@ -281,6 +281,7 @@ internal class ScriptRunner(
     async function getDeviceInfo()   { return __call('getDeviceInfo', {}); }
     async function sleep(ms)         { return __call('sleep', { ms }); }
     async function speak(text)       { return __call('speak', { text: String(text) }); }
+    async function setWallpaper(url, screen = 'both') { return __call('setWallpaper', { url: String(url), screen: String(screen) }); }
     async function ask(question, buttons = ['Yes', 'No'], text = '') {
         const r = await __call('ask', { question: String(question), buttons: [].concat(buttons).map(String), text: String(text) });
         return r.answer ?? null;

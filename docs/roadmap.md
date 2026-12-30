@@ -21,6 +21,7 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - "Share to Automaton": the sheet in light theme, and refusing text that is too long. The rest works on Android 13 (MIUI 14).
 - `alarm()`, `openUrl()`, `openApp()`, `copyText()`, `setVolume()`, `torch()`, `speak()` and `showOnWidget()` on a real phone. They work on an Android 17 emulator. On Xiaomi, check opening apps from the background, which MIUI has its own permission for.
 - `alarm()`: vibration, and stopping it from a locked screen.
+- `setWallpaper()` on a real phone, particularly the lock screen on MIUI, which older versions are reported to leave unchanged without an error. It works on an emulator.
 - `setSoundMode()` and `setDoNotDisturb()` on a real phone, particularly MIUI, which has its own silent mode. They work on an Android 17 emulator.
 - `setVolume()` while Do Not Disturb is on.
 - Phone start trigger on a real phone, particularly MIUI, which may need its "Autostart" permission for Automaton. It works on an Android 17 emulator, where Quiet nights also caught up with a time missed while the phone was off.

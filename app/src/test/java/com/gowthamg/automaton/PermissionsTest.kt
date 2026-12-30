@@ -220,6 +220,7 @@ class PermissionsTest {
                 PermissionSummary("Open apps and any website", true),
                 PermissionSummary("Replace the text you last copied"),
                 PermissionSummary("Change the screen's brightness and how long it stays on"),
+                PermissionSummary("Replace your wallpaper"),
                 PermissionSummary("Read the notifications that start it, and send them to the places above", true),
                 PermissionSummary("See what's playing, and send it to the places above", true)
             ),

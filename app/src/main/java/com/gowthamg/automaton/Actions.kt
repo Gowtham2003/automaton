@@ -32,6 +32,8 @@ sealed class Action {
     data class OpenApp(val app: String) : Action()
     data class OpenLink(val url: String) : Action()
     data class CopyText(val text: String) : Action()
+    /** [url] is the address of an image. */
+    data class SetWallpaper(val url: String, val screen: WallpaperScreen) : Action()
     data class Wait(val seconds: Int) : Action()
 
     /** Starts another routine. [routine] is its ID, empty until one is chosen. */
@@ -76,6 +78,9 @@ enum class Placeholder(val label: String, internal val code: String) {
     }
 }
 
+/** The names are what `setWallpaper` takes, in capitals. */
+enum class WallpaperScreen { BOTH, HOME, LOCK }
+
 /** In seconds. */
 val WAITS = listOf(5, 10, 30, 60, 120, 180)
 
@@ -112,6 +117,13 @@ fun Action.problem(routines: Set<String>? = null): String? = when (this) {
         else -> null
     }
     is Action.RunCode -> "Write some code".takeIf { code.isBlank() }
+    is Action.SetWallpaper -> when {
+        url.isBlank() -> "Enter an image link"
+        startsWithPlaceholder(url) -> null
+        runCatching { linkScheme(withScheme(url)) }.getOrNull() !in setOf("http", "https") ->
+            "Use a link that starts with http:// or https://"
+        else -> null
+    }
     is Action.ShowOnWidget, is Action.SetSound, is Action.DoNotDisturb, is Action.SetVolume, is Action.Torch,
     is Action.Vibrate, is Action.ControlMedia, is Action.Wait, is Action.SetBrightness,
     is Action.SetScreenTimeout -> null
@@ -130,6 +142,8 @@ fun List<Action>.problem(): String? = when {
 fun List<Action>.cleaned(): List<Action> = map { action ->
     if (action is Action.OpenLink && action.url.isNotBlank() && !startsWithPlaceholder(action.url)) {
         Action.OpenLink(withScheme(action.url))
+    } else if (action is Action.SetWallpaper && action.url.isNotBlank() && !startsWithPlaceholder(action.url)) {
+        action.copy(url = withScheme(action.url))
     } else action
 }
 
@@ -172,6 +186,8 @@ private fun Action.toCode(): Code {
         is Action.OpenApp -> "openApp(${quoted(app)});"
         is Action.OpenLink -> "openUrl(${text(url, isLink = true)});"
         is Action.CopyText -> "copyText(${text(text)});"
+        is Action.SetWallpaper ->
+            "await setWallpaper(${text(url, isLink = true)}, '${screen.name.lowercase()}');"
         is Action.Wait -> "await sleep(${seconds * 1000});"
         is Action.RunRoutine -> "runRoutine(${quoted(routine)});"
         // In a block, so that its names can't clash with those of other actions. The last line can be a comment.
@@ -238,6 +254,7 @@ object ActionJson {
         is Action.OpenApp -> typed("openApp").put("app", action.app)
         is Action.OpenLink -> typed("openLink").put("url", action.url)
         is Action.CopyText -> typed("copyText").put("text", action.text)
+        is Action.SetWallpaper -> typed("setWallpaper").put("url", action.url).put("screen", action.screen.name)
         is Action.Wait -> typed("wait").put("seconds", action.seconds)
         is Action.RunRoutine -> typed("runRoutine").put("routine", action.routine)
         is Action.RunCode -> typed("runCode").put("code", action.code).put("description", action.description)
@@ -265,6 +282,8 @@ object ActionJson {
         "openApp" -> Action.OpenApp(json.getString("app"))
         "openLink" -> Action.OpenLink(json.getString("url"))
         "copyText" -> Action.CopyText(json.getString("text"))
+        "setWallpaper" ->
+            Action.SetWallpaper(json.getString("url"), WallpaperScreen.valueOf(json.getString("screen")))
         "wait" -> Action.Wait(json.requireInt("seconds", 1..MAX_WAIT_SECONDS))
         "runRoutine" -> Action.RunRoutine(json.getString("routine"))
         "runCode" -> Action.RunCode(json.getString("code"), json.getString("description"))

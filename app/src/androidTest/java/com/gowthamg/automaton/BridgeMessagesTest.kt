@@ -18,6 +18,7 @@ class BridgeMessagesTest {
         "getDeviceInfo" to emptyList(),  // takes no arguments
         "sleep" to listOf("{}", "{ms: 'soon'}", "{ms: []}"),
         "speak" to listOf("{}"),
+        "setWallpaper" to listOf("{}", "{url: 'u'}", "{screen: 'both'}", "{url: 'u', screen: 'top'}"),
         "ask" to listOf(
             "{}", "{buttons: ['a'], text: ''}", "{question: 'q', text: ''}",
             "{question: 'q', buttons: 'a', text: ''}", "{question: 'q', buttons: [], text: ''}",
@@ -50,7 +51,7 @@ class BridgeMessagesTest {
     )
 
     /** Their failure fails the run even if the script doesn't look at the result. */
-    private val failsRun = setOf("speak", "ask", "askText", "storageSet")
+    private val failsRun = setOf("speak", "ask", "askText", "storageSet", "setWallpaper")
 
     @Test
     fun everyMethodIsListed() {

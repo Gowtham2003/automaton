@@ -27,6 +27,7 @@ enum class Permission(
     CLIPBOARD("clipboard", "Replace the text you last copied"),
     /** The screen's brightness and timeout. */
     DISPLAY("display", "Change the screen's brightness and how long it stays on"),
+    WALLPAPER("wallpaper", "Replace your wallpaper"),
     /** What the notification that started the script says. */
     READ_NOTIFICATIONS(
         "readNotifications", "Read the notifications that start it",
@@ -104,7 +105,7 @@ data class Permissions(
         }
     }
 
-    fun requireHost(url: URL) {
+    fun requireHost(url: URL, function: String = "fetch()") {
         // The HTTP client parses the URL again and may read these differently from java.net.URL,
         // which would let a URL pass the check for one host and connect to another
         if (url.userInfo != null || '\\' in url.toString()) {
@@ -115,7 +116,7 @@ data class Permissions(
         val allowed = network.filter { secure || it.startsWith(HTTP) }.map { it.removePrefix(HTTP) }
         if (!matches(host, allowed)) {
             val entry = if (secure) host else HTTP + host
-            throw PermissionDeniedException("fetch() to $entry needs \"$entry\" in the \"network\" permission")
+            throw PermissionDeniedException("$function to $entry needs \"$entry\" in the \"network\" permission")
         }
     }
 

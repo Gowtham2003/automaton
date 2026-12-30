@@ -10,6 +10,12 @@ class Idea(
 
 val IDEAS = listOf(
     Idea("Silence at night", Trigger.DailyTime(22, 0), listOf(Action.DoNotDisturb(true))),
+    Idea(
+        "A new wallpaper every morning",
+        Trigger.DailyTime(7, 0),
+        // A random photo each time, without an account. It redirects to fastly.picsum.photos.
+        listOf(Action.SetWallpaper("https://picsum.photos/1080/2400", WallpaperScreen.BOTH))
+    ),
     Idea("Read messages aloud", Trigger.AppNotification("", ""), listOf(Action.Speak("{title} says: {text}"))),
     Idea(
         "Unplug reminder",

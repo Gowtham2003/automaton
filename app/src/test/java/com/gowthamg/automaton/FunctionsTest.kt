@@ -65,6 +65,7 @@ class FunctionsTest {
         "setBrightness" to Gate.Needs(Permission.DISPLAY),
         "setScreenTimeout" to Gate.Needs(Permission.DISPLAY),
         "getNowPlaying" to Gate.Needs(Permission.NOW_PLAYING),
+        "setWallpaper" to Gate.Needs(Permission.WALLPAPER),
         "fetch" to Gate.ByAddress,
         "runRoutine" to Gate.OwnScriptsOnly
     )
@@ -94,6 +95,7 @@ class FunctionsTest {
         "setBrightness" to mapOf("value" to "auto"),
         "setScreenTimeout" to mapOf("seconds" to 30),
         "getNowPlaying" to emptyMap(),
+        "setWallpaper" to mapOf("url" to "https://example.com/a.jpg", "screen" to "both"),
         "fetch" to mapOf("url" to "https://example.com", "opts" to JSONObject()),
         "runRoutine" to mapOf("routine" to "r")
     )
@@ -113,7 +115,7 @@ class FunctionsTest {
 
     @Test fun onlyTheseFailTheRun() {
         assertEquals(
-            setOf("speak", "ask", "askText", "storageSet", "getNowPlaying"),
+            setOf("speak", "ask", "askText", "storageSet", "getNowPlaying", "setWallpaper"),
             SCRIPT_FUNCTIONS.filter { it is Call && it.failsRun }.map { it.name }.toSet()
         )
     }
@@ -129,6 +131,17 @@ class FunctionsTest {
             ),
             SCRIPT_FUNCTIONS.mapNotNull { f -> f.access?.let { f.name to it } }.toMap()
         )
+    }
+
+    @Test fun wallpaperScreensAreChecked() {
+        val recorder = Recorder()
+        val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
+        fun set(screen: String) = runBlocking {
+            dispatcher.call(runOn(recorder.phone), "setWallpaper", JSONObject().put("url", "u").put("screen", screen))
+        }
+        set("lock")
+        assertThrows(IllegalArgumentException::class.java) { set("top") }
+        assertEquals(listOf("setWallpaper|u|LOCK|null"), recorder.reached.map { it.removeSuffix("|") })
     }
 
     @Test fun namesAreUnique() {
@@ -168,7 +181,7 @@ class FunctionsTest {
         )
         val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
         val gated = SCRIPT_FUNCTIONS.filter { it.gate is Gate.Needs || it.gate == Gate.OwnScriptsOnly }
-        assertEquals(17, gated.size)
+        assertEquals(18, gated.size)
         gated.forEach { function ->
             assertThrows(function.name, PermissionDeniedException::class.java) {
                 if (function is Command) dispatcher.command(run, function.name, argumentsOf(function.name))

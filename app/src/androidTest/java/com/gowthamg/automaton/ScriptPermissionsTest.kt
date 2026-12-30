@@ -24,6 +24,7 @@ class ScriptPermissionsTest {
     private val noSound = without(Permission.SOUND)
     private val noOpen = without(Permission.OPEN)
     private val noDisplay = without(Permission.DISPLAY)
+    private val noWallpaper = without(Permission.WALLPAPER)
 
     private val gated = mapOf(
         "fetch" to Gated(
@@ -34,6 +35,9 @@ class ScriptPermissionsTest {
         "getDeviceInfo" to Gated("await getDeviceInfo()", needs("getDeviceInfo", "deviceInfo"), without(Permission.DEVICE_INFO)),
         "getNowPlaying" to Gated(
             "await getNowPlaying()", needs("getNowPlaying", "nowPlaying"), without(Permission.NOW_PLAYING)
+        ),
+        "setWallpaper" to Gated(
+            "await setWallpaper('https://example.invalid/a.jpg')", needs("setWallpaper", "wallpaper"), noWallpaper
         ),
         "mediaControl" to Gated("mediaControl('none')", needs("mediaControl", "sound"), noSound),
         "speak" to Gated("await speak('')", needs("speak", "sound"), noSound),

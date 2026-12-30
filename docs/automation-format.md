@@ -142,13 +142,14 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 
 | Key | Value | Allows |
 |---|---|---|
-| `network` | list of hosts, or `"setting:<key>"` | `fetch` to those hosts |
+| `network` | list of hosts, or `"setting:<key>"` | `fetch` and `setWallpaper` downloads from those hosts |
 | `notify` | `true` | `notify()`, `ask()` and `askText()` |
 | `deviceInfo` | `true` | `getDeviceInfo()` |
 | `sound` | `true` | `alarm()`, `speak()`, `mediaControl()`, `setVolume()`, `setSoundMode()` and `setDoNotDisturb()` |
 | `open` | `true` | `openUrl()` and `openApp()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
 | `clipboard` | `true` | `copyText()` |
 | `display` | `true` | `setBrightness()` and `setScreenTimeout()`. The user also has to let Automaton modify system settings |
+| `wallpaper` | `true` | `setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
 | `readNotifications` | `true` | What the notification that started the script says, in `context.data`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, `context.data` is empty |
 | `nowPlaying` | `true` | `getNowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
 
@@ -176,6 +177,7 @@ These apply to every script, including ones written in the app. Using a function
 - `alarm()`: 3 a run.
 - `openUrl()` and `openApp()`: 3 a run between them.
 - `runRoutine()`: 10 a run.
+- `setWallpaper()`: 3 a run, each image at most 20 MB.
 - `toast()`: 50 a run, each cut to 500 characters.
 - `fetch()`: 500 a run, 6 at once. The others wait their turn.
 - The texts of `notify()`, `alarm()`, `ask()` and `askText()` are cut to 5,000 characters.

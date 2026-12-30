@@ -59,6 +59,7 @@ import com.gowthamg.automaton.VolumeType
 import com.gowthamg.automaton.WAITS
 import com.gowthamg.automaton.calls
 import com.gowthamg.automaton.script.functionsNeeding
+import com.gowthamg.automaton.WallpaperScreen
 import com.gowthamg.automaton.cleaned
 import com.gowthamg.automaton.problem
 import com.gowthamg.automaton.toScript
@@ -84,6 +85,7 @@ private val ACTION_GROUPS = listOf(
         ActionType("Torch", "Turn it on or off", Action.Torch(true)),
         ActionType("Set brightness", "A level, or automatic", Action.SetBrightness(50)),
         ActionType("Set screen timeout", "How long the screen stays on", Action.SetScreenTimeout(60)),
+        ActionType("Set wallpaper", "A picture from a link", Action.SetWallpaper("", WallpaperScreen.BOTH)),
         ActionType("Vibrate", "Once, for half a second", Action.Vibrate)
     ),
     "Open or copy" to listOf(
@@ -136,6 +138,7 @@ private val Action.icon: ImageVector
         is Action.Vibrate -> AutomatonIcons.Vibrate
         is Action.OpenApp -> AutomatonIcons.Open
         is Action.OpenLink -> AutomatonIcons.Link
+        is Action.SetWallpaper -> AutomatonIcons.Picture
         is Action.CopyText -> AutomatonIcons.Copy
         is Action.Wait -> AutomatonIcons.Hourglass
         is Action.RunCode -> AutomatonIcons.Code
@@ -191,6 +194,11 @@ private fun Action.sentence(): String = when (this) {
     }
     is Action.OpenApp -> "Open ${appName(app)}"
     is Action.OpenLink -> "Open $url"
+    is Action.SetWallpaper -> when (screen) {
+        WallpaperScreen.BOTH -> "Set the wallpaper"
+        WallpaperScreen.HOME -> "Set the home screen wallpaper"
+        WallpaperScreen.LOCK -> "Set the lock screen wallpaper"
+    }
     is Action.CopyText -> "Copy “$text”"
     is Action.Wait -> "Wait ${duration(seconds)}"
     is Action.RunCode -> description.trim().ifEmpty { typeName }
@@ -526,6 +534,11 @@ private fun ActionFields(action: Action, placeholders: List<Placeholder>, onChan
             ActionTextField("Link", action.url, placeholders, isLink = true) { onChange(Action.OpenLink(it)) }
             SecondaryText(OPENS_LATER)
         }
+        is Action.SetWallpaper -> {
+            ActionTextField("Image link", action.url, placeholders, isLink = true) { onChange(action.copy(url = it)) }
+            Choice(WallpaperScreen.entries, action.screen, { it.label }) { onChange(action.copy(screen = it)) }
+            SecondaryText("The middle of the picture is used. Your old wallpaper isn't kept.")
+        }
         is Action.CopyText -> ActionTextField("Text", action.text, placeholders) { onChange(Action.CopyText(it)) }
         is Action.Wait -> Choice(WAITS, action.seconds, ::duration) { onChange(Action.Wait(it)) }
         is Action.RunRoutine -> {
@@ -579,6 +592,13 @@ private val MediaCommand.label
         MediaCommand.PAUSE -> "Pause"
         MediaCommand.NEXT -> "Next"
         MediaCommand.PREVIOUS -> "Previous"
+    }
+
+private val WallpaperScreen.label
+    get() = when (this) {
+        WallpaperScreen.BOTH -> "Both"
+        WallpaperScreen.HOME -> "Home screen"
+        WallpaperScreen.LOCK -> "Lock screen"
     }
 
 private val SoundMode.label

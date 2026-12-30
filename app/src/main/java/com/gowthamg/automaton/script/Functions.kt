@@ -2,6 +2,7 @@ package com.gowthamg.automaton.script
 
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.Permission
+import com.gowthamg.automaton.WallpaperScreen
 import com.gowthamg.automaton.cancellableFetch
 import com.gowthamg.automaton.cutTo
 import com.gowthamg.automaton.questionButtons
@@ -20,6 +21,7 @@ private val NOTIFY = Gate.Needs(Permission.NOTIFY)
 private val SOUND = Gate.Needs(Permission.SOUND)
 private val OPEN = Gate.Needs(Permission.OPEN)
 private val DISPLAY = Gate.Needs(Permission.DISPLAY)
+private val WALLPAPER = Gate.Needs(Permission.WALLPAPER)
 
 // What one run may do, so that a mistake or a hostile script can't flood the phone
 private val NOTIFICATIONS = Limit("notify", 20)
@@ -29,6 +31,7 @@ private val OPENS = Limit("open", 3)
 private val ROUTINE_RUNS = Limit("runRoutine", 10)
 private val FETCHES = Limit("fetch", 500)
 private val QUESTIONS = Limit("ask", 20)
+private val WALLPAPERS = Limit("setWallpaper", 3)
 
 private const val MAX_TOAST = 500
 /** Of a notification, an alarm or a question. */
@@ -100,6 +103,14 @@ private val CALLS: List<Call<*>> = listOf(
         answer(untilEnded { phone.askText(question, text) })
     },
     call(
+        "setWallpaper", WALLPAPER, { textUpTo("url", MAX_WHOLE) to wallpaperScreen(text("screen")) },
+        failsRun = true, limit = WALLPAPERS
+    ) { (url, screen) ->
+        // Each address the picture comes from is checked like one for fetch
+        phone.setWallpaper(url, screen, permissions)
+        JSONObject()
+    },
+    call(
         "getNowPlaying", Gate.Needs(Permission.NOW_PLAYING), {}, failsRun = true, access = Access.READ_NOTIFICATIONS
     ) {
         JSONObject().put("nowPlaying", phone.nowPlaying() ?: JSONObject.NULL)
@@ -147,6 +158,11 @@ private fun <A> call(
     override fun read(args: Args) = args.read()
     override suspend fun answer(run: RunContext, args: A) = run.answer(args)
 }
+
+private fun wallpaperScreen(name: String) =
+    requireNotNull(WallpaperScreen.entries.firstOrNull { it.name.lowercase() == name }) {
+        "setWallpaper() takes \"home\", \"lock\" or \"both\""
+    }
 
 private fun answer(text: String?) = JSONObject().put("answer", text ?: JSONObject.NULL)
 

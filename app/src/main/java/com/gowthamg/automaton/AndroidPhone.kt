@@ -79,6 +79,9 @@ class AndroidPhone(
 
     override suspend fun speak(text: String) = withContext(Dispatchers.Main) { actions.speak(text) }
 
+    override suspend fun setWallpaper(url: String, screen: WallpaperScreen, permissions: Permissions?) =
+        context.setWallpaper(url, screen, permissions)
+
     override suspend fun nowPlaying(): JSONObject? = withContext(Dispatchers.Main) { actions.nowPlaying() }
 
     override suspend fun ask(question: String, text: String, buttons: List<String>): String? =

@@ -203,6 +203,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             PermissionSwitch("Read the notifications that start it", Permission.READ_NOTIFICATIONS)
             PermissionSwitch("See what's playing", Permission.NOW_PLAYING)
             PermissionSwitch("Change the screen's brightness and timeout", Permission.DISPLAY)
+            PermissionSwitch("Replace the wallpaper", Permission.WALLPAPER)
 
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(

@@ -212,6 +212,11 @@ internal val FUNCTIONS = listOf(
     ),
     HelpEntry("setBrightness(percent)", "Puts the screen's brightness slider at 0 to 100 and turns automatic brightness off, or turns it on with \"auto\". Needs permission to modify system settings, which Automaton asks for in the list of routines."),
     HelpEntry("setScreenTimeout(seconds)", "Sets how long the screen stays on when you don't touch it. Your phone may limit it. Needs the same permission as setBrightness."),
+    HelpEntry(
+        "await setWallpaper(url, screen)",
+        "Downloads the image at the address and makes it the wallpaper of \"both\" screens, or of \"home\" or \"lock\". " +
+            "The middle of the picture is used. The old wallpaper isn't kept. The image can be 20 MB at most, 3 times a run."
+    ),
     HelpEntry("torch(on)", "Turns the torch on with true and off with false."),
     HelpEntry("await speak(text)", "Says the text aloud at the media volume, and waits until it is finished."),
     HelpEntry("vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time, and for 10 seconds at most."),

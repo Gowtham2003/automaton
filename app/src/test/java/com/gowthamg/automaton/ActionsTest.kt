@@ -137,6 +137,25 @@ class ActionsTest {
     }
 
     @Test
+    fun `the wallpaper action`() {
+        val action = Action.SetWallpaper("https://picsum.photos/1080/2400", WallpaperScreen.LOCK)
+        val script = listOf(action).toScript()
+        assertEquals("await setWallpaper('https://picsum.photos/1080/2400', 'lock');", script)
+        assertEquals(
+            Permissions(network = setOf("picsum.photos"), granted = setOf(Permission.WALLPAPER)),
+            suggestPermissions(script)
+        )
+        assertEquals(listOf<Action>(action), ActionJson.decode(ActionJson.encode(listOf(action))))
+        assertEquals("Enter an image link", action.copy(url = " ").problem())
+        assertEquals("Use a link that starts with http:// or https://", action.copy(url = "geo:1,2").problem())
+        assertNull(action.copy(url = "example.com/a.jpg").problem())
+        assertEquals(
+            listOf(action.copy(url = "https://example.com/a.jpg")),
+            listOf(action.copy(url = "example.com/a.jpg")).cleaned()
+        )
+    }
+
+    @Test
     fun `screen actions call the display functions`() {
         val script = listOf(Action.SetBrightness(null), Action.SetBrightness(30), Action.SetScreenTimeout(60)).toScript()
         assertEquals("setBrightness('auto');\nsetBrightness(30);\nsetScreenTimeout(60);", script)
