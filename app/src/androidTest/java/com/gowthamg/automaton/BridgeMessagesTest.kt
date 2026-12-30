@@ -87,6 +87,28 @@ class BridgeMessagesTest {
     }
 
     @Test
+    fun anUnknownCommandFailsTheRun() {
+        val lines = runBridgeScript("__send('nope', {}); console.log('done');")
+        assertEquals(
+            listOf(JsBridge.OutputLine("Unknown method: nope", true), JsBridge.OutputLine("done", false)),
+            lines
+        )
+    }
+
+    @Test
+    fun anExtraArgumentIsRefused() {
+        val refused = "Unknown argument: \"extra\""
+        val reached = mutableListOf<String>()
+        val lines = runBridgeScript(
+            "__send('toast', {msg: 'm', extra: 1}); " +
+                "console.log((await __call('storageGet', {key: 'k', extra: 1})).error);",
+            reached = reached
+        )
+        assertEquals(listOf(JsBridge.OutputLine(refused, true), JsBridge.OutputLine(refused, false)), lines)
+        assertEquals(emptyList<String>(), reached)
+    }
+
+    @Test
     fun aBadEnvelopeIsRecorded() {
         val messages = listOf(
             "[]", "null", "{method: 'toast', args: {}}", "{id: -1, args: {}}", "{id: -1, method: 'toast'}",

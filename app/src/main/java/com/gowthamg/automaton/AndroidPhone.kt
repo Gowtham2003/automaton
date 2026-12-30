@@ -1,0 +1,89 @@
+package com.gowthamg.automaton
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.BatteryManager
+import android.os.VibrationEffect
+import android.widget.Toast
+import com.gowthamg.automaton.script.Phone
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** The [Phone] of one run. What the service or the run has to do is passed in. */
+class AndroidPhone(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val actions: ScriptActions = ScriptActions(context, scope),
+    private val onToast: ((String) -> Unit)? = null,
+    private val onNotify: ((title: String, body: String) -> Unit)? = null,
+    private val onAlarm: ((title: String, body: String) -> Unit)? = null,
+    private val onWidgetText: ((String) -> Unit)? = null,
+    /** Takes a routine's ID or name, and throws if it can't be run. */
+    private val onRunRoutine: ((String) -> Unit)? = null,
+    /** Returns the button that was tapped, or null without an answer. */
+    private val onAsk: (suspend (question: String, text: String, buttons: List<String>) -> String?)? = null,
+    /** Returns the typed reply, or null without one. */
+    private val onAskText: (suspend (question: String, text: String) -> String?)? = null
+) : Phone {
+
+    override fun toast(text: String) {
+        if (onToast != null) {
+            onToast.invoke(text)
+        } else {
+            scope.launch(Dispatchers.Main) { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    override fun notify(title: String, body: String) {
+        onNotify?.invoke(title, body)
+    }
+
+    override fun alarm(title: String, body: String) {
+        onAlarm?.invoke(title, body)
+    }
+
+    override fun vibrate(ms: Long) =
+        context.vibrator().vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+
+    override fun torch(on: Boolean) = actions.torch(on)
+    override fun copyText(text: String) = actions.copyText(text)
+    override fun mediaControl(action: String) = actions.mediaControl(action)
+    override fun setVolume(percent: Int, stream: String) = actions.setVolume(percent, stream)
+    override fun setSoundMode(mode: String) = actions.setSoundMode(mode)
+    override fun setDoNotDisturb(on: Boolean) = actions.setDoNotDisturb(on)
+    override fun setBrightness(value: Any?) = actions.setBrightness(value)
+    override fun setScreenTimeout(seconds: Any?) = actions.setScreenTimeout(seconds)
+    override fun openUrl(url: String) = actions.openUrl(url)
+    override fun openApp(app: String) = actions.openApp(app)
+
+    override fun runRoutine(routine: String) {
+        onRunRoutine?.invoke(routine)
+    }
+
+    override fun showOnWidget(text: String): Boolean {
+        val show = onWidgetText ?: return false
+        show(text)
+        return true
+    }
+
+    override fun deviceInfo(): JSONObject {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = networkTypeOf(cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
+        return JSONObject().put("battery", battery).put("network", network)
+    }
+
+    override suspend fun speak(text: String) = withContext(Dispatchers.Main) { actions.speak(text) }
+
+    override suspend fun nowPlaying(): JSONObject? = withContext(Dispatchers.Main) { actions.nowPlaying() }
+
+    override suspend fun ask(question: String, text: String, buttons: List<String>): String? =
+        withContext(Dispatchers.Main) { onAsk?.invoke(question, text, buttons) }
+
+    override suspend fun askText(question: String, text: String): String? =
+        withContext(Dispatchers.Main) { onAskText?.invoke(question, text) }
+}

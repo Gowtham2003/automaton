@@ -14,6 +14,10 @@ class Dispatcher(functions: List<ScriptFunction<*>>) {
 
     init {
         require(byName.size == functions.size) { "Two script functions have the same name" }
+        // The gate lets everything through: only fetch checks what it reaches by itself
+        require(functions.none { it.gate == Gate.ByAddress && it.name != "fetch" }) {
+            "Only fetch may check addresses itself"
+        }
     }
 
     fun command(run: RunContext, name: String, args: JSONObject) {

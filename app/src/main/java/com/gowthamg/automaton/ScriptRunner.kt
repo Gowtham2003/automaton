@@ -82,9 +82,9 @@ internal class ScriptRunner(
             isolate.use {
                 val byUser = ctx.optString("event") in SEEN_EVENTS
                 val endsAt = SystemClock.elapsedRealtime() + TIMEOUT_MS
-                val bridge = JsBridge(
-                    context, scope, onToast?.let { show -> { msg -> show(msg, byUser) } }, onNotify,
-                    StorageStore(context, storageOwner), permissions, scriptActions, onAlarm,
+                val phone = AndroidPhone(
+                    context, scope, scriptActions, onToast?.let { show -> { msg -> show(msg, byUser) } },
+                    onNotify, onAlarm,
                     // The Playground has no widget
                     onWidgetText = if (storageOwner == StorageStore.EDITOR) null
                         else { text -> onWidgetText(storageOwner, text) },
@@ -100,6 +100,7 @@ internal class ScriptRunner(
                         }
                     }
                 )
+                val bridge = JsBridge(scope, phone, StorageStore(context, storageOwner), permissions)
 
                 try {
                     if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {

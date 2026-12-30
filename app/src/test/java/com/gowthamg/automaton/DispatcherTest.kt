@@ -39,7 +39,7 @@ class DispatcherTest {
     private val dispatcher = Dispatcher(listOf(
         Say("say", Gate.Needs(Permission.NOTIFY)),
         Say("free", Gate.Free("harmless")),
-        Say("address", Gate.ByAddress),
+        Say("fetch", Gate.ByAddress),
         Say("own", Gate.OwnScriptsOnly),
         Echo()
     ))
@@ -73,14 +73,14 @@ class DispatcherTest {
         val run = run(Permissions(granted = setOf(Permission.NOTIFY)))
         dispatcher.command(run, "say", args())
         dispatcher.command(run, "free", args())
-        dispatcher.command(run, "address", args())
+        dispatcher.command(run, "fetch", args())
         assertEquals(listOf("hi", "hi", "hi"), performed)
         assertEquals("hi", runBlocking { dispatcher.call(run, "echo", args()) }.getString("said"))
     }
 
     @Test fun unrestrictedScriptsPassEveryGate() {
         val run = run(null)
-        listOf("say", "free", "address", "own").forEach { dispatcher.command(run, it, args()) }
+        listOf("say", "free", "fetch", "own").forEach { dispatcher.command(run, it, args()) }
         assertEquals(4, performed.size)
         assertEquals("hi", runBlocking { dispatcher.call(run, "echo", args()) }.getString("said"))
     }
@@ -119,7 +119,11 @@ class DispatcherTest {
 
     @Test fun twoFunctionsCantShareAName() {
         assertThrows(IllegalArgumentException::class.java) {
-            Dispatcher(listOf(Say("say", Gate.ByAddress), Say("say", Gate.OwnScriptsOnly)))
+            Dispatcher(listOf(Say("say", Gate.Free("harmless")), Say("say", Gate.OwnScriptsOnly)))
         }
+    }
+
+    @Test fun onlyFetchChecksAddressesItself() {
+        assertThrows(IllegalArgumentException::class.java) { Dispatcher(listOf(Say("say", Gate.ByAddress))) }
     }
 }

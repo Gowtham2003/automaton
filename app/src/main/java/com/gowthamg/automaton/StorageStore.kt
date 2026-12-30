@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.gowthamg.automaton.script.ScriptStorage
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
@@ -18,16 +19,16 @@ internal val Context.storageDataStore: DataStore<Preferences> by preferencesData
 )
 
 /** Backs the script `storage` API. Each [owner] (an automation ID, or [EDITOR]) only sees its own data. */
-class StorageStore(private val context: Context, owner: String) {
+class StorageStore(private val context: Context, owner: String) : ScriptStorage {
 
     private val dataKey = keyFor(owner)
 
-    suspend fun get(key: String): String? {
+    override suspend fun get(key: String): String? {
         val obj = context.storageDataStore.data.first()[dataKey].toJsonObject()
         return if (obj.has(key)) obj.getString(key) else null
     }
 
-    suspend fun set(key: String, value: String) {
+    override suspend fun set(key: String, value: String) {
         context.storageDataStore.edit { prefs ->
             prefs[dataKey] = storedWith(prefs[dataKey], key, value)
         }

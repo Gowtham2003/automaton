@@ -104,39 +104,6 @@ data class Permissions(
         }
     }
 
-    fun requireNotify(function: String) {
-        if (Permission.NOTIFY !in granted) throw PermissionDeniedException("$function() needs the \"notify\" permission")
-    }
-
-    fun requireDeviceInfo() {
-        if (Permission.DEVICE_INFO !in granted) throw PermissionDeniedException("getDeviceInfo() needs the \"deviceInfo\" permission")
-    }
-
-    fun requireSound(function: String) {
-        if (Permission.SOUND !in granted) throw PermissionDeniedException("$function() needs the \"sound\" permission")
-    }
-
-    fun requireOpen(function: String) {
-        if (Permission.OPEN !in granted) throw PermissionDeniedException("$function() needs the \"open\" permission")
-    }
-
-    fun requireClipboard() {
-        if (Permission.CLIPBOARD !in granted) throw PermissionDeniedException("copyText() needs the \"clipboard\" permission")
-    }
-
-    fun requireNowPlaying() {
-        if (Permission.NOW_PLAYING !in granted) throw PermissionDeniedException("getNowPlaying() needs the \"nowPlaying\" permission")
-    }
-
-    fun requireDisplay(function: String) {
-        if (Permission.DISPLAY !in granted) throw PermissionDeniedException("$function() needs the \"display\" permission")
-    }
-
-    /** No permission allows this: the other routine may not be restricted. */
-    fun refuseRunRoutine() {
-        throw PermissionDeniedException("runRoutine() isn't allowed in plugins")
-    }
-
     fun requireHost(url: URL) {
         // The HTTP client parses the URL again and may read these differently from java.net.URL,
         // which would let a URL pass the check for one host and connect to another

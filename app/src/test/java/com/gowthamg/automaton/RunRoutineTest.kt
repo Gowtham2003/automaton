@@ -1,5 +1,7 @@
 package com.gowthamg.automaton
 
+import com.gowthamg.automaton.script.Gate
+import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -44,7 +46,7 @@ class RunRoutineTest {
 
     @Test
     fun `plugins can't run routines, and a routine that does can't be exported`() {
-        assertThrows(PermissionDeniedException::class.java) { Permissions().refuseRunRoutine() }
+        assertEquals(Gate.OwnScriptsOnly, SCRIPT_FUNCTIONS.single { it.name == "runRoutine" }.gate)
         val automation = routine("a").copy(script = "runRoutine('b');")
         assertThrows(InvalidPackageException::class.java) {
             AutomatonPackage.write(automation, PluginInfo(id = "com.example.a", version = 1), Permissions())

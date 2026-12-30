@@ -57,7 +57,7 @@ class ScriptPermissionsTest {
 
     @Test
     fun everyFunctionIsListed() {
-        // A new function goes in one of the two, and needs a check in JsBridge if it reaches outside the sandbox
+        // A new function goes in one of the two, and needs a gate in Functions.kt if it reaches outside the sandbox
         assertEquals(BRIDGE_METHODS, gated.keys + free)
     }
 
@@ -83,7 +83,15 @@ class ScriptPermissionsTest {
             """,
             Permissions(), reached
         )
-        assertEquals(listOf(JsBridge.OutputLine("Unknown method: alarm", false)), lines)
+        val alarm = "alarm() was sent the wrong way"
+        assertEquals(
+            listOf(
+                JsBridge.OutputLine("ask() was sent the wrong way", true),
+                JsBridge.OutputLine(alarm, true),
+                JsBridge.OutputLine(alarm, false)
+            ),
+            lines
+        )
         assertEquals(emptyList<String>(), reached)
     }
 }
