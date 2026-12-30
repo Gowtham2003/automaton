@@ -1,0 +1,37 @@
+package com.gowthamg.automaton.script
+
+import org.json.JSONObject
+
+/** A routine's own `storage`. */
+interface ScriptStorage {
+    suspend fun get(key: String): String?
+    suspend fun set(key: String, value: String)
+}
+
+/** What script functions do outside the sandbox. */
+interface Phone {
+    fun toast(text: String)
+    fun notify(title: String, body: String)
+    fun alarm(title: String, body: String)
+    fun vibrate(ms: Long)
+    fun torch(on: Boolean)
+    fun copyText(text: String)
+    fun mediaControl(action: String)
+    fun setVolume(percent: Int, stream: String)
+    fun setSoundMode(mode: String)
+    fun setDoNotDisturb(on: Boolean)
+    fun setBrightness(value: Any?)
+    fun setScreenTimeout(seconds: Any?)
+    fun openUrl(url: String)
+    fun openApp(app: String)
+    fun runRoutine(routine: String)
+    /** False if this run has no widget. */
+    fun showOnWidget(text: String): Boolean
+    fun deviceInfo(): JSONObject
+    suspend fun speak(text: String)
+    suspend fun nowPlaying(): JSONObject?
+    /** The button that was tapped, or null without an answer. */
+    suspend fun ask(question: String, text: String, buttons: List<String>): String?
+    /** The typed reply, or null without one. */
+    suspend fun askText(question: String, text: String): String?
+}

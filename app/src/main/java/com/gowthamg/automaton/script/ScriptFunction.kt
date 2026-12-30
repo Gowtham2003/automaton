@@ -1,0 +1,47 @@
+package com.gowthamg.automaton.script
+
+import com.gowthamg.automaton.Access
+import com.gowthamg.automaton.Permission
+import com.gowthamg.automaton.Permissions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import org.json.JSONObject
+
+/** Who may use a function. Scripts written in the app pass every gate. */
+sealed interface Gate {
+    /** Any script, for the stated reason. */
+    data class Free(val reason: String) : Gate
+    data class Needs(val permission: Permission) : Gate
+    /** The function checks each address itself, including every redirect. Only fetch. */
+    data object ByAddress : Gate
+    data object OwnScriptsOnly : Gate
+}
+
+/** A function scripts can use. [Dispatcher] checks [gate] before [read] sees the arguments. */
+sealed class ScriptFunction<A>(val name: String, val gate: Gate, val access: Access? = null) {
+    abstract fun read(args: Args): A
+}
+
+/** Returns nothing to the script. Runs at once, so commands keep their order. */
+abstract class Command<A>(name: String, gate: Gate, access: Access? = null) : ScriptFunction<A>(name, gate, access) {
+    abstract fun perform(run: RunContext, args: A)
+}
+
+/** The script gets an answer. */
+abstract class Call<A>(name: String, gate: Gate, access: Access? = null) : ScriptFunction<A>(name, gate, access) {
+    /** Whether a failure also fails the run when the script doesn't look at the result. */
+    open val failsRun: Boolean = false
+    abstract suspend fun answer(run: RunContext, args: A): JSONObject
+}
+
+/** What one run may touch. */
+class RunContext(
+    val phone: Phone,
+    /** Null if the script isn't restricted. */
+    val permissions: Permissions?,
+    val storage: ScriptStorage?,
+    val scope: CoroutineScope,
+    /** Completes when the script has finished. */
+    val ended: Deferred<Unit>,
+    val output: (String) -> Unit
+)

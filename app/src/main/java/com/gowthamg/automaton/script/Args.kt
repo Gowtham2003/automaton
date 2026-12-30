@@ -1,0 +1,67 @@
+package com.gowthamg.automaton.script
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * What a script passed to a function, which may be anything. The readers check the types themselves:
+ * Android's `org.json` and the one in JVM tests convert differently. A value of the wrong type is an
+ * [IllegalArgumentException].
+ */
+class Args(private val json: JSONObject) {
+
+    private val read = mutableSetOf<String>()
+
+    /** A string, number or boolean, as text. */
+    fun text(key: String): String = when (val value = value(key)) {
+        is String, is Number, is Boolean -> value.toString()
+        else -> refuse(key, "must be text")
+    }
+
+    /** Whatever is there, as text, so JSON null is "null". */
+    fun anyText(key: String): String = value(key)?.toString() ?: refuse(key, "is missing")
+
+    /** A number or numeric text, truncated as Android's `getLong` does. */
+    fun long(key: String): Long = when (val value = value(key)) {
+        is Number -> value.toLong()
+        is String -> value.toDoubleOrNull()?.toLong()
+        else -> null
+    } ?: refuse(key, "must be a number")
+
+    /** Like [long], but [default] instead of refusing, as Android's `optInt` does. */
+    fun intOr(key: String, default: Int): Int = when (val value = value(key)) {
+        is Number -> value.toInt()
+        is String -> value.toDoubleOrNull()?.toInt() ?: default
+        else -> default
+    }
+
+    /** A boolean, or "true" or "false" in any case. */
+    fun flag(key: String): Boolean {
+        val value = value(key)
+        return when {
+            value is Boolean -> value
+            value is String && value.equals("true", ignoreCase = true) -> true
+            value is String && value.equals("false", ignoreCase = true) -> false
+            else -> refuse(key, "must be true or false")
+        }
+    }
+
+    /** The value as it came, or null if there is none. */
+    fun value(key: String): Any? {
+        read += key
+        return json.opt(key)
+    }
+
+    /** Null for anything but an object. */
+    fun objectOrNull(key: String): JSONObject? = value(key) as? JSONObject
+
+    fun array(key: String): JSONArray = value(key) as? JSONArray ?: refuse(key, "must be a list")
+
+    /** Refuses keys that nothing read. */
+    fun finish() {
+        val unknown = json.keys().asSequence().filter { it !in read }.toList()
+        require(unknown.isEmpty()) { "Unknown argument: ${unknown.joinToString { "\"$it\"" }}" }
+    }
+
+    private fun refuse(key: String, problem: String): Nothing = throw IllegalArgumentException("\"$key\" $problem")
+}
