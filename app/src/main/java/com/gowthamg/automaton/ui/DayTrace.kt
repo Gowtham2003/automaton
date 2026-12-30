@@ -43,7 +43,7 @@ import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.nextAlarm
-import com.gowthamg.automaton.ui.theme.PanelColors
+import com.gowthamg.automaton.ui.theme.LocalPanelColors
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -109,20 +109,20 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>, belowStatus
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PanelColors.background, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(LocalPanelColors.current.background, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
             .then(if (belowStatusBar) Modifier else Modifier.statusBarsPadding())
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp)
     ) {
         Text(
             todaySummary(today),
             style = if (traceHeight == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
-            color = PanelColors.content
+            color = LocalPanelColors.current.content
         )
         nextSummary(enabled, shownNow, day)?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyLarge,
-                color = PanelColors.secondary,
+                color = LocalPanelColors.current.secondary,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -139,7 +139,7 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>, belowStatus
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 listOf(6, 12, 18).forEach {
-                    Text(timeOfDay(it, 0), style = MaterialTheme.typography.labelMedium, color = PanelColors.secondary)
+                    Text(timeOfDay(it, 0), style = MaterialTheme.typography.labelMedium, color = LocalPanelColors.current.secondary)
                 }
             }
         }
@@ -194,16 +194,17 @@ private fun DayTrace(
         drawn.animateTo(1f, tween(TRACE_DRAW_MS))
     }
 
+    val panel = LocalPanelColors.current
     Canvas(modifier) {
         val baseline = size.height * 0.6f
         val halfSpike = 7.dp.toPx()
         val nowX = size.width * day.positionOf(now)
 
-        drawLine(PanelColors.faint, Offset(nowX, baseline), Offset(size.width, baseline), 2.dp.toPx(), StrokeCap.Round)
+        drawLine(panel.faint, Offset(nowX, baseline), Offset(size.width, baseline), 2.dp.toPx(), StrokeCap.Round)
         upcoming.forEach {
             val center = Offset(size.width * day.positionOf(it), baseline)
-            drawCircle(PanelColors.background, 6.dp.toPx(), center)
-            drawCircle(PanelColors.signal, 5.dp.toPx(), center, style = Stroke(2.dp.toPx()))
+            drawCircle(panel.background, 6.dp.toPx(), center)
+            drawCircle(panel.signal, 5.dp.toPx(), center, style = Stroke(2.dp.toPx()))
         }
 
         val stroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -214,7 +215,7 @@ private fun DayTrace(
                 val center = (size.width * spike.position).coerceIn(halfSpike, maxOf(halfSpike, nowX - halfSpike))
                 val direction = if (spike.failed) -1 else 1
                 if (center - halfSpike > x) {
-                    drawLine(PanelColors.secondary, Offset(x, baseline), Offset(center - halfSpike, baseline), stroke.width)
+                    drawLine(panel.secondary, Offset(x, baseline), Offset(center - halfSpike, baseline), stroke.width)
                 }
                 val path = Path().apply {
                     moveTo(center - halfSpike, baseline)
@@ -222,12 +223,12 @@ private fun DayTrace(
                     lineTo(center + halfSpike * 0.4f, baseline + direction * size.height * 0.14f)
                     lineTo(center + halfSpike, baseline)
                 }
-                drawPath(path, if (spike.failed) PanelColors.failure else PanelColors.content, style = stroke)
+                drawPath(path, if (spike.failed) panel.failure else panel.content, style = stroke)
                 x = center + halfSpike
             }
-            if (nowX > x) drawLine(PanelColors.secondary, Offset(x, baseline), Offset(nowX, baseline), stroke.width)
+            if (nowX > x) drawLine(panel.secondary, Offset(x, baseline), Offset(nowX, baseline), stroke.width)
         }
-        drawCircle(PanelColors.signal, 5.dp.toPx(), Offset(nowX * drawn.value, baseline))
+        drawCircle(panel.signal, 5.dp.toPx(), Offset(nowX * drawn.value, baseline))
     }
 }
 

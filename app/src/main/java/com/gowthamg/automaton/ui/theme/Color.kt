@@ -1,8 +1,11 @@
 package com.gowthamg.automaton.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 
 private val Marigold = Color(0xFFFFC24A)
 private val OnMarigold = Color(0xFF2A1B00)
@@ -71,15 +74,42 @@ internal val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF2B3A35)
 )
 
-/** The dark green panel behind the day trace and script output. The same in light and dark themes. */
-object PanelColors {
-    val background = Color(0xFF00473B)
-    val content = Color.White
-    val secondary = Color(0xFFBFE9DC)
-    val faint = Color(0xFF3E7A6E)
-    val signal = Marigold
-    val failure = Color(0xFFFFA494)
-}
+/** The dark panel behind the day trace and script output. The same in light and dark themes. */
+class PanelColors(
+    val background: Color,
+    val content: Color,
+    val secondary: Color,
+    val faint: Color,
+    val signal: Color,
+    val failure: Color
+)
+
+internal val GreenPanel = PanelColors(
+    background = Color(0xFF00473B),
+    content = Color.White,
+    secondary = Color(0xFFBFE9DC),
+    faint = Color(0xFF3E7A6E),
+    signal = Marigold,
+    failure = Color(0xFFFFA494)
+)
+
+/** [dark] is the wallpaper's dark scheme, so that the panel is dark in both themes. */
+internal fun wallpaperPanel(dark: ColorScheme) = PanelColors(
+    background = dark.primaryContainer,
+    content = dark.onPrimaryContainer,
+    secondary = dark.onPrimaryContainer.copy(alpha = 0.8f).compositeOver(dark.primaryContainer),
+    faint = lerp(dark.primaryContainer, dark.primary, 0.35f),
+    signal = dark.tertiary,
+    failure = GreenPanel.failure
+)
+
+/** A wallpaper must not change what failure looks like. */
+internal fun ColorScheme.keepingErrors(ours: ColorScheme) = copy(
+    error = ours.error,
+    onError = ours.onError,
+    errorContainer = ours.errorContainer,
+    onErrorContainer = ours.onErrorContainer
+)
 
 class TriggerColors(val container: Color, val content: Color)
 

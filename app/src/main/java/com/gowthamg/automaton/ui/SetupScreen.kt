@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Access
-import com.gowthamg.automaton.ui.theme.PanelColors
+import com.gowthamg.automaton.ui.theme.LocalPanelColors
 
 /** Shown once, before anything else, to explain what Android will ask. */
 @Composable
@@ -48,7 +48,7 @@ fun SetupScreen(missing: Set<Access>, onAllow: (Access) -> Unit, onDone: () -> U
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(PanelColors.background, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                        .background(LocalPanelColors.current.background, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                         .statusBarsPadding()
                         .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -56,12 +56,12 @@ fun SetupScreen(missing: Set<Access>, onAllow: (Access) -> Unit, onDone: () -> U
                     Text(
                         "Keep Automaton running",
                         style = MaterialTheme.typography.headlineLarge,
-                        color = PanelColors.content
+                        color = LocalPanelColors.current.content
                     )
                     Text(
                         "Routines run on their own, even when the app is closed. Android needs your permission for that.",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = PanelColors.secondary
+                        color = LocalPanelColors.current.secondary
                     )
                 }
                 Column(

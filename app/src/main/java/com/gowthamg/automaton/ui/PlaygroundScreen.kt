@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.JsBridge
-import com.gowthamg.automaton.ui.theme.PanelColors
+import com.gowthamg.automaton.ui.theme.LocalPanelColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -178,21 +178,22 @@ private fun Output(output: List<JsBridge.OutputLine>, scrollTo: Boolean) {
 /** What a script printed, with its errors in another colour. */
 @Composable
 internal fun OutputPanel(output: List<JsBridge.OutputLine>) {
+    val panel = LocalPanelColors.current
     SelectionContainer(
         Modifier
             .fillMaxWidth()
-            .background(PanelColors.background, RoundedCornerShape(20.dp))
+            .background(panel.background, RoundedCornerShape(20.dp))
             .padding(16.dp)
     ) {
         Text(
             text = buildAnnotatedString {
                 output.forEachIndexed { i, line ->
                     if (i > 0) append('\n')
-                    if (line.isError) withStyle(SpanStyle(color = PanelColors.failure)) { append(line.text) }
+                    if (line.isError) withStyle(SpanStyle(color = panel.failure)) { append(line.text) }
                     else append(line.text)
                 }
             },
-            color = PanelColors.content,
+            color = panel.content,
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
         )
     }

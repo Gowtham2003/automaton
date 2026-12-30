@@ -1,20 +1,37 @@
 package com.gowthamg.automaton.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 
 internal val LocalTriggerPalette = staticCompositionLocalOf { LightTriggers }
+internal val LocalPanelColors = staticCompositionLocalOf { GreenPanel }
 
 @Composable
 fun AutomatonTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalTriggerPalette provides if (darkTheme) DarkTriggers else LightTriggers) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = AutomatonTypography,
-            content = content
-        )
+    val context = LocalContext.current
+    val useWallpaper by ThemeChoice.wallpaperColours(context).collectAsState()
+    val ours = if (darkTheme) DarkColors else LightColors
+    var colors = ours
+    var panel = GreenPanel
+    // The version is checked again for lint
+    if (useWallpaper && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val wallpaper = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        colors = wallpaper.keepingErrors(ours)
+        panel = wallpaperPanel(dynamicDarkColorScheme(context))
+    }
+    CompositionLocalProvider(
+        LocalTriggerPalette provides if (darkTheme) DarkTriggers else LightTriggers,
+        LocalPanelColors provides panel
+    ) {
+        MaterialTheme(colorScheme = colors, typography = AutomatonTypography, content = content)
     }
 }

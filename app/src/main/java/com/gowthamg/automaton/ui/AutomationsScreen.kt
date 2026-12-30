@@ -50,7 +50,7 @@ import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.TriggerManager
 import com.gowthamg.automaton.homeList
 import com.gowthamg.automaton.neededAccess
-import com.gowthamg.automaton.ui.theme.PanelColors
+import com.gowthamg.automaton.ui.theme.LocalPanelColors
 
 @Composable
 fun AutomationsScreen(
@@ -94,7 +94,7 @@ fun AutomationsScreen(
         topBar = {
             if (panelScrolls) {
                 // Stays behind the status bar while the panel scrolls away under it
-                Box(Modifier.fillMaxWidth().background(PanelColors.background).statusBarsPadding())
+                Box(Modifier.fillMaxWidth().background(LocalPanelColors.current.background).statusBarsPadding())
             } else {
                 panel()
             }
