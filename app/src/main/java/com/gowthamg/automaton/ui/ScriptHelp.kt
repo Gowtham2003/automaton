@@ -182,14 +182,14 @@ internal val FUNCTIONS = listOf(
         "await ask(question, buttons, text)",
         "Asks you in a notification and returns the button you tapped, such as \"Yes\". " +
             "Returns null if you dismiss it, or just before the script's 5 minutes are over.\n" +
-            "The buttons are [\"Yes\", \"No\"] if you leave them out, and there can be up to 3. The text below the question is optional. Each text is cut to 5,000 characters."
+            "The buttons are [\"Yes\", \"No\"] if you leave them out, and there can be up to 3. The text below the question is optional. Up to 20 questions a run, counting askText(), with each text cut to 5,000 characters."
     ),
     HelpEntry(
         "await askText(question, text)",
         "Asks you in a notification and returns what you type as a reply, up to 1,000 characters. " +
             "Returns null if you send nothing or dismiss it, or just before the script's 5 minutes are over. " +
             "On Android 12 and newer, replying needs the phone unlocked. The text below the question is optional. " +
-            "Each text is cut to 5,000 characters."
+            "Up to 20 questions a run, counting ask(), with each text cut to 5,000 characters."
     ),
     HelpEntry("alarm(title, text)", "Rings the phone's alarm sound, even in silent mode, until you tap Stop in its notification or 5 minutes pass. If Automaton can't show notifications, it stops after 20 seconds. Up to 3 a run, with each text cut to 5,000 characters."),
     HelpEntry("showOnWidget(text)", "Shows a short text on this routine's widgets instead of its last run, until the script changes it. An empty text removes it."),

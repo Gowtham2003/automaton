@@ -29,9 +29,7 @@ private const val MAX_REPLY = 1_000
 
 /** A typed reply as the script gets it, or null if nothing was written. */
 fun replyText(typed: CharSequence?): String? {
-    val text = typed?.toString()?.trim().orEmpty().take(MAX_REPLY)
-    // Cutting between the two halves of an emoji would leave a broken character
-    return (if (text.lastOrNull()?.isHighSurrogate() == true) text.dropLast(1) else text).ifEmpty { null }
+    return typed?.toString()?.trim().orEmpty().cutTo(MAX_REPLY).ifEmpty { null }
 }
 
 /** Asks the user something for a script, in a notification with answer buttons or a reply field. Main thread only. */

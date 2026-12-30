@@ -3,6 +3,7 @@ package com.gowthamg.automaton.script
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.Permission
 import com.gowthamg.automaton.cancellableFetch
+import com.gowthamg.automaton.cutTo
 import com.gowthamg.automaton.questionButtons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -27,6 +28,7 @@ private val ALARMS = Limit("alarm", 3)
 private val OPENS = Limit("open", 3)
 private val ROUTINE_RUNS = Limit("runRoutine", 10)
 private val FETCHES = Limit("fetch", 500)
+private val QUESTIONS = Limit("ask", 20)
 
 private const val MAX_TOAST = 500
 /** Of a notification, an alarm or a question. */
@@ -35,10 +37,10 @@ private const val MAX_TEXT = 5_000
 private const val MAX_WHOLE = 100_000
 private const val MAX_VIBRATION_MS = 10_000L
 
-private fun Args.cut(key: String) = text(key).take(MAX_TEXT)
+private fun Args.cut(key: String) = text(key).cutTo(MAX_TEXT)
 
 private val COMMANDS: List<Command<*>> = listOf(
-    command("toast", Gate.Free("A passing message on screen"), { text("msg").take(MAX_TOAST) }, limit = TOASTS) {
+    command("toast", Gate.Free("A passing message on screen"), { text("msg").cutTo(MAX_TOAST) }, limit = TOASTS) {
         phone.toast(it)
     },
     command("vibrate", Gate.Free("Easy to notice, and over by itself"), { minOf(long("ms"), MAX_VIBRATION_MS) }) {
@@ -87,12 +89,14 @@ private val CALLS: List<Call<*>> = listOf(
         JSONObject()
     },
     call("ask", NOTIFY, {
-        val buttons = questionButtons(array("buttons")).map { it.take(MAX_TEXT) }
+        val buttons = questionButtons(array("buttons")).map { it.cutTo(MAX_TEXT) }
         Triple(cut("question"), cut("text"), buttons)
-    }, failsRun = true) { (question, text, buttons) ->
+    }, failsRun = true, limit = QUESTIONS) { (question, text, buttons) ->
         answer(untilEnded { phone.ask(question, text, buttons) })
     },
-    call("askText", NOTIFY, { cut("question") to cut("text") }, failsRun = true) { (question, text) ->
+    call(
+        "askText", NOTIFY, { cut("question") to cut("text") }, failsRun = true, limit = QUESTIONS
+    ) { (question, text) ->
         answer(untilEnded { phone.askText(question, text) })
     },
     call(

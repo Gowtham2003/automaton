@@ -275,6 +275,42 @@ class FunctionsTest {
         }
     }
 
+    @Test fun twentyQuestionsARunCountingBothKinds() = runBlocking {
+        val recorder = Recorder()
+        val run = runOn(recorder.phone)
+        suspend fun ask(name: String) = dispatcher.call(run, name, argumentsOf(name))
+        repeat(10) { ask("ask"); ask("askText") }
+        listOf("ask", "askText").forEach { name ->
+            limitReached("$name() can be used 20 times in a run") { runBlocking { ask(name) } }
+        }
+        assertEquals(20, recorder.reached.size)
+        // Questions don't count as notifications
+        dispatcher.command(run, "notify", argumentsOf("notify"))
+        assertEquals(21, recorder.reached.size)
+    }
+
+    @Test fun cuttingNeverSplitsAnEmoji() {
+        val recorder = Recorder()
+        val run = runOn(recorder.phone)
+        val emoji = "\uD83D\uDE00"
+        val toast = "x".repeat(499)
+        val text = "x".repeat(4_999)
+        dispatcher.command(run, "toast", JSONObject().put("msg", toast + emoji))
+        dispatcher.command(run, "notify", JSONObject().put("title", text + emoji).put("body", text.drop(1) + emoji))
+        runBlocking {
+            dispatcher.call(
+                run, "ask",
+                JSONObject().put("question", text + emoji).put("text", "")
+                    .put("buttons", JSONArray(listOf(text + emoji)))
+            )
+        }
+        // One that just fits stays whole
+        assertEquals(
+            listOf("toast|$toast", "notify|$text|${text.drop(1)}$emoji", "ask|$text||[$text]"),
+            recorder.reached
+        )
+    }
+
     @Test fun longTextIsCutAndLongAddressesRefused() {
         val recorder = Recorder()
         val run = runOn(recorder.phone)
