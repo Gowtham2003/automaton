@@ -5,6 +5,11 @@
         <item name="android:windowBackground">@color/window_background</item>
     </style>
 
+    <!-- The launch screen with wallpaper colours; MainActivity chooses it -->
+    <style name="Theme.Automaton.Wallpaper">
+        <item name="android:windowBackground">@color/wallpaper_window_background</item>
+    </style>
+
     <!-- For a sheet over another app -->
     <style name="Theme.Automaton.Sheet">
         <item name="android:windowBackground">@android:color/transparent</item>

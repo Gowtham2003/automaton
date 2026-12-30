@@ -69,8 +69,7 @@ fun ExploreScreen(
     installedVersions: Map<String, Int>,
     onOpen: (AutomatonPackage) -> Unit,
     /** A package was read and is ready as [PluginImport.pending]. */
-    onImported: () -> Unit,
-    onBackup: () -> Unit
+    onImported: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -113,15 +112,7 @@ fun ExploreScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Explore", Modifier.padding(start = 4.dp)) },
-                actions = {
-                    TextButton(onClick = onBackup, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
-                        Icon(AutomatonIcons.Save, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                        Text("Backup", Modifier.padding(start = ButtonDefaults.IconSpacing))
-                    }
-                }
-            )
+            TopAppBar(title = { Text("Explore", Modifier.padding(start = 4.dp)) })
         }
     ) { innerPadding ->
         BoxWithConstraints(Modifier.padding(innerPadding)) {

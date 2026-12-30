@@ -309,7 +309,7 @@ private fun RunRow(state: RunState, isNarrow: Boolean = false) {
             Text(
                 state.widgetText(context, withTime = !isNarrow),
                 style = TextStyle(
-                    color = if (failed) colors.error else colors.onSurfaceVariant,
+                    color = if (failed) WIDGET_COLORS.error else colors.onSurfaceVariant,
                     fontSize = if (isNarrow) 12.sp else 13.sp
                 ),
                 maxLines = if (isNarrow && state.liveText != null) 2 else 1
@@ -326,7 +326,7 @@ private fun RunButton(state: RunState, showFailure: Boolean = false) {
     val (container, content) = when {
         state.isRunning -> colors.tertiaryContainer to colors.onTertiaryContainer
         !state.canRun -> colors.surfaceVariant to colors.onSurfaceVariant
-        showFailure && state.lastRunFailed -> colors.errorContainer to colors.onErrorContainer
+        showFailure && state.lastRunFailed -> WIDGET_COLORS.errorContainer to WIDGET_COLORS.onErrorContainer
         else -> colors.primaryContainer to colors.onPrimaryContainer
     }
     Box(

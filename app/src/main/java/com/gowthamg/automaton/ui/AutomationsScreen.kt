@@ -62,7 +62,8 @@ fun AutomationsScreen(
     onNewAutomation: () -> Unit,
     onOpenPlayground: () -> Unit,
     onBrowsePlugins: () -> Unit,
-    onRestore: () -> Unit
+    onRestore: () -> Unit,
+    onSettings: () -> Unit
 ) {
     val automations = triggerManager.automations
     val neededAccess = automations.neededAccess(missingAccess)
@@ -81,6 +82,7 @@ fun AutomationsScreen(
             automations,
             triggerManager.runLogs,
             belowStatusBar = panelScrolls,
+            onSettings = onSettings,
             traceHeight = when {
                 isShort || density.fontScale >= 1.5f -> null
                 hasAttention -> 64.dp

@@ -5,4 +5,6 @@
     <color name="launcher_background">#FFC24A</color>
     <!-- The accent of notifications and the background of widget previews -->
     <color name="brand_green">#00473B</color>
+    <!-- Android 10 and 11 have no wallpaper colours -->
+    <color name="wallpaper_window_background">@color/window_background</color>
 </resources>

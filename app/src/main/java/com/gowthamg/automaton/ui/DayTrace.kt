@@ -11,9 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,10 +49,10 @@ import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.nextAlarm
 import com.gowthamg.automaton.ui.theme.LocalPanelColors
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
+import kotlinx.coroutines.delay
 
 private const val TRACE_DRAW_MS = 900
 
@@ -91,7 +96,7 @@ internal fun spikes(runs: List<Pair<Long, Boolean>>, day: LongRange, minGap: Flo
  * there is no trace. [belowStatusBar] is for when something else is already behind the status bar.
  */
 @Composable
-fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>, belowStatusBar: Boolean, traceHeight: Dp?) {
+fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>, belowStatusBar: Boolean, traceHeight: Dp?, onSettings: () -> Unit) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(60_000 - System.currentTimeMillis() % 60_000)
@@ -106,23 +111,31 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>, belowStatus
     // Repeats are left out: they would cover the line in rings
     val upcoming = enabled.flatMap { it.triggers }.filter { it is Trigger.DailyTime || it is Trigger.Sun }
         .mapNotNull { nextAlarm(listOf(it), shownNow) }.filter { it < day.last }
+    val panel = LocalPanelColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(LocalPanelColors.current.background, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(panel.background, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
             .then(if (belowStatusBar) Modifier else Modifier.statusBarsPadding())
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp)
     ) {
-        Text(
-            todaySummary(today),
-            style = if (traceHeight == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
-            color = LocalPanelColors.current.content
-        )
+        Row {
+            Text(
+                todaySummary(today),
+                style = if (traceHeight == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
+                color = panel.content,
+                modifier = Modifier.weight(1f)
+            )
+            // Moved into the margin, so that the gear lines up with what's below it
+            IconButton(onClick = onSettings, modifier = Modifier.offset(x = 12.dp, y = (-4).dp)) {
+                Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = panel.content)
+            }
+        }
         nextSummary(enabled, shownNow, day)?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyLarge,
-                color = LocalPanelColors.current.secondary,
+                color = panel.secondary,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -139,7 +152,7 @@ fun TodayPanel(automations: List<Automation>, runs: List<RunRecord>, belowStatus
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 listOf(6, 12, 18).forEach {
-                    Text(timeOfDay(it, 0), style = MaterialTheme.typography.labelMedium, color = LocalPanelColors.current.secondary)
+                    Text(timeOfDay(it, 0), style = MaterialTheme.typography.labelMedium, color = panel.secondary)
                 }
             }
         }

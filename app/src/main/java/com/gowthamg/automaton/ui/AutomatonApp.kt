@@ -113,7 +113,8 @@ fun AutomatonApp(
                         onNewAutomation = { navigator.open(EditAutomationRoute(null)) },
                         onOpenPlayground = { navigator.open(PlaygroundRoute) },
                         onBrowsePlugins = { navigator.openInTab(ExploreRoute) },
-                        onRestore = { navigator.open(BackupRoute) }
+                        onRestore = { navigator.open(BackupRoute) },
+                        onSettings = { navigator.open(SettingsRoute) }
                     )
                 }
                 entry<ExploreRoute> {
@@ -122,8 +123,7 @@ fun AutomatonApp(
                         installedVersions = triggerManager.automations.mapNotNull { it.plugin }
                             .associate { it.id to it.version },
                         onOpen = { navigator.open(PluginRoute(it.info.id)) },
-                        onImported = { navigator.open(ImportRoute(System.currentTimeMillis())) },
-                        onBackup = { navigator.open(BackupRoute) }
+                        onImported = { navigator.open(ImportRoute(System.currentTimeMillis())) }
                     )
                 }
                 entry<PluginRoute> { route ->
@@ -230,6 +230,9 @@ fun AutomatonApp(
                             onBack = navigator::goBack
                         )
                     }
+                }
+                entry<SettingsRoute> {
+                    SettingsScreen(onBackup = { navigator.open(BackupRoute) }, onBack = navigator::goBack)
                 }
                 entry<BackupRoute> {
                     BackupScreen(

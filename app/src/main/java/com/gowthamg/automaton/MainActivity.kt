@@ -31,9 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.edit
+import androidx.lifecycle.lifecycleScope
 import com.gowthamg.automaton.ui.AutomatonApp
 import com.gowthamg.automaton.ui.SetupScreen
 import com.gowthamg.automaton.ui.theme.AutomatonTheme
+import com.gowthamg.automaton.ui.theme.ThemeChoice
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -64,7 +67,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val useWallpaper = ThemeChoice.wallpaperColours(this)
+        setTheme(launchTheme(useWallpaper.value))
         super.onCreate(savedInstanceState)
+        // Android draws the launch screen before the app runs, so it is told ahead of time
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            lifecycleScope.launch { useWallpaper.collect { splashScreen.setSplashScreenTheme(launchTheme(it)) } }
+        }
         val serviceIntent = Intent(this, AutomationService::class.java)
         startForegroundService(serviceIntent)
         bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
@@ -92,6 +101,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun launchTheme(useWallpaper: Boolean) =
+        if (useWallpaper) R.style.Theme_Automaton_Wallpaper else R.style.Theme_Automaton
 
     override fun onResume() {
         super.onResume()
