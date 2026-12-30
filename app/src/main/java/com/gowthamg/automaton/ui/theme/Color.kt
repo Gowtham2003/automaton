@@ -4,8 +4,14 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 private val Marigold = Color(0xFFFFC24A)
 private val OnMarigold = Color(0xFF2A1B00)
@@ -135,6 +141,35 @@ internal class TriggerPalette(
     val nfc: TriggerColors,
     val notification: TriggerColors
 )
+
+/**
+ * Turns this colour's hue towards [seed]'s, half of the way and at most 15 degrees, so that it suits a
+ * wallpaper without stopping being its own colour. Lightness stays, so text stays as readable.
+ */
+internal fun Color.harmonizedWith(seed: Color): Color {
+    val own = convert(ColorSpaces.Oklab)
+    val other = seed.convert(ColorSpaces.Oklab)
+    // Grey has no hue to turn towards, as with the monochrome colour style
+    if (hypot(other.green, other.blue) < 0.02f) return this
+    val from = atan2(own.blue, own.green)
+    // The shorter way around the circle
+    val apart = atan2(sin(atan2(other.blue, other.green) - from), cos(atan2(other.blue, other.green) - from))
+    val limit = (PI / 12).toFloat()
+    val to = from + (apart / 2).coerceIn(-limit, limit)
+    val chroma = hypot(own.green, own.blue)
+    return Color(own.red, chroma * cos(to), chroma * sin(to), alpha, ColorSpaces.Oklab).convert(ColorSpaces.Srgb)
+}
+
+internal fun TriggerPalette.harmonizedWith(seed: Color): TriggerPalette {
+    fun TriggerColors.turned() = TriggerColors(container.harmonizedWith(seed), content.harmonizedWith(seed))
+    return TriggerPalette(
+        manual = manual.turned(), share = share.turned(), time = time.turned(), sun = sun.turned(),
+        repeat = repeat.turned(), start = start.turned(), network = network.turned(), wifi = wifi.turned(),
+        battery = battery.turned(), charger = charger.turned(), headphones = headphones.turned(),
+        vpn = vpn.turned(), usb = usb.turned(), screen = screen.turned(), bluetooth = bluetooth.turned(),
+        nfc = nfc.turned(), notification = notification.turned()
+    )
+}
 
 internal val LightTriggers = TriggerPalette(
     manual = TriggerColors(Color(0xFFB5ECEF), Color(0xFF00383C)),
