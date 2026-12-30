@@ -56,8 +56,16 @@ import androidx.glance.text.TextStyle
 import androidx.glance.ColorFilter
 import com.gowthamg.automaton.ui.theme.DarkColors
 import com.gowthamg.automaton.ui.theme.LightColors
+import com.gowthamg.automaton.ui.theme.ThemeChoice
 
 private val WIDGET_COLORS: ColorProviders = ColorProviders(light = LightColors, dark = DarkColors)
+
+/** Glance's own colours are the wallpaper's, and follow it without an update of the widget. */
+@Composable
+private fun widgetColors(context: Context): ColorProviders {
+    val useWallpaper by ThemeChoice.wallpaperColours(context).collectAsState()
+    return if (useWallpaper) GlanceTheme.colors else WIDGET_COLORS
+}
 
 /** A home screen widget with automations the user chose for it, each run by a tap. */
 sealed class AutomationWidget : GlanceAppWidget() {
@@ -78,7 +86,7 @@ sealed class AutomationWidget : GlanceAppWidget() {
         provideContent {
             val current by RunStates.current.collectAsState()
             val chosen = currentState<Preferences>()[KEY_AUTOMATIONS].orEmpty()
-            GlanceTheme(WIDGET_COLORS) {
+            GlanceTheme(widgetColors(context)) {
                 Content(
                     states = (current ?: saved).filter { it.automationId in chosen },
                     onChoose = actionStartActivity(chooseIntent(context, widgetId))
@@ -90,7 +98,7 @@ sealed class AutomationWidget : GlanceAppWidget() {
     /** For the widget picker of Android 15 and higher. Older versions use the layouts in the XML. */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         provideContent {
-            GlanceTheme(WIDGET_COLORS) {
+            GlanceTheme(widgetColors(context)) {
                 Content(examples, onChoose = actionStartActivity(Intent(context, MainActivity::class.java)))
             }
         }
