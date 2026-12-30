@@ -5,18 +5,29 @@ import com.gowthamg.automaton.script.Call
 import com.gowthamg.automaton.script.Command
 import com.gowthamg.automaton.script.Dispatcher
 import com.gowthamg.automaton.script.Gate
+import com.gowthamg.automaton.script.LimitExceededException
 import com.gowthamg.automaton.script.Phone
 import com.gowthamg.automaton.script.RunContext
 import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
 import com.gowthamg.automaton.script.functionsNeeding
 import com.gowthamg.automaton.ui.FUNCTIONS
+import java.io.File
+import java.lang.reflect.Proxy
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.json.JSONArray
@@ -25,9 +36,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.lang.reflect.Proxy
-import kotlin.coroutines.CoroutineContext
 
 private object AtOnce : CoroutineDispatcher() {
     override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
@@ -213,6 +221,146 @@ class FunctionsTest {
         assertTrue(dispatcher.call(run, "ask", argumentsOf("ask")).isNull("answer"))
         assertTrue(dispatcher.call(run, "askText", argumentsOf("askText")).isNull("answer"))
         assertEquals(emptyList<String>(), asked)
+    }
+
+    /** A phone that records what reaches it, and the scope it was given to open things in. */
+    private class Recorder {
+        val reached = mutableListOf<String>()
+        val scopes = mutableListOf<CoroutineScope>()
+        val phone = Proxy.newProxyInstance(Phone::class.java.classLoader, arrayOf(Phone::class.java)) { _, method, args ->
+            scopes += args.orEmpty().filterIsInstance<CoroutineScope>()
+            reached += (listOf(method.name) + args.orEmpty().filterNot { it is CoroutineScope || it is Continuation<*> })
+                .joinToString("|")
+            if (method.name == "showOnWidget") true else null
+        } as Phone
+    }
+
+    private fun runOn(phone: Phone) = RunContext(
+        phone, null, null, CoroutineScope(Dispatchers.Unconfined), CompletableDeferred(), {}
+    )
+
+    private val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
+
+    private fun limitReached(message: String, action: () -> Unit) =
+        assertEquals(message, assertThrows(LimitExceededException::class.java) { action() }.message)
+
+    @Test fun theLimitIsPerRunAndPerGroup() {
+        val recorder = Recorder()
+        val run = runOn(recorder.phone)
+        fun open(name: String) = dispatcher.command(run, name, argumentsOf(name))
+        // Only calls with readable arguments count
+        assertThrows(IllegalArgumentException::class.java) { dispatcher.command(run, "openApp", JSONObject()) }
+        open("openUrl")
+        open("openApp")
+        open("openUrl")
+        limitReached("openApp() can be used 3 times in a run") { open("openApp") }
+        limitReached("openUrl() can be used 3 times in a run") { open("openUrl") }
+        assertEquals(3, recorder.reached.size)
+        // Another group, and another run
+        dispatcher.command(run, "notify", argumentsOf("notify"))
+        dispatcher.command(runOn(recorder.phone), "openApp", argumentsOf("openApp"))
+        assertEquals(5, recorder.reached.size)
+    }
+
+    @Test fun eachCountedFunctionStopsAtItsLimit() {
+        val limits = mapOf("notify" to 20, "alarm" to 3, "runRoutine" to 10, "toast" to 50, "openUrl" to 3)
+        limits.forEach { (name, max) ->
+            val recorder = Recorder()
+            val run = runOn(recorder.phone)
+            repeat(max) { dispatcher.command(run, name, argumentsOf(name)) }
+            limitReached("$name() can be used $max times in a run") {
+                dispatcher.command(run, name, argumentsOf(name))
+            }
+            assertEquals(name, max, recorder.reached.size)
+        }
+    }
+
+    @Test fun longTextIsCutAndLongAddressesRefused() {
+        val recorder = Recorder()
+        val run = runOn(recorder.phone)
+        val long = "x".repeat(100_001)
+        fun send(name: String, vararg args: Pair<String, Any>) = dispatcher.command(run, name, JSONObject(args.toMap()))
+
+        send("toast", "msg" to long)
+        send("notify", "title" to long, "body" to long)
+        send("alarm", "title" to long, "body" to long)
+        val text = "x".repeat(5_000)
+        assertEquals(listOf("toast|${"x".repeat(500)}", "notify|$text|$text", "alarm|$text|$text"), recorder.reached)
+
+        recorder.reached.clear()
+        val question = JSONObject().put("question", long).put("text", long)
+        runBlocking {
+            dispatcher.call(run, "askText", question)
+            dispatcher.call(run, "ask", question.put("buttons", JSONArray(listOf(long))))
+        }
+        assertEquals(listOf("askText|$text|$text", "ask|$text|$text|[$text]"), recorder.reached)
+
+        recorder.reached.clear()
+        for ((name, key) in listOf("openUrl" to "url", "copyText" to "text")) {
+            val refused = assertThrows(IllegalArgumentException::class.java) { send(name, key to long) }
+            assertEquals("\"$key\" can be at most 100,000 characters", refused.message)
+        }
+        assertEquals(emptyList<String>(), recorder.reached)
+        send("openUrl", "url" to long.dropLast(1))
+        send("copyText", "text" to long.dropLast(1))
+        assertEquals(listOf("openUrl|${long.dropLast(1)}", "copyText|${long.dropLast(1)}"), recorder.reached)
+    }
+
+    @Test fun vibrationIsCut() {
+        val recorder = Recorder()
+        val run = runOn(recorder.phone)
+        listOf(60_000L, 10_000L, 300L, -1L).forEach { dispatcher.command(run, "vibrate", JSONObject().put("ms", it)) }
+        // A negative time is passed on, for Android to refuse
+        assertEquals(listOf("vibrate|10000", "vibrate|10000", "vibrate|300", "vibrate|-1"), recorder.reached)
+    }
+
+    @Test fun opensJoinTheRun() {
+        val recorder = Recorder()
+        val run = runOn(recorder.phone)
+        dispatcher.command(run, "openUrl", argumentsOf("openUrl"))
+        dispatcher.command(run, "openApp", argumentsOf("openApp"))
+        assertEquals(listOf(run.scope, run.scope), recorder.scopes)
+    }
+
+    @Test fun fiveHundredFetchesARun() = runBlocking {
+        val run = runOn(Recorder().phone)
+        // Not an address, so nothing is sent. Many at once, so the count has to hold across threads
+        val args = JSONObject().put("url", "nowhere").put("opts", JSONObject())
+        val failures = List(600) {
+            async(Dispatchers.Default) { runCatching { dispatcher.call(run, "fetch", args) }.exceptionOrNull() }
+        }.awaitAll()
+        val refused = failures.filterIsInstance<LimitExceededException>()
+        assertEquals(100, refused.size)
+        assertEquals("fetch() can be used 500 times in a run", refused.first().message)
+    }
+
+    @Test fun sixFetchesAtOnceAndTheRestWait() = runBlocking {
+        val server = ServerSocket(0, 20, InetAddress.getLoopbackAddress())
+        server.soTimeout = 10_000
+        try {
+            val run = runOn(Recorder().phone)
+            val args = JSONObject().put("url", "http://127.0.0.1:${server.localPort}/").put("opts", JSONObject())
+            val answers = List(10) { async(Dispatchers.IO) { dispatcher.call(run, "fetch", args) } }
+            withContext(Dispatchers.IO) {
+                fun answer(socket: Socket) = socket.use {
+                    val request = it.getInputStream().bufferedReader()
+                    while (!request.readLine().isNullOrEmpty()) Unit
+                    it.getOutputStream().write(
+                        "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()
+                    )
+                }
+                val first = List(6) { server.accept() }
+                // The seventh waits its turn
+                server.soTimeout = 1_000
+                assertThrows(SocketTimeoutException::class.java) { server.accept() }
+                server.soTimeout = 10_000
+                first.forEach(::answer)
+                repeat(4) { answer(server.accept()) }
+            }
+            assertEquals(List(10) { 200 }, answers.awaitAll().map { it.getInt("status") })
+        } finally {
+            server.close()
+        }
     }
 
     /** storageGet and storageSet are storage.get and storage.set to a script. */

@@ -37,7 +37,7 @@ internal class ScriptRunner(
     private val onRunRoutine: (wanted: String, chain: List<String>) -> Unit,
     private val decrypt: (String) -> String?
 ) {
-    private val scriptActions = ScriptActions(context, scope)
+    private val scriptActions = ScriptActions(context)
 
     // The library allows one sandbox per process, so creating it must be serialized
     private val sandboxMutex = Mutex()

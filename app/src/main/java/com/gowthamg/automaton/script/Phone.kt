@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.script
 
+import kotlinx.coroutines.CoroutineScope
 import org.json.JSONObject
 
 /** A routine's own `storage`. */
@@ -22,8 +23,9 @@ interface Phone {
     fun setDoNotDisturb(on: Boolean)
     fun setBrightness(value: Any?)
     fun setScreenTimeout(seconds: Any?)
-    fun openUrl(url: String)
-    fun openApp(app: String)
+    /** Opening takes a moment, which [scope], the run's, waits for. */
+    fun openUrl(url: String, scope: CoroutineScope)
+    fun openApp(app: String, scope: CoroutineScope)
     fun runRoutine(routine: String)
     /** False if this run has no widget. */
     fun showOnWidget(text: String): Boolean

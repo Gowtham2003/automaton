@@ -2,6 +2,7 @@ package com.gowthamg.automaton.script
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * What a script passed to a function, which may be anything. The readers check the types themselves:
@@ -17,6 +18,10 @@ class Args(private val json: JSONObject) {
         is String, is Number, is Boolean -> value.toString()
         else -> refuse(key, "must be text")
     }
+
+    /** [text], refused if it is longer than [max] characters. */
+    fun textUpTo(key: String, max: Int): String =
+        text(key).also { if (it.length > max) refuse(key, "can be at most ${"%,d".format(Locale.US, max)} characters") }
 
     /** Whatever is there, as text, so JSON null is "null". */
     fun anyText(key: String): String = value(key)?.toString() ?: refuse(key, "is missing")

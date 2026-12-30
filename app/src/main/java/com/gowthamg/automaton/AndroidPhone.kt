@@ -16,7 +16,7 @@ import org.json.JSONObject
 class AndroidPhone(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val actions: ScriptActions = ScriptActions(context, scope),
+    private val actions: ScriptActions = ScriptActions(context),
     private val onToast: ((String) -> Unit)? = null,
     private val onNotify: ((title: String, body: String) -> Unit)? = null,
     private val onAlarm: ((title: String, body: String) -> Unit)? = null,
@@ -56,8 +56,8 @@ class AndroidPhone(
     override fun setDoNotDisturb(on: Boolean) = actions.setDoNotDisturb(on)
     override fun setBrightness(value: Any?) = actions.setBrightness(value)
     override fun setScreenTimeout(seconds: Any?) = actions.setScreenTimeout(seconds)
-    override fun openUrl(url: String) = actions.openUrl(url)
-    override fun openApp(app: String) = actions.openApp(app)
+    override fun openUrl(url: String, scope: CoroutineScope) = actions.openUrl(url, scope)
+    override fun openApp(app: String, scope: CoroutineScope) = actions.openApp(app, scope)
 
     override fun runRoutine(routine: String) {
         onRunRoutine?.invoke(routine)

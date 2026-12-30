@@ -106,7 +106,7 @@ fun timeoutMillis(seconds: Any?): Int {
  * What scripts can do on the phone beyond showing messages. Problems are exceptions with a message
  * for the user. Main thread only.
  */
-class ScriptActions(private val context: Context, private val scope: CoroutineScope) {
+class ScriptActions(private val context: Context) {
 
     private val openMutex = Mutex()
 
@@ -250,41 +250,45 @@ class ScriptActions(private val context: Context, private val scope: CoroutineSc
     }
 
     /** Opens it the way a browser opens a link, so only what apps offer to websites. */
-    fun openUrl(url: String) {
+    fun openUrl(url: String, scope: CoroutineScope) {
         val scheme = linkScheme(url)
         val uri = Uri.parse(url.trim()).normalizeScheme()
         val name = if (scheme == "http" || scheme == "https") uri.host ?: url else url
-        open(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE), name)
+        open(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE), name, scope)
     }
 
     /** [app] is a package name, or the name shown under the app's icon. */
-    fun openApp(app: String) {
+    fun openApp(app: String, scope: CoroutineScope) {
         val packages = context.packageManager
         val intent = packages.getLaunchIntentForPackage(app) ?: packages
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .firstOrNull { it.loadLabel(packages).toString().equals(app.trim(), ignoreCase = true) }
             ?.let { packages.getLaunchIntentForPackage(it.activityInfo.packageName) }
         requireNotNull(intent) { "There is no app called \"$app\"" }
-        open(intent, intent.component?.packageName?.let { context.appLabel(it) } ?: app)
+        open(intent, intent.component?.packageName?.let { context.appLabel(it) } ?: app, scope)
     }
 
     /**
      * Android silently ignores activities started in the background, except shortly after the user
      * did something. [OpenActivity] tells whether it was allowed; if not, show a notification to tap.
+     * Cancelling [scope] gives up on it.
      */
-    private fun open(target: Intent, name: String) {
+    private fun open(target: Intent, name: String, scope: CoroutineScope) {
         target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         scope.launch {
             openMutex.withLock {
                 val request = OpenActivity.Request(target)
                 OpenActivity.request = request
-                context.startActivity(
-                    Intent(context, OpenActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                )
-                val wasAllowed = withTimeoutOrNull(OPEN_WAIT_MS) { request.started.await() } != null
-                // If it starts later after all, it must not open the target as well
-                OpenActivity.request = null
+                val wasAllowed = try {
+                    context.startActivity(
+                        Intent(context, OpenActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    )
+                    withTimeoutOrNull(OPEN_WAIT_MS) { request.started.await() } != null
+                } finally {
+                    // If it starts later after all, it must not open the target
+                    OpenActivity.request = null
+                }
                 if (!wasAllowed) offerToOpen(target, name)
             }
         }

@@ -4,6 +4,7 @@ import androidx.javascriptengine.Message
 import androidx.javascriptengine.MessagePort
 import androidx.javascriptengine.MessagePortClient
 import com.gowthamg.automaton.script.Dispatcher
+import com.gowthamg.automaton.script.LimitExceededException
 import com.gowthamg.automaton.script.Phone
 import com.gowthamg.automaton.script.RunContext
 import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
@@ -34,6 +35,11 @@ class JsBridge(
 
     private companion object {
         val DISPATCHER = Dispatcher(SCRIPT_FUNCTIONS)
+
+        const val MAX_MESSAGE = 10_000_000
+        const val TOO_LONG = "The script sent a message over 10,000,000 characters"
+        /** How a call's message starts, as the preamble writes it. */
+        val CALL_ID = Regex("""^\{"id":(\d{1,9}),""")
     }
 
     private val output = ScriptOutput()
@@ -69,8 +75,10 @@ class JsBridge(
 
     override fun onMessage(message: Message) {
         // A script can post to the port itself, so a message may be anything
+        val text = runCatching { message.getString() }.getOrNull()
+        if (text != null && text.length > MAX_MESSAGE) return refuseLongMessage(text)
         val request = runCatching {
-            val json = JSONObject(message.getString())
+            val json = JSONObject(text!!)
             Triple(json.getInt("id"), json.getString("method"), json.getJSONObject("args"))
         }.getOrNull() ?: return appendError("The script sent a message that Automaton can't read")
         val (id, method, args) = request
@@ -84,18 +92,26 @@ class JsBridge(
                 .getOrElse {
                     if (it is CancellationException) throw it
                     // Scripts often ignore a returned error, so also record it and fail the run
-                    if (it is PermissionDeniedException || it is UnknownFunctionException ||
-                        DISPATCHER.failsRun(method)
+                    if (it is PermissionDeniedException || it is LimitExceededException ||
+                        it is UnknownFunctionException || DISPATCHER.failsRun(method)
                     ) {
                         withContext(Dispatchers.Main) { appendError(it.message.orEmpty()) }
                     }
                     JSONObject().put("error", it.message)
                 }
             ensureActive()
-            port.postMessage(Message.createStringMessage(
-                JSONObject().put("id", id).put("result", result).toString()
-            ))
+            reply(id, result)
         }
+    }
+
+    private fun reply(id: Int, result: JSONObject) = port.postMessage(
+        Message.createStringMessage(JSONObject().put("id", id).put("result", result).toString())
+    )
+
+    /** It isn't read, but a call still gets an answer, or the script would wait for one until it times out. */
+    private fun refuseLongMessage(text: String) {
+        appendError(TOO_LONG)
+        CALL_ID.find(text.take(20))?.let { reply(it.groupValues[1].toInt(), JSONObject().put("error", TOO_LONG)) }
     }
 
     /** Nothing is returned to the script, so a problem is recorded and fails the run. */

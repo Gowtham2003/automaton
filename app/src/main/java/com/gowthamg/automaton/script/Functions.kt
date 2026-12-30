@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
@@ -19,15 +20,40 @@ private val SOUND = Gate.Needs(Permission.SOUND)
 private val OPEN = Gate.Needs(Permission.OPEN)
 private val DISPLAY = Gate.Needs(Permission.DISPLAY)
 
+// What one run may do, so that a mistake or a hostile script can't flood the phone
+private val NOTIFICATIONS = Limit("notify", 20)
+private val TOASTS = Limit("toast", 50)
+private val ALARMS = Limit("alarm", 3)
+private val OPENS = Limit("open", 3)
+private val ROUTINE_RUNS = Limit("runRoutine", 10)
+private val FETCHES = Limit("fetch", 500)
+
+private const val MAX_TOAST = 500
+/** Of a notification, an alarm or a question. */
+private const val MAX_TEXT = 5_000
+/** Of an address to open or a text to copy, which would be wrong if cut. */
+private const val MAX_WHOLE = 100_000
+private const val MAX_VIBRATION_MS = 10_000L
+
+private fun Args.cut(key: String) = text(key).take(MAX_TEXT)
+
 private val COMMANDS: List<Command<*>> = listOf(
-    command("toast", Gate.Free("A passing message on screen"), { text("msg") }) { phone.toast(it) },
-    command("vibrate", Gate.Free("Easy to notice, and over by itself"), { long("ms") }) { phone.vibrate(it) },
+    command("toast", Gate.Free("A passing message on screen"), { text("msg").take(MAX_TOAST) }, limit = TOASTS) {
+        phone.toast(it)
+    },
+    command("vibrate", Gate.Free("Easy to notice, and over by itself"), { minOf(long("ms"), MAX_VIBRATION_MS) }) {
+        phone.vibrate(it)
+    },
     command("torch", Gate.Free("Easy to notice and to turn off"), { flag("on") }) { phone.torch(it) },
     command("showOnWidget", Gate.Free("Only the routine's own widget"), { text("text") }) {
         if (!phone.showOnWidget(it)) output("On the widget: $it")
     },
-    command("notify", NOTIFY, { text("title") to text("body") }) { (title, body) -> phone.notify(title, body) },
-    command("alarm", SOUND, { text("title") to text("body") }) { (title, body) -> phone.alarm(title, body) },
+    command("notify", NOTIFY, { cut("title") to cut("body") }, limit = NOTIFICATIONS) { (title, body) ->
+        phone.notify(title, body)
+    },
+    command("alarm", SOUND, { cut("title") to cut("body") }, limit = ALARMS) { (title, body) ->
+        phone.alarm(title, body)
+    },
     command("mediaControl", SOUND, { text("action") }) { phone.mediaControl(it) },
     // -1, which is refused, if the script passed something that isn't a number
     command("setVolume", SOUND, { intOr("percent", -1) to text("stream") }) { (percent, stream) ->
@@ -38,16 +64,17 @@ private val COMMANDS: List<Command<*>> = listOf(
     // These two check the value themselves
     command("setBrightness", DISPLAY, { value("value") }, Access.SYSTEM_SETTINGS) { phone.setBrightness(it) },
     command("setScreenTimeout", DISPLAY, { value("seconds") }, Access.SYSTEM_SETTINGS) { phone.setScreenTimeout(it) },
-    command("copyText", Gate.Needs(Permission.CLIPBOARD), { text("text") }) { phone.copyText(it) },
-    command("openUrl", OPEN, { text("url") }) { phone.openUrl(it) },
-    command("openApp", OPEN, { text("app") }) { phone.openApp(it) },
+    command("copyText", Gate.Needs(Permission.CLIPBOARD), { textUpTo("text", MAX_WHOLE) }) { phone.copyText(it) },
+    command("openUrl", OPEN, { textUpTo("url", MAX_WHOLE) }, limit = OPENS) { phone.openUrl(it, scope) },
+    command("openApp", OPEN, { text("app") }, limit = OPENS) { phone.openApp(it, scope) },
     // No permission allows this: the other routine may not be restricted
-    command("runRoutine", Gate.OwnScriptsOnly, { text("routine") }) { phone.runRoutine(it) }
+    command("runRoutine", Gate.OwnScriptsOnly, { text("routine") }, limit = ROUTINE_RUNS) { phone.runRoutine(it) }
 )
 
 private val CALLS: List<Call<*>> = listOf(
-    call("fetch", Gate.ByAddress, { anyText("url") to objectOrNull("opts") }) { (url, opts) ->
-        cancellableFetch(url, opts, permissions)
+    call("fetch", Gate.ByAddress, { anyText("url") to objectOrNull("opts") }, limit = FETCHES) { (url, opts) ->
+        // The time a request may take starts when it does
+        fetches.withPermit { cancellableFetch(url, opts, permissions) }
     },
     call("getDeviceInfo", Gate.Needs(Permission.DEVICE_INFO), {}) { phone.deviceInfo() },
     call("sleep", Gate.Free("Only waits"), { long("ms") }) { ms ->
@@ -60,12 +87,12 @@ private val CALLS: List<Call<*>> = listOf(
         JSONObject()
     },
     call("ask", NOTIFY, {
-        val buttons = questionButtons(array("buttons"))
-        Triple(text("question"), text("text"), buttons)
+        val buttons = questionButtons(array("buttons")).map { it.take(MAX_TEXT) }
+        Triple(cut("question"), cut("text"), buttons)
     }, failsRun = true) { (question, text, buttons) ->
         answer(untilEnded { phone.ask(question, text, buttons) })
     },
-    call("askText", NOTIFY, { text("question") to text("text") }, failsRun = true) { (question, text) ->
+    call("askText", NOTIFY, { cut("question") to cut("text") }, failsRun = true) { (question, text) ->
         answer(untilEnded { phone.askText(question, text) })
     },
     call(
@@ -96,8 +123,9 @@ private fun <A> command(
     gate: Gate,
     read: Args.() -> A,
     access: Access? = null,
+    limit: Limit? = null,
     perform: RunContext.(A) -> Unit
-): Command<A> = object : Command<A>(name, gate, access) {
+): Command<A> = object : Command<A>(name, gate, access, limit) {
     override fun read(args: Args) = args.read()
     override fun perform(run: RunContext, args: A) = run.perform(args)
 }
@@ -108,8 +136,9 @@ private fun <A> call(
     read: Args.() -> A,
     failsRun: Boolean = false,
     access: Access? = null,
+    limit: Limit? = null,
     answer: suspend RunContext.(A) -> JSONObject
-): Call<A> = object : Call<A>(name, gate, access) {
+): Call<A> = object : Call<A>(name, gate, access, limit) {
     override val failsRun = failsRun
     override fun read(args: Args) = args.read()
     override suspend fun answer(run: RunContext, args: A) = run.answer(args)

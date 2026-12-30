@@ -1,5 +1,9 @@
 package com.gowthamg.automaton
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -9,6 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,5 +59,78 @@ class ScriptLimitsTest {
     fun fullStorageFailsTheRun() {
         val lines = run("await storage.set('a', 'x'.repeat(600000));")
         assertEquals(listOf(true), lines.map { it.isError })
+    }
+
+    @Test
+    fun tenFetchesAllAnswer() {
+        val lines = run(
+            """
+            const all = await Promise.all(Array.from({ length: 10 }, () => fetch('https://example.invalid/')));
+            all.forEach(r => console.log(r.error));
+            """
+        )
+        assertEquals(lines.toString(), 10, lines.size)
+        assertTrue(lines.toString(), lines.none { it.isError || "times in a run" in it.text })
+    }
+
+    @Test(timeout = 60_000)
+    fun aHugeMessageIsRefused() {
+        val refused = JsBridge.OutputLine("The script sent a message over 10,000,000 characters", true)
+        // A command is dropped, and a call gets the error as its answer rather than never one
+        val lines = run(
+            """
+            const huge = 'x'.repeat(10000001);
+            toast(huge);
+            console.log((await storage.set('a', huge)).error);
+            """
+        )
+        assertEquals(listOf(refused, refused, JsBridge.OutputLine(refused.text, false)), lines)
+    }
+
+    @Test
+    fun theTwentyFirstNotificationFailsTheRun() {
+        val reached = mutableListOf<String>()
+        val lines = runBridgeScript("for (let i = 0; i < 21; i++) notify('t', 'b');", reached = reached)
+        assertEquals(listOf(JsBridge.OutputLine("notify() can be used 20 times in a run", true)), lines)
+        assertEquals(20, reached.size)
+    }
+
+    @Test
+    fun aRefusedCallFailsTheRun() {
+        // They are counted as they arrive on their threads, so any one of them may be the one refused
+        val lines = run(
+            """
+            const all = await Promise.all(Array.from({ length: 501 }, () => fetch('nowhere')));
+            console.log(all.map(r => r.error).filter(e => e.startsWith('fetch')).join('|'));
+            """
+        )
+        val refused = "fetch() can be used 500 times in a run"
+        assertEquals(listOf(JsBridge.OutputLine(refused, true), JsBridge.OutputLine(refused, false)), lines)
+    }
+
+    @Test
+    fun anOpenOnTheLastLineStillHappens() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opened = instrumentation.addMonitor(OpenActivity::class.java.name, null, false)
+        // Keeps the browser from coming up
+        val browser = instrumentation.addMonitor(
+            IntentFilter(Intent.ACTION_VIEW).apply {
+                addDataScheme("https")
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            },
+            Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true
+        )
+        try {
+            val lines = run("openUrl('https://example.com')")
+            // Read at once: the run has waited for it, so nothing is left to open
+            assertNull(OpenActivity.request)
+            assertEquals(1, opened.hits)
+            assertTrue(lines.toString(), lines.none { it.isError })
+            instrumentation.waitForIdleSync()
+            assertEquals(1, browser.hits)
+        } finally {
+            instrumentation.removeMonitor(opened)
+            instrumentation.removeMonitor(browser)
+        }
     }
 }

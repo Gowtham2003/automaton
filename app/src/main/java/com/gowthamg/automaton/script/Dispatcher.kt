@@ -7,7 +7,7 @@ import org.json.JSONObject
 /** No function has this name, or it doesn't answer the way the script asked. */
 class UnknownFunctionException(message: String) : Exception(message)
 
-/** The only way to a function: looks it up, checks its gate, reads the arguments, then runs it. */
+/** The only way to a function: looks it up, checks its gate, reads the arguments, counts the use, then runs it. */
 class Dispatcher(functions: List<ScriptFunction<*>>) {
 
     private val byName = functions.associateBy { it.name }
@@ -46,7 +46,12 @@ class Dispatcher(functions: List<ScriptFunction<*>>) {
     private fun <A> admit(function: ScriptFunction<A>, run: RunContext, args: JSONObject): A {
         check(function, run)
         val reader = Args(args)
-        return function.read(reader).also { reader.finish() }
+        val read = function.read(reader)
+        reader.finish()
+        function.limit?.let {
+            if (!run.use(it)) throw LimitExceededException("${function.name}() can be used ${it.max} times in a run")
+        }
+        return read
     }
 
     private fun check(function: ScriptFunction<*>, run: RunContext) {
