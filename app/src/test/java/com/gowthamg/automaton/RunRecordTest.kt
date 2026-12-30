@@ -5,6 +5,8 @@ import com.gowthamg.automaton.ui.summary
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -66,6 +68,15 @@ class RunRecordTest {
         assertNull(RunStats(listOf(run())).usualLateMs)
         // The clock was set back
         assertEquals(0L, run(at = 1, scheduledAt = 5).lateMs)
+    }
+
+    @Test
+    fun aRunThatSucceededWithoutOutputIsSilent() {
+        assertTrue(run().isSilent)
+        assertTrue(run().copy(output = NO_OUTPUT).isSilent)
+        assertFalse(run().copy(output = "It is 11°C").isSilent)
+        // A failure is never passed over
+        assertFalse(run(success = false).isSilent)
     }
 
     @Test

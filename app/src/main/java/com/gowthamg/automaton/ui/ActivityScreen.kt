@@ -1,5 +1,7 @@
 package com.gowthamg.automaton.ui
 
+import com.gowthamg.automaton.NO_OUTPUT
+import androidx.compose.foundation.layout.heightIn
 import android.text.format.DateFormat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -205,12 +207,13 @@ private fun FoldRow(runs: List<RunRecord>, isOpen: Boolean, onClick: () -> Unit,
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        RunBar(success = true)
+        RunBar(success = true, isSilent = newest.isSilent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     newest.automationName,
                     style = MaterialTheme.typography.titleSmall,
+                    color = if (newest.isSilent) colors.onSurfaceVariant else colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -221,10 +224,9 @@ private fun FoldRow(runs: List<RunRecord>, isOpen: Boolean, onClick: () -> Unit,
                     color = colors.onSurfaceVariant
                 )
             }
-            Text(
+            if (!newest.isSilent) Text(
                 newest.shownOutput(whole = false),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -245,20 +247,24 @@ private fun FoldRow(runs: List<RunRecord>, isOpen: Boolean, onClick: () -> Unit,
 }
 
 @Composable
-private fun RunBar(success: Boolean) {
+private fun RunBar(success: Boolean, isSilent: Boolean = false) {
     Box(
         Modifier
             .width(4.dp)
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.run { if (success) primary else error }, CircleShape)
+            .background(
+                MaterialTheme.colorScheme.run { if (isSilent) outlineVariant else if (success) primary else error },
+                CircleShape
+            )
     )
 }
 
 /** Only one line unless [whole]. Cutting off the others with maxLines would also cut the end of that one. */
 private fun RunRecord.shownOutput(whole: Boolean): String = when {
-    output.isBlank() -> "(no output)"
+    output.isBlank() -> NO_OUTPUT
     whole -> output
-    else -> summaryLine
+    // The colour and "Failed" already say it is an error
+    else -> summaryLine.removePrefix("Error: ")
 }
 
 /**
@@ -278,24 +284,32 @@ internal fun RunRow(
     onOpenAutomation: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
+    val isQuiet = run.isSilent && !expanded
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .then(modifier)
-            .padding(vertical = 10.dp)
+            // One line, but still easy to tap
+            .heightIn(min = 48.dp)
+            .padding(vertical = if (isQuiet) 6.dp else 10.dp)
             .height(IntrinsicSize.Min)
             .animateContentSize(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        RunBar(run.success)
+        RunBar(run.success, isSilent = run.isSilent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val result = if (run.success) "Ran" else "Failed"
                 Text(
                     if (showName) run.automationName else result,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (showName || run.success) colors.onSurface else colors.error,
+                    style = if (isQuiet) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
+                    color = when {
+                        isQuiet -> colors.onSurfaceVariant
+                        showName || run.success -> colors.onSurface
+                        else -> colors.error
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -310,10 +324,19 @@ internal fun RunRow(
                     modifier = Modifier.widthIn(min = 40.dp)
                 )
             }
-            if (showOutput || expanded) Text(
+            if (expanded || showOutput && !run.isSilent) Text(
                 text = run.shownOutput(whole = expanded),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = colors.onSurfaceVariant,
+                // Only the whole output needs its columns to line up
+                style = if (expanded) {
+                    MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                },
+                color = when {
+                    expanded -> colors.onSurfaceVariant
+                    run.success -> colors.onSurface
+                    else -> colors.error
+                },
                 maxLines = if (expanded) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis
             )

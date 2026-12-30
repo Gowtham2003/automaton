@@ -155,7 +155,7 @@ internal class ScriptRunner(
 
                     failure?.let { bridge.appendError(failureText(it, userCode, actions)) }
                     val lines = bridge.getLines()
-                    lines.ifEmpty { listOf(JsBridge.OutputLine("(no output)", false)) }
+                    lines.ifEmpty { listOf(JsBridge.OutputLine(NO_OUTPUT, false)) }
                 } finally {
                     bridge.cancelCalls()
                 }

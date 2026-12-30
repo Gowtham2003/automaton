@@ -4,6 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+/** The output of a script that logged nothing. */
+internal const val NO_OUTPUT = "(no output)"
+
 data class RunRecord(
     val id: String = UUID.randomUUID().toString(),
     val automationId: String,
@@ -23,6 +26,9 @@ data class RunRecord(
 
     /** How long after its time it started, or null if it had none. */
     val lateMs: Long? get() = scheduledAt?.let { (triggeredAt - it).coerceAtLeast(0) }
+
+    /** Succeeded with nothing to say, so lists give it one quiet line. */
+    val isSilent: Boolean get() = success && output.trim().let { it.isEmpty() || it == NO_OUTPUT }
 
     /** The one line that says most about the run: its first error if it failed, else its first line. */
     val summaryLine: String get() {
