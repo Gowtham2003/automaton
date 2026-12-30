@@ -9,6 +9,7 @@ import com.gowthamg.automaton.script.Phone
 import com.gowthamg.automaton.script.RunContext
 import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
 import com.gowthamg.automaton.script.functionsNeeding
+import com.gowthamg.automaton.ui.FUNCTIONS
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.lang.reflect.Proxy
 import kotlin.coroutines.CoroutineContext
 
@@ -211,5 +213,35 @@ class FunctionsTest {
         assertTrue(dispatcher.call(run, "ask", argumentsOf("ask")).isNull("answer"))
         assertTrue(dispatcher.call(run, "askText", argumentsOf("askText")).isNull("answer"))
         assertEquals(emptyList<String>(), asked)
+    }
+
+    /** storageGet and storageSet are storage.get and storage.set to a script. */
+    private fun scriptName(name: String) = name.replace(Regex("^storage([A-Z])")) { "storage." + it.value.last().lowercase() }
+
+    @Test fun helpNamesEveryFunction() {
+        val missing = SCRIPT_FUNCTIONS.map { scriptName(it.name) }
+            .filterNot { name -> FUNCTIONS.any { "$name(" in it.code } }
+        assertEquals("Not in ui/ScriptHelp.kt", emptyList<String>(), missing)
+    }
+
+    @Test fun formatDocNamesEveryFunction() {
+        // Unit tests run in app/
+        val file = File("../docs/automation-format.md")
+        assertTrue("Can't find ${file.absolutePath}", file.isFile)
+        val lines = file.readLines()
+        val free = lines.firstOrNull { "need no permission" in it }.orEmpty()
+        val missing = SCRIPT_FUNCTIONS.mapNotNull { function ->
+            when (val gate = function.gate) {
+                is Gate.Needs -> {
+                    val row = lines.firstOrNull { it.startsWith("| `${gate.permission.key}` |") }.orEmpty()
+                    "${function.name} in the ${gate.permission.key} row".takeUnless { "`${function.name}()`" in row }
+                }
+                // The line names storage once, for both of its functions
+                is Gate.Free -> "${function.name} among those that need no permission"
+                    .takeUnless { "`${scriptName(function.name).substringBefore('.')}`" in free }
+                Gate.ByAddress, Gate.OwnScriptsOnly -> null
+            }
+        }
+        assertEquals("Not in docs/automation-format.md", emptyList<String>(), missing)
     }
 }

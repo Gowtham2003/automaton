@@ -171,9 +171,9 @@ val SCRIPT_EXAMPLES = listOf(
     )
 )
 
-private class HelpEntry(val code: String, val description: String)
+internal class HelpEntry(val code: String, val description: String)
 
-private val FUNCTIONS = listOf(
+internal val FUNCTIONS = listOf(
     HelpEntry("console.log(text)", "Adds a line to the output, of which about 10,000 characters are kept. Use JSON.stringify(value) to print an object."),
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
     HelpEntry("toast(text)", "Shows a short message on screen if you started the script or Automaton is open. Otherwise it only appears in Automaton's own notification."),
