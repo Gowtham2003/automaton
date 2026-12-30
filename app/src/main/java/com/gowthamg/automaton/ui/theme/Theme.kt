@@ -11,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 
 internal val LocalTriggerPalette = staticCompositionLocalOf { LightTriggers }
 internal val LocalPanelColors = staticCompositionLocalOf { GreenPanel }
@@ -26,7 +27,12 @@ fun AutomatonTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composa
     if (useWallpaper && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val wallpaper = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         colors = wallpaper.keepingErrors(ours)
-        panel = wallpaperPanel(dynamicDarkColorScheme(context))
+        panel = wallpaperPanel(
+            tone30 = colorResource(android.R.color.system_accent1_700),
+            tone100 = colorResource(android.R.color.system_accent1_100),
+            tone200 = colorResource(android.R.color.system_accent1_200),
+            third200 = colorResource(android.R.color.system_accent3_200)
+        )
     }
     CompositionLocalProvider(
         LocalTriggerPalette provides if (darkTheme) DarkTriggers else LightTriggers,

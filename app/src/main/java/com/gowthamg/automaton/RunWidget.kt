@@ -98,7 +98,7 @@ sealed class AutomationWidget : GlanceAppWidget() {
     /** For the widget picker of Android 15 and higher. Older versions use the layouts in the XML. */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         provideContent {
-            GlanceTheme(widgetColors(context)) {
+            GlanceTheme(WIDGET_COLORS) {
                 Content(examples, onChoose = actionStartActivity(Intent(context, MainActivity::class.java)))
             }
         }

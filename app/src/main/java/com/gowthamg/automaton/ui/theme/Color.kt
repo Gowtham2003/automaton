@@ -93,13 +93,16 @@ internal val GreenPanel = PanelColors(
     failure = Color(0xFFFFA494)
 )
 
-/** [dark] is the wallpaper's dark scheme, so that the panel is dark in both themes. */
-internal fun wallpaperPanel(dark: ColorScheme) = PanelColors(
-    background = dark.primaryContainer,
-    content = dark.onPrimaryContainer,
-    secondary = dark.onPrimaryContainer.copy(alpha = 0.8f).compositeOver(dark.primaryContainer),
-    faint = lerp(dark.primaryContainer, dark.primary, 0.35f),
-    signal = dark.tertiary,
+/**
+ * Takes fixed tones of the wallpaper's palette. The scheme's own roles won't do: with some of Android's
+ * colour styles, a dark scheme's primary container is light.
+ */
+internal fun wallpaperPanel(tone30: Color, tone100: Color, tone200: Color, third200: Color) = PanelColors(
+    background = tone30,
+    content = tone100,
+    secondary = tone100.copy(alpha = 0.85f).compositeOver(tone30),
+    faint = lerp(tone30, tone200, 0.35f),
+    signal = third200,
     failure = GreenPanel.failure
 )
 
