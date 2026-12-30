@@ -107,9 +107,11 @@ androidComponents.onVariants(androidComponents.selector().withName("release")) {
     tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(zipMapping) }
 }
 
-// OfficialPluginsTest reads them
+// OfficialPluginsTest reads the plugins and FunctionsTest the format doc
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.layout.projectDirectory.dir("plugins")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.layout.projectDirectory.file("docs/automation-format.md"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 dependencies {
