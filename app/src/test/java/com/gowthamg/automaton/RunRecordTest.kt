@@ -108,8 +108,8 @@ class RunRecordTest {
     @Test
     fun durationsAreShort() {
         assertEquals(
-            listOf("0.0 s", "0.4 s", "9.9 s", "42 s", "3 min", "3 min 5 s"),
-            listOf(20L, 499L, 9_999L, 42_900L, 180_000L, 185_000L).map { durationText(it) }
+            listOf("20 ms", "999 ms", "1.0 s", "9.9 s", "42 s", "3 min", "3 min 5 s"),
+            listOf(20L, 999L, 1_000L, 9_999L, 42_900L, 180_000L, 185_000L).map { durationText(it) }
         )
     }
 

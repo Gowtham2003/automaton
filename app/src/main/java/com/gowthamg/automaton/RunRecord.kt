@@ -63,10 +63,11 @@ fun List<RunRecord>.foldRepeats(): List<List<RunRecord>> = fold(mutableListOf<Mu
     groups
 }
 
-/** For example "0.4 s", "42 s" or "3 min 5 s". */
+/** For example "40 ms", "1.2 s", "42 s" or "3 min 5 s". */
 fun durationText(ms: Long): String {
     val seconds = ms / 1_000
     return when {
+        ms < 1_000 -> "$ms ms"
         seconds < 10 -> "%.1f s".format(ms / 100 / 10.0)
         seconds < 60 -> "$seconds s"
         seconds % 60 == 0L -> "${seconds / 60} min"
