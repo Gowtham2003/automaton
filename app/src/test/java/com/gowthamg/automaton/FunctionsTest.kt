@@ -10,6 +10,7 @@ import com.gowthamg.automaton.script.RunContext
 import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
 import com.gowthamg.automaton.script.functionsNeeding
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -24,6 +25,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
+import kotlin.coroutines.CoroutineContext
+
+private object AtOnce : CoroutineDispatcher() {
+    override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+}
 
 class FunctionsTest {
 
@@ -93,6 +99,26 @@ class FunctionsTest {
         assertEquals(listOf("setSoundMode", "setDoNotDisturb"), names(Access.DO_NOT_DISTURB))
         assertEquals(listOf("setBrightness", "setScreenTimeout"), names(Access.SYSTEM_SETTINGS))
         assertEquals(listOf("getNowPlaying"), names(Access.READ_NOTIFICATIONS))
+    }
+
+    @Test fun onlyTheseFailTheRun() {
+        assertEquals(
+            setOf("speak", "ask", "askText", "storageSet", "getNowPlaying"),
+            SCRIPT_FUNCTIONS.filter { it is Call && it.failsRun }.map { it.name }.toSet()
+        )
+    }
+
+    @Test fun onlyTheseNeedAccess() {
+        assertEquals(
+            mapOf(
+                "setSoundMode" to Access.DO_NOT_DISTURB,
+                "setDoNotDisturb" to Access.DO_NOT_DISTURB,
+                "setBrightness" to Access.SYSTEM_SETTINGS,
+                "setScreenTimeout" to Access.SYSTEM_SETTINGS,
+                "getNowPlaying" to Access.READ_NOTIFICATIONS
+            ),
+            SCRIPT_FUNCTIONS.mapNotNull { f -> f.access?.let { f.name to it } }.toMap()
+        )
     }
 
     @Test fun namesAreUnique() {
@@ -170,5 +196,20 @@ class FunctionsTest {
         }
         assertTrue(sleep.isCancelled)
         assertEquals(2, withdrawn)
+    }
+
+    // The app runs calls on several threads, so the question may start before anything else looks at whether
+    // the script has ended. This dispatcher makes it start first every time.
+    @Test fun nothingIsAskedOnceTheScriptHasEnded() = runBlocking(AtOnce) {
+        val asked = mutableListOf<String>()
+        val phone = Proxy.newProxyInstance(Phone::class.java.classLoader, arrayOf(Phone::class.java)) { _, method, _ ->
+            asked += method.name
+            null
+        } as Phone
+        val run = RunContext(phone, null, null, this, CompletableDeferred(Unit), {})
+        val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
+        assertTrue(dispatcher.call(run, "ask", argumentsOf("ask")).isNull("answer"))
+        assertTrue(dispatcher.call(run, "askText", argumentsOf("askText")).isNull("answer"))
+        assertEquals(emptyList<String>(), asked)
     }
 }

@@ -119,6 +119,8 @@ private fun answer(text: String?) = JSONObject().put("answer", text ?: JSONObjec
 
 /** Withdraws the question if the script ends without waiting for the answer. */
 private suspend fun RunContext.untilEnded(ask: suspend () -> String?): String? = coroutineScope {
+    // A question that wasn't waited for must not show up after the script
+    if (ended.isCompleted) return@coroutineScope null
     val answer = async { ask() }
     select {
         answer.onAwait { it }
