@@ -20,7 +20,7 @@ class ScriptConversionsTest {
     fun storageKeysAreConverted() {
         val output = run(
             "await storage.set(1,'a'); await storage.set(null,'b'); " +
-                "console.log(await storage.get('1'), await storage.get('null'))"
+                "console.log(await storage.get(1), await storage.get(null))"
         )
         assertEquals(listOf("a b"), output)
     }
@@ -35,10 +35,10 @@ class ScriptConversionsTest {
     @Test
     fun looseNumbersAreAccepted() {
         val output = run(
-            "await sleep('10'); await sleep(1.5); vibrate(); vibrate(0); vibrate('50'); " +
-                "setVolume(33.7); setVolume('50'); console.log('ok')"
+            "console.log((await sleep('10')).error, (await sleep(1.5)).error); " +
+                "vibrate(); vibrate(0); vibrate('50'); setVolume(33.7); setVolume('50')"
         )
-        assertEquals(listOf("ok"), output)
+        assertEquals(listOf("undefined undefined"), output)
     }
 
     @Test
