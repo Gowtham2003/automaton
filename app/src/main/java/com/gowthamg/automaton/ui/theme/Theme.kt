@@ -32,9 +32,7 @@ fun AutomatonTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composa
         triggers = remember(triggers, wallpaper.primary) { triggers.harmonizedWith(wallpaper.primary) }
         panel = wallpaperPanel(
             tone30 = colorResource(android.R.color.system_accent1_700),
-            tone100 = colorResource(android.R.color.system_accent1_100),
-            tone200 = colorResource(android.R.color.system_accent1_200),
-            third200 = colorResource(android.R.color.system_accent3_200)
+            tone100 = colorResource(android.R.color.system_accent1_100)
         )
     }
     CompositionLocalProvider(

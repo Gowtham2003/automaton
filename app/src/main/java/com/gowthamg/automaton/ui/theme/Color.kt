@@ -6,7 +6,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -80,13 +79,11 @@ internal val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF2B3A35)
 )
 
-/** The dark panel behind the day trace and script output. The same in light and dark themes. */
+/** The dark panel behind the setup screen's header and script output. The same in light and dark themes. */
 class PanelColors(
     val background: Color,
     val content: Color,
     val secondary: Color,
-    val faint: Color,
-    val signal: Color,
     val failure: Color
 )
 
@@ -94,8 +91,6 @@ internal val GreenPanel = PanelColors(
     background = Color(0xFF00473B),
     content = Color.White,
     secondary = Color(0xFFBFE9DC),
-    faint = Color(0xFF3E7A6E),
-    signal = Marigold,
     failure = Color(0xFFFFA494)
 )
 
@@ -103,12 +98,10 @@ internal val GreenPanel = PanelColors(
  * Takes fixed tones of the wallpaper's palette. The scheme's own roles won't do: with some of Android's
  * colour styles, a dark scheme's primary container is light.
  */
-internal fun wallpaperPanel(tone30: Color, tone100: Color, tone200: Color, third200: Color) = PanelColors(
+internal fun wallpaperPanel(tone30: Color, tone100: Color) = PanelColors(
     background = tone30,
     content = tone100,
     secondary = tone100.copy(alpha = 0.85f).compositeOver(tone30),
-    faint = lerp(tone30, tone200, 0.35f),
-    signal = third200,
     failure = GreenPanel.failure
 )
 

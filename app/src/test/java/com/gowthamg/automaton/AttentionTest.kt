@@ -42,9 +42,35 @@ class AttentionTest {
             run(fine, success = true, at = 2), run(broken, success = false, at = 2), run(fine, success = false, at = 1)
         )
 
-        val list = homeList(listOf(fine, broken, unfilled), runs, emptySet())
+        val list = homeList(listOf(fine, broken, unfilled), runs, emptySet(), nowMs = 0)
 
-        assertEquals(listOf(broken, unfilled), list.needAttention.map { it.first })
-        assertEquals(listOf(fine), list.others)
+        assertEquals(listOf(broken, unfilled), list.routines(HomeGroup.NEEDS_ATTENTION))
+        assertEquals(listOf(fine), list.routines(HomeGroup.WHEN_SOMETHING_HAPPENS))
+        assertEquals(2, list.size)
     }
+
+    @Test
+    fun routinesAreGroupedByWhenTheyRun() {
+        fun routine(id: String, vararg triggers: Trigger) = car.copy(id = id, triggers = triggers.toList())
+        val hourly = routine("hourly", Trigger.Interval(60))
+        val quarterly = routine("quarterly", Trigger.Manual, Trigger.Interval(15))
+        val torch = routine("torch", Trigger.Manual)
+        val link = routine("link", Trigger.Share)
+        val off = routine("off", Trigger.Manual).copy(enabled = false)
+
+        val list = homeList(listOf(off, torch, car, hourly, link, quarterly), emptyList(), emptySet(), nowMs = 60_000)
+
+        assertEquals(
+            listOf(HomeGroup.ON_A_SCHEDULE, HomeGroup.WHEN_SOMETHING_HAPPENS, HomeGroup.WHEN_YOU_START_IT, HomeGroup.TURNED_OFF),
+            list.keys.toList()
+        )
+        // Soonest first
+        assertEquals(listOf(quarterly, hourly), list.routines(HomeGroup.ON_A_SCHEDULE))
+        assertEquals(listOf(car), list.routines(HomeGroup.WHEN_SOMETHING_HAPPENS))
+        assertEquals(listOf(torch, link), list.routines(HomeGroup.WHEN_YOU_START_IT))
+        assertEquals(listOf(off), list.routines(HomeGroup.TURNED_OFF))
+    }
+
+    private fun Map<HomeGroup, List<Pair<Automation, Attention?>>>.routines(group: HomeGroup) =
+        this[group].orEmpty().map { it.first }
 }

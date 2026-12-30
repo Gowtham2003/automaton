@@ -1,7 +1,6 @@
 package com.gowthamg.automaton
 
 import com.gowthamg.automaton.ui.dayBounds
-import com.gowthamg.automaton.ui.spikes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -153,12 +152,6 @@ class PluginUpdateTest {
         assertEquals(" a-b+x c", diff("a\nb\nc", "a\nx\nc"))
         assertEquals(" a+b a", diff("a\na", "a\nb\na"))
         assertEquals("-a b-c d+e", diff("a\nb\nc\nd", "b\nd\ne"))
-    }
-
-    @Test fun runsCloseTogetherShareASpikeThatFailedIfAnyDid() {
-        val day = 0L..1000L
-        val spikes = spikes(listOf(500L to true, 100L to true, 110L to false, 2000L to true), day, minGap = 0.05f)
-        assertEquals(listOf(0.1f to true, 0.5f to false), spikes.map { it.position to it.failed })
     }
 
     @Test fun dayContainsTheMoment() {

@@ -69,13 +69,6 @@ class RunRecordTest {
     }
 
     @Test
-    fun successIsOnlyCompleteWithoutFailures() {
-        assertEquals(99, RunStats(List(299) { run() } + run(success = false)).successPercent)
-        assertEquals(100, RunStats(listOf(run())).successPercent)
-        assertNull(RunStats(emptyList()).successPercent)
-    }
-
-    @Test
     fun summaryLeavesOutWhatIsUnknown() {
         assertEquals("1 run, none failed", RunStats(listOf(run())).summary())
         assertEquals("2 runs, 1 failed, usually 1.2 s", RunStats(listOf(run(durationMs = 1_250), run(success = false))).summary())

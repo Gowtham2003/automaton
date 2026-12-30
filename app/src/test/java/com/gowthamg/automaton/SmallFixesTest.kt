@@ -39,9 +39,9 @@ class SmallFixesTest {
 
     @Test
     fun theNextRunOfARoutineWithConditionsIsOnlyACheck() {
-        assertEquals("Rain runs tomorrow at 7:00", nextRunText(routine, isToday = false, "7:00"))
+        assertEquals("Next tomorrow at 7:00", nextRunText(routine, day = "tomorrow", "7:00"))
         val conditional = routine.copy(conditions = Condition.Group(conditions = listOf(Condition.Wifi("Home", connected = true))))
-        assertEquals("Rain: next check at 7:00", nextRunText(conditional, isToday = true, "7:00"))
+        assertEquals("Next check at 7:00", nextRunText(conditional, day = null, "7:00"))
     }
 
     @Test

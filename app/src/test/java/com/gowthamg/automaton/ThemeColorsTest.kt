@@ -17,16 +17,14 @@ class ThemeColorsTest {
         tertiary = Color.Magenta, error = Color.Green, errorContainer = Color.Green
     )
 
-    // Fixed tones of the wallpaper's palette: 30, 100 and 200 of the accent, 200 of the third one
+    // Fixed tones of the wallpaper's palette: 30 and 100 of the accent
     private val panel = wallpaperPanel(
-        tone30 = Color(0xFF723523), tone100 = Color(0xFFFFDBD1), tone200 = Color(0xFFFFB5A0),
-        third200 = Color(0xFFD8C58D)
+        tone30 = Color(0xFF723523), tone100 = Color(0xFFFFDBD1)
     )
 
     @Test fun panelUsesFixedTonesOfTheWallpaper() {
         assertEquals(Color(0xFF723523), panel.background)
         assertEquals(Color(0xFFFFDBD1), panel.content)
-        assertEquals(Color(0xFFD8C58D), panel.signal)
         assertEquals(GreenPanel.failure, panel.failure)
     }
 

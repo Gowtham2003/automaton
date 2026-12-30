@@ -36,9 +36,6 @@ class RunStats(runs: List<RunRecord>) {
     val count = runs.size
     val failed = runs.count { !it.success }
 
-    /** Rounded down, so that it is only 100 if none failed. Null without runs. */
-    val successPercent: Int? = if (runs.isEmpty()) null else (count - failed) * 100 / count
-
     /** The median, since a single slow run would distort an average. Null if none has a duration. */
     val usualDurationMs: Long? = runs.mapNotNull { it.durationMs }.median()
 

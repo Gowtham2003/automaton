@@ -1,5 +1,12 @@
 package com.gowthamg.automaton.ui
 
+import android.os.Build
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,15 +29,12 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,7 +67,7 @@ import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.durationText
 import com.gowthamg.automaton.missingSettings
 
-private const val RECENT_RUNS = 5
+private const val EARLIER_RUNS = 2
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +92,18 @@ fun AutomationScreen(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
+    var showTileHint by rememberSaveable { mutableStateOf(false) }
+
+    // Before Android 13, the user has to add the tile to the panel
+    val tileSlot = automation.tileSlot
+    if (showTileHint && tileSlot != null) {
+        AlertDialog(
+            onDismissRequest = { showTileHint = false },
+            title = { Text("Add the tile") },
+            text = { Text("Edit your Quick Settings panel and add \"${Tiles.label(tileSlot)}\". It runs this routine while it's turned on.") },
+            confirmButton = { TextButton(onClick = { showTileHint = false }) { Text("OK") } }
+        )
+    }
 
     if (showDelete) {
         AlertDialog(
@@ -130,6 +146,25 @@ fun AutomationScreen(
                                     onClick = { menuExpanded = false; onExport() }
                                 )
                             }
+                            when {
+                                tileSlot != null -> DropdownMenuItem(
+                                    text = { Text("Remove Quick Settings tile") },
+                                    onClick = { menuExpanded = false; onRemoveTile() }
+                                )
+                                hasFreeTile -> DropdownMenuItem(
+                                    text = { Text("Add Quick Settings tile") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onAddTile()
+                                        showTileHint = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                                    }
+                                )
+                                else -> DropdownMenuItem(
+                                    text = { Text("All Quick Settings tiles are in use") },
+                                    enabled = false,
+                                    onClick = {}
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Delete") },
                                 onClick = { menuExpanded = false; showDelete = true }
@@ -138,6 +173,23 @@ fun AutomationScreen(
                     }
                 }
             )
+        },
+        bottomBar = {
+            // Without its settings it can't run, and the problem above says so
+            if (automation.missingSettings().isEmpty()) {
+                Button(
+                    onClick = onRunNow,
+                    enabled = !isRunning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .heightIn(min = 52.dp)
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Text(if (isRunning) "Running…" else "Run now", Modifier.padding(start = 8.dp))
+                }
+            }
         }
     ) { innerPadding ->
         Column(
@@ -148,20 +200,16 @@ fun AutomationScreen(
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            AutomationHeader(automation.name, automation.triggers.first(), active = automation.enabled)
+            AutomationHeader(automation.name, automation.triggers.first(), active = automation.enabled) {
+                Switch(
+                    checked = automation.enabled,
+                    onCheckedChange = { onToggle() },
+                    modifier = Modifier.semantics { contentDescription = automation.name }
+                )
+            }
             // Its description is the last step
 
-            StatusCard(
-                automation = automation,
-                latest = runs.firstOrNull(),
-                skip = skip,
-                isRunning = isRunning,
-                missingAccess = missingAccess,
-                onAllow = onAllow,
-                onToggle = onToggle,
-                onRunNow = onRunNow,
-                onSetUp = onEdit
-            )
+            RoutineStatus(automation, runs.firstOrNull(), skip, missingAccess, onAllow, onSetUp = onEdit)
 
             SectionTitle("What it does")
             Steps(
@@ -177,14 +225,13 @@ fun AutomationScreen(
                 }
             }
 
-            // The latest is in the card
-            if (runs.size > 1) {
-                // Its figures count every run, also the one in the card
-                SectionTitle("History")
+            SectionTitle("Last run")
+            if (runs.isEmpty()) {
+                SecondaryText("Not run yet")
+            } else {
                 var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
-                RunStrip(runs)
-                RunFigures(RunStats(runs))
-                runs.drop(1).take(RECENT_RUNS).forEach { run ->
+                @Composable
+                fun Run(run: RunRecord) {
                     val expanded = expandedId == run.id
                     RunRow(
                         run = run,
@@ -194,12 +241,32 @@ fun AutomationScreen(
                         showName = false
                     )
                 }
-                if (runs.size > RECENT_RUNS + 1) {
-                    TextButton(onClick = onShowAllRuns) { Text("Show all ${runs.size}") }
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        val latest = runs.first()
+                        Run(latest)
+                        // Expanded, the run says it itself
+                        latest.lateMs?.takeIf { it >= NOTABLE_DELAY_MS && expandedId != latest.id }?.let {
+                            SecondaryText("Ran ${durationText(it)} late")
+                        }
+                    }
+                }
+                Column { runs.drop(1).take(EARLIER_RUNS).forEach { Run(it) } }
+                RunStats(runs).usualLateMs?.takeIf { it >= NOTABLE_DELAY_MS }?.let {
+                    SecondaryText("Your phone usually starts it ${durationText(it)} late.")
+                }
+                if (runs.size > EARLIER_RUNS + 1) {
+                    // Lines up with the text above, without the button's own padding
+                    TextButton(onClick = onShowAllRuns, modifier = Modifier.offset(x = (-12).dp)) {
+                        Text("All ${runs.size} runs")
+                    }
                 }
             }
 
-            TileSection(automation.tileSlot, hasFreeTile, onAddTile, onRemoveTile)
             // The user's own routines aren't restricted, so there is nothing to tell
             automation.permissions?.let { PermissionSection(it.summarize(automation.settings, automation.settingValues)) }
             ScriptSection(automation.script)
@@ -265,53 +332,19 @@ private fun PermissionSection(summary: List<PermissionSummary>) {
     if (expanded) others.forEach { PermissionRow(it) }
 }
 
-/** How the kept runs went, in a few numbers. */
-@Composable
-private fun RunFigures(stats: RunStats) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Figure("${stats.count}", if (stats.count == 1) "run" else "runs", Modifier.weight(1f))
-        stats.successPercent?.let { Figure("$it%", "succeeded", Modifier.weight(1f)) }
-        stats.usualDurationMs?.let { Figure(durationText(it), "usual time", Modifier.weight(1f)) }
-    }
-    stats.usualLateMs?.takeIf { it >= NOTABLE_DELAY_MS }?.let {
-        SecondaryText("Your phone usually starts it ${durationText(it)} late.")
-    }
-}
-
-@Composable
-private fun Figure(value: String, label: String, modifier: Modifier) {
-    // Read out together by screen readers
-    Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(value, style = MaterialTheme.typography.titleLarge)
-        SecondaryText(label)
-    }
-}
-
-@Composable
-private fun TileSection(slot: Int?, hasFreeTile: Boolean, onAdd: () -> Unit, onRemove: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            SectionTitle("Quick Settings tile")
-            SecondaryText(
-                when {
-                    slot != null -> "Runs it while it's turned on. If you don't see the tile, edit your Quick Settings " +
-                        "panel and add \"${Tiles.label(slot)}\"."
-                    hasFreeTile -> "Run it from the panel you pull down from the top of the screen."
-                    else -> "All ${Tiles.SLOTS.last} are in use. Remove one from another routine to use it here."
-                }
-            )
-        }
-        if (slot != null) OutlinedButton(onClick = onRemove) { Text("Remove") }
-        else if (hasFreeTile) OutlinedButton(onClick = onAdd) { Text("Add") }
-    }
-}
-
 /** The name and what kind of trigger starts it, at the top of an automation's or plugin's page. */
 @Composable
-internal fun AutomationHeader(name: String, trigger: Trigger, active: Boolean = true) {
+internal fun AutomationHeader(name: String, trigger: Trigger, active: Boolean = true, trailing: @Composable () -> Unit = {}) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         TriggerTile(trigger, size = 64.dp, active = active)
-        Text(name, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        Text(
+            name,
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() }
+        )
+        trailing()
     }
 }
 

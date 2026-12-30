@@ -1,28 +1,28 @@
 package com.gowthamg.automaton.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -32,13 +32,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,7 +54,12 @@ import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.TriggerManager
 import com.gowthamg.automaton.homeList
 import com.gowthamg.automaton.neededAccess
-import com.gowthamg.automaton.ui.theme.LocalPanelColors
+import com.gowthamg.automaton.HomeGroup
+import com.gowthamg.automaton.Trigger
+import com.gowthamg.automaton.nextAlarm
+import java.text.SimpleDateFormat
+import java.util.Date
+import kotlinx.coroutines.delay
 
 @Composable
 fun AutomationsScreen(
@@ -66,41 +75,26 @@ fun AutomationsScreen(
     onSettings: () -> Unit
 ) {
     val automations = triggerManager.automations
+    val runs = triggerManager.runLogs
     val neededAccess = automations.neededAccess(missingAccess)
-    val list = homeList(automations, triggerManager.runLogs, missingAccess)
-    val hasAttention = list.needAttention.isNotEmpty()
+    val tick by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    // A run may be newer than the last minute tick
+    val now = maxOf(tick, runs.firstOrNull()?.triggeredAt ?: 0)
+    val list = homeList(automations, runs, missingAccess, now)
+    // A single group needs no title, unless it says something is wrong
+    val showTitles = list.size > 1 || HomeGroup.NEEDS_ATTENTION in list
 
     val density = LocalDensity.current
     val window = with(density) { LocalWindowInfo.current.containerSize.let { it.width.toDp() to it.height.toDp() } }
     val isWide = window.first > window.second
-    val isShort = window.second < 500.dp
     val isLargeText = density.fontScale >= 1.3f
-    // Held at the top, the panel would leave no room for the routines
-    val panelScrolls = isShort || isLargeText
-    val panel: @Composable () -> Unit = {
-        TodayPanel(
-            automations,
-            triggerManager.runLogs,
-            belowStatusBar = panelScrolls,
-            onSettings = onSettings,
-            traceHeight = when {
-                isShort || density.fontScale >= 1.5f -> null
-                hasAttention -> 64.dp
-                else -> 96.dp
-            }
-        )
-    }
 
-    LightStatusBarIcons()
     Scaffold(
-        topBar = {
-            if (panelScrolls) {
-                // Stays behind the status bar while the panel scrolls away under it
-                Box(Modifier.fillMaxWidth().background(LocalPanelColors.current.background).statusBarsPadding())
-            } else {
-                panel()
-            }
-        },
         floatingActionButton = {
             AddButton(isSmall = isWide || isLargeText, onBrowsePlugins, onNewAutomation, onOpenPlayground)
         }
@@ -112,7 +106,7 @@ fun AutomationsScreen(
             // Leaves room to scroll the last switch out from under the Add button
             contentPadding = PaddingValues(bottom = 96.dp)
         ) {
-            if (panelScrolls) item(key = "panel") { panel() }
+            item(key = "header") { Header(runs, now, onSettings) }
             // In a wide window the button gets a column of its own, or it would cover a switch
             val besideButton = Modifier.padding(end = if (isWide) 72.dp else 0.dp)
             if (automations.isEmpty()) {
@@ -120,14 +114,13 @@ fun AutomationsScreen(
                     EmptyMessage(
                         "No routines yet",
                         "Install a ready-made one, or tap Add to make your own.",
-                        if (panelScrolls) Modifier else Modifier.fillParentMaxSize()
+                        Modifier.fillParentMaxHeight(0.7f)
                     ) {
                         Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
                         TextButton(onClick = onRestore) { Text("Restore a backup") }
                     }
                 }
             } else {
-                item(key = "space") { Spacer(Modifier.height(12.dp)) }
                 if (neededAccess != null) {
                     item(key = "access-hint") {
                         Box(besideButton) {
@@ -135,27 +128,73 @@ fun AutomationsScreen(
                         }
                     }
                 }
-                fun rows(routines: List<Pair<Automation, Attention?>>) =
+                list.forEach { (group, routines) ->
+                    if (showTitles) item(key = group) { GroupTitle(group.title) }
                     items(routines, key = { it.first.id }) { (automation, attention) ->
                         AutomationRow(
                             automation = automation,
-                            lastRun = triggerManager.runLogs.firstOrNull { it.automationId == automation.id },
+                            group = group,
+                            lastRun = runs.firstOrNull { it.automationId == automation.id },
                             attention = attention,
+                            now = now,
+                            isRunning = automation.id in triggerManager.runningIds,
                             onToggle = { onToggle(automation) },
+                            onRun = { triggerManager.runNow(automation) },
                             onOpen = { onOpen(automation) },
                             // Shows where a routine goes when it no longer needs attention
                             modifier = Modifier.animateItem().then(besideButton)
                         )
                     }
-                if (hasAttention) item(key = "attention-title") { GroupTitle("Needs attention") }
-                rows(list.needAttention)
-                if (hasAttention && list.others.isNotEmpty()) {
-                    item(key = "others-title") { GroupTitle("Other routines") }
                 }
-                rows(list.others.map { it to null })
             }
         }
     }
+}
+
+/** The screen's title, with how today went. */
+@Composable
+private fun Header(runs: List<RunRecord>, now: Long, onSettings: () -> Unit) {
+    val day = dayBounds(now)
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text("Routines", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+            SecondaryText(todaySummary(runs.filter { it.triggeredAt >= day.first && it.triggeredAt < day.last }))
+        }
+        IconButton(onClick = onSettings) {
+            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+        }
+    }
+}
+
+private fun todaySummary(today: List<RunRecord>): String {
+    val failed = today.count { !it.success }
+    val count = if (today.size == 1) "1 run today" else "${today.size} runs today"
+    return when {
+        today.isEmpty() -> "Nothing has run today"
+        failed == 0 -> "$count, none failed"
+        failed == today.size && failed == 1 -> "1 run today, and it failed"
+        else -> "$count, $failed failed"
+    }
+}
+
+/** When a scheduled routine runs next. With conditions, whether it will run isn't known yet. [day] is null for today. */
+internal fun nextRunText(automation: Automation, day: String?, time: String): String = listOfNotNull(
+    if (automation.conditions == NO_CONDITIONS) "Next" else "Next check",
+    day,
+    "at $time"
+).joinToString(" ")
+
+@Composable
+private fun nextRunLine(automation: Automation, now: Long): String? {
+    val at = nextAlarm(automation.triggers, now) ?: return null
+    val today = dayBounds(now)
+    val day = when {
+        at < today.last -> null
+        at < dayBounds(today.last).last -> "tomorrow"
+        // After a polar day or night it can be months away
+        else -> "on " + SimpleDateFormat("d MMMM", LocalConfiguration.current.locales[0]).format(Date(at))
+    }
+    return nextRunText(automation, day, timeOfDay(at))
 }
 
 @Composable
@@ -270,13 +309,21 @@ private fun Attention.reason(): String = when (this) {
 @Composable
 private fun AutomationRow(
     automation: Automation,
+    group: HomeGroup,
     lastRun: RunRecord?,
     attention: Attention?,
+    now: Long,
+    isRunning: Boolean,
     onToggle: () -> Unit,
+    onRun: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = MaterialTheme.colorScheme
+    val quiet = colors.onSurfaceVariant
+    val byHand = group == HomeGroup.WHEN_YOU_START_IT
+    // The group's title already says it
+    val isOnlyManual = byHand && automation.triggers.all { it is Trigger.Manual }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -293,33 +340,34 @@ private fun AutomationRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                automation.triggers.sentence() + if (automation.conditions == NO_CONDITIONS) "" else ", with conditions",
-                style = MaterialTheme.typography.bodyMedium,
-                color = quiet,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (attention != null) {
-                Text(
-                    attention.reason(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else if (lastRun != null) {
-                Text(
-                    text = "${if (lastRun.success) "Ran" else "Failed"} ${timeAgo(lastRun.triggeredAt)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (lastRun.success) quiet else MaterialTheme.colorScheme.error
-                )
+            @Composable
+            fun Line(text: String, color: Color = quiet) =
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 3, overflow = TextOverflow.Ellipsis)
+
+            if (!isOnlyManual) {
+                Line(automation.triggers.sentence() + if (automation.conditions == NO_CONDITIONS) "" else ", with conditions")
+            }
+            val next = if (group == HomeGroup.ON_A_SCHEDULE) nextRunLine(automation, now) else null
+            val ran = lastRun?.let { "${if (it.success) "Ran" else "Failed"} ${timeAgo(it.triggeredAt)}" }
+            when {
+                attention != null -> Line(attention.reason(), colors.error)
+                isRunning -> Line("Running…", colors.primary)
+                next != null -> Line(next, colors.primary)
+                ran != null -> Line(ran, if (lastRun.success) quiet else colors.error)
+                isOnlyManual -> Line("Not run yet")
             }
         }
-        Switch(
-            checked = automation.enabled,
-            onCheckedChange = { onToggle() },
-            modifier = Modifier.semantics { contentDescription = automation.name }
-        )
+        // A routine started by hand is turned off on its page. Sharing needs something shared to it
+        if (!byHand) {
+            Switch(
+                checked = automation.enabled,
+                onCheckedChange = { onToggle() },
+                modifier = Modifier.semantics { contentDescription = automation.name }
+            )
+        } else if (Trigger.Manual in automation.triggers) {
+            FilledTonalIconButton(onClick = onRun, enabled = !isRunning) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Run ${automation.name}")
+            }
+        }
     }
 }
