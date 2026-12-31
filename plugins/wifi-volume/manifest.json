@@ -4,7 +4,7 @@
   "name": "Quiet at work",
   "summary": "Turns the ringtone down at work",
   "description": "Turns the ringtone down at work and back up when you leave. After installing, choose your work network in the first trigger, and the second follows; until then it works with any Wi-Fi.",
-  "version": 2,
+  "version": 3,
   "author": "Automaton",
   "triggers": [
     { "type": "wifi", "connected": true },

@@ -4,7 +4,7 @@
   "name": "Battery alert",
   "summary": "When it's low, and when it's charged",
   "description": "Notifies you when the battery is getting low, and rings an alarm when it is charged enough to unplug. You can change either. To wait for a full battery, change \"above 80%\" to 99%.",
-  "version": 4,
+  "version": 5,
   "author": "Automaton",
   "triggers": [
     { "type": "battery", "condition": "below", "threshold": 20 },

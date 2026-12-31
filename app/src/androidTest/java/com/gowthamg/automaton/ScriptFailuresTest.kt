@@ -133,6 +133,23 @@ class ScriptFailuresTest {
         assertEquals(listOf("TypeError", "TypeError", "manual undefined undefined"), output.map { it.text })
     }
 
+    @Test
+    fun everyOfficialPluginIsValidJavaScript() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val plugins = OfficialPlugins.load(context)
+        assertEquals(15, plugins.size)
+        withContext(Dispatchers.Main) {
+            val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+            val manager = TriggerManager(context, scope)
+            try {
+                plugins.forEach { assertEquals(it.name, null, manager.syntaxProblem(it.script)) }
+            } finally {
+                manager.close()
+                scope.cancel()
+            }
+        }
+    }
+
     private val warning = "Warning: sound.setVolume failed: "
 
     @Test

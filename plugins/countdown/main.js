@@ -1,5 +1,5 @@
-const { what } = context.settings;
-const date = context.settings.date.trim();
+const { what } = atm.context.settings;
+const date = atm.context.settings.date.trim();
 
 const [, year, month, day] = (date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || []).map(Number);
 // Counted in UTC, where every day is as long as any other
@@ -11,6 +11,6 @@ const days = Math.round((then - Date.UTC(now.getFullYear(), now.getMonth(), now.
 const count = n => `${n} ${n === 1 ? 'day' : 'days'}`;
 const text = days > 0 ? `${count(days)} to ${what}` : days === 0 ? `${what} is today` : `${what} was ${count(-days)} ago`;
 
-showOnWidget(text);
+atm.widget.set(text);
 console.log(text);
-if (context.event === 'manual') toast(text);
+if (atm.context.trigger.type === 'manual') atm.notify.toast(text);

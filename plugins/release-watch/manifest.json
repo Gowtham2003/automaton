@@ -4,7 +4,7 @@
   "name": "Release watch",
   "summary": "New versions on GitHub",
   "description": "Tells you when a project on GitHub publishes a new version, and shows the latest one on its widget. Asks GitHub without an account.",
-  "version": 1,
+  "version": 2,
   "author": "Automaton",
   "triggers": [
     {"type": "interval", "minutes": 360}

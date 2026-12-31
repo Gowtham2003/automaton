@@ -1,18 +1,12 @@
-const { above, below } = context.settings;
-const from = context.settings.from.trim().toUpperCase();
-const to = context.settings.to.trim().toUpperCase();
+const { above, below } = atm.context.settings;
+const from = atm.context.settings.from.trim().toUpperCase();
+const to = atm.context.settings.to.trim().toUpperCase();
 
 async function getJson(url) {
-  let response;
   // The phone may still be connecting when the alarm wakes it
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await sleep(10000);
-    response = await fetch(url);
-    if (!response.error) break;
-  }
-  if (response.error) throw new Error(response.error);
+  const response = await atm.http.get(url, { attempts: 3, throwOnError: false });
   if (!response.ok) throw new Error(`The rate service answered ${response.status}`);
-  return JSON.parse(response.body);
+  return response.json();
 }
 
 // Always through dollars: the service's direct rates for rarely traded pairs can be far off
@@ -29,13 +23,15 @@ const text = price.toLocaleString('en-US', price >= 1000 ? { maximumFractionDigi
   : { maximumSignificantDigits: 4 });
 
 console.log(`1 ${from} = ${text} ${to}`);
-showOnWidget(`1 ${from} = ${text} ${to}`);
-if (context.event === 'manual') toast(`1 ${from} = ${text} ${to}`);
+atm.widget.set(`1 ${from} = ${text} ${to}`);
+if (atm.context.trigger.type === 'manual') atm.notify.toast(`1 ${from} = ${text} ${to}`);
 
 // Notify once when a limit is passed, and again only after the price has gone back
 const zone = above > 0 && price > above ? 'above' : below > 0 && price < below ? 'below' : '';
 const key = [from, to, above, below, zone].join('/');
-if (key !== await storage.get('zone')) {
-  await storage.set('zone', key);
-  if (zone) notify(`${from} is ${zone} ${zone === 'above' ? above : below} ${to}`, `1 ${from} = ${text} ${to}`);
+if (key !== await atm.storage.get('zone')) {
+  await atm.storage.set('zone', key);
+  if (zone) {
+    atm.notify.show(`${from} is ${zone} ${zone === 'above' ? above : below} ${to}`, { text: `1 ${from} = ${text} ${to}` });
+  }
 }

@@ -1,16 +1,16 @@
-const { mode } = context.settings;
-const { hour, minute } = context.data;
+const { mode } = atm.context.settings;
+const { hour, minute } = atm.context.trigger;
 const clock = new Date();
 
 const isEvening = h => h >= 17 || h < 5;
 
 // How this silenced the phone, or empty if it didn't
-const silencedBy = await storage.get('silencedBy') || '';
+const silencedBy = await atm.storage.get('silencedBy', '');
 // The two times, in minutes after midnight, as far as they are known from earlier runs
-const times = JSON.parse(await storage.get('times') || '{}');
+const times = await atm.storage.get('times', {});
 
 let night;
-if (context.event === 'start') {
+if (atm.context.trigger.type === 'start') {
   // The phone may have been off at one of the times
   const now = clock.getHours() * 60 + clock.getMinutes();
   const { evening, morning } = times;
@@ -24,24 +24,24 @@ if (context.event === 'start') {
   night = isEvening(hour === undefined ? clock.getHours() : hour);
   if (hour !== undefined) {
     times[night ? 'evening' : 'morning'] = hour * 60 + minute;
-    await storage.set('times', JSON.stringify(times));
+    await atm.storage.set('times', times);
   }
 }
 
-if (context.event === 'start' && night === (silencedBy !== '')) {
+if (atm.context.trigger.type === 'start' && night === (silencedBy !== '')) {
   // Leave alone what you may have changed yourself
   console.log('Nothing was missed while the phone was off');
 } else {
   // End the night the way it began, even if the setting has changed since
   const used = night ? mode : silencedBy || mode;
   if (used === 'Do Not Disturb') {
-    setDoNotDisturb(night);
+    atm.sound.setDoNotDisturb(night);
   } else {
-    setSoundMode(night ? used.toLowerCase() : 'normal');
+    atm.sound.setMode(night ? used.toLowerCase() : 'normal');
   }
-  await storage.set('silencedBy', night ? mode : '');
+  await atm.storage.set('silencedBy', night ? mode : '');
 
   const status = night ? `Quiet for the night: ${mode}` : 'Sound is back on';
   console.log(status);
-  if (context.event === 'manual') toast(status);
+  if (atm.context.trigger.type === 'manual') atm.notify.toast(status);
 }

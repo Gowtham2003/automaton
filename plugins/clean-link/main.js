@@ -1,4 +1,4 @@
-const { url } = context.data;
+const { url } = atm.context.trigger;
 
 // Names of parameters that only say where you came from
 const TRACKING = /^(utm_\w+|fbclid|gclid|gclsrc|dclid|msclkid|twclid|yclid|mc_cid|mc_eid|igshid|igsh|ref_src|ref_url|_hsenc|_hsmi)$/i;
@@ -17,10 +17,10 @@ function clean(link) {
 }
 
 if (!url) {
-  toast('Share a link to this');
+  atm.notify.toast('Share a link to this');
 } else {
   const result = clean(url);
-  copyText(result);
+  atm.clipboard.copy(result);
   console.log(result);
-  toast(result === url ? 'Copied. There was nothing to remove' : 'Copied the clean link');
+  atm.notify.toast(result === url ? 'Copied. There was nothing to remove' : 'Copied the clean link');
 }

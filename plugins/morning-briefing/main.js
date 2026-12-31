@@ -1,17 +1,11 @@
-const { units } = context.settings;
-const city = context.settings.city.trim();
+const { units } = atm.context.settings;
+const city = atm.context.settings.city.trim();
 
 async function getJson(url) {
-  let response;
   // The phone may still be connecting when the alarm wakes it
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await sleep(10000);
-    response = await fetch(url);
-    if (!response.error) break;
-  }
-  if (response.error) throw new Error(response.error);
+  const response = await atm.http.get(url, { attempts: 3, throwOnError: false });
   if (!response.ok) throw new Error(`The weather service answered ${response.status}`);
-  return JSON.parse(response.body);
+  return response.json();
 }
 
 // The first code that is at least the day's weather code (WMO 4677)
@@ -22,7 +16,7 @@ const WEATHER = [
 
 async function getWeather() {
   // Look the city up only once
-  let place = JSON.parse(await storage.get('place') || 'null');
+  let place = await atm.storage.get('place');
   if (!place || place.city !== city) {
     const found = await getJson(
       `https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`
@@ -30,7 +24,7 @@ async function getWeather() {
     if (!found.results) throw new Error(`No place called "${city}" was found`);
     const { name, latitude, longitude } = found.results[0];
     place = { city, name, latitude, longitude };
-    await storage.set('place', JSON.stringify(place));
+    await atm.storage.set('place', place);
   }
 
   const { daily } = await getJson(
@@ -43,12 +37,12 @@ async function getWeather() {
   const low = Math.round(daily.temperature_2m_min[0]);
   const high = Math.round(daily.temperature_2m_max[0]);
   const rain = daily.precipitation_probability_max[0];
-  showOnWidget(`${low} to ${high}°, ${sky}`);
+  atm.widget.set(`${low} to ${high}°, ${sky}`);
   return `Today in ${place.name}: ${sky}, ${low} to ${high} degrees` +
     (rain === null ? '.' : `, with a ${rain}% chance of rain.`);
 }
 
-const { hour } = context.data;
+const { hour } = atm.context.trigger;
 const greeting = hour === undefined ? 'Hello.'
   : hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.';
 
@@ -61,10 +55,10 @@ try {
   weather = 'The weather could not be loaded.';
   problem = e;
 }
-const { battery } = await getDeviceInfo();
+const { battery } = await atm.device.info();
 const text = `${weather} The battery is at ${battery}%.`;
 
 console.log(text);
-notify(greeting.replace('.', ''), text);
-await speak(`${greeting} ${text}`);
+atm.notify.show(greeting.replace('.', ''), { text });
+await atm.speech.say(`${greeting} ${text}`);
 if (problem) throw problem;

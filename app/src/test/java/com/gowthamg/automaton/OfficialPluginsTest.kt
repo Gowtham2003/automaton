@@ -39,4 +39,17 @@ class OfficialPluginsTest {
         }
         assertEquals(plugins.size, plugins.distinctBy { it.info.id }.size)
     }
+
+    @Test
+    fun `no official plugin uses a removed name, or needs more than it asks for`() {
+        val removed = Regex(
+            "(?<![.\\w])(fetch|notify|alarm|toast|speak|ask|askText|sleep|torch|vibrate|setVolume|setSoundMode|" +
+                "setDoNotDisturb|setBrightness|setScreenTimeout|setWallpaper|showOnWidget|copyText|openUrl|openApp|" +
+                "mediaControl|getNowPlaying|getDeviceInfo|runRoutine)\\s*\\(|context\\.(data|event)|(?<!atm\\.)\\bstorage\\."
+        )
+        folders.map { read(it) }.forEach { plugin ->
+            assertEquals(plugin.name, null, removed.find(plugin.script)?.value)
+            assertTrue(plugin.name, suggestPermissions(plugin.script).granted.all { it in plugin.permissions })
+        }
+    }
 }

@@ -4,7 +4,7 @@
   "name": "Tally",
   "summary": "Counts water, coffee or a habit",
   "description": "Counts water, coffee, a habit or anything else: tap it to add one. Its widget shows today's count, which starts again at midnight.",
-  "version": 1,
+  "version": 2,
   "author": "Automaton",
   "triggers": [
     {"type": "manual"},

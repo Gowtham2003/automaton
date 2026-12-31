@@ -4,7 +4,7 @@
   "name": "Clean link",
   "summary": "Copies links without tracking",
   "description": "Share a link to it, and it copies the link without the parts that track you.",
-  "version": 1,
+  "version": 2,
   "author": "Automaton",
   "triggers": [
     {"type": "share"}

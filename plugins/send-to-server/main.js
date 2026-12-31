@@ -1,19 +1,11 @@
-const { address, format } = context.settings;
-const { event, data } = context;
+const { address, format } = atm.context.settings;
+const { trigger } = atm.context;
 
-const options = format === 'JSON'
-  ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event, ...data }) }
-  : { method: 'POST', body: data.url || data.text || event };
-
-let response;
 // The phone may still be connecting, for example just after joining Wi-Fi
-for (let attempt = 0; attempt < 3; attempt++) {
-  if (attempt > 0) await sleep(10000);
-  response = await fetch(address, options);
-  if (!response.error) break;
-}
-if (response.error) throw new Error(response.error);
-if (!response.ok) throw new Error(`The server answered ${response.status}`);
+const options = format === 'JSON'
+  ? { attempts: 3, json: trigger }
+  : { attempts: 3, body: trigger.url || trigger.text || trigger.label };
+await atm.http.post(address, options);
 
 console.log('Sent');
-if (event === 'share' || event === 'manual') toast('Sent');
+if (trigger.type === 'share' || trigger.type === 'manual') atm.notify.toast('Sent');

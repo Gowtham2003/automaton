@@ -1,14 +1,14 @@
-const { app, title, text } = context.data;
+const { type, appName, title, text } = atm.context.trigger;
 
-if (app === undefined) {
+if (type !== 'notification') {
   // "Run now" has no notification
-  notify('Urgent messages works', 'An alarm will ring when a notification contains your word');
+  atm.notify.show('Urgent messages works', { text: 'An alarm will ring when a notification contains your word' });
 } else {
-  if (context.settings.showMessage) {
-    alarm(title ? `${title} (${app})` : app, text);
+  if (atm.context.settings.showMessage) {
+    atm.alarm.ring(title ? `${title} (${appName})` : appName, { text });
   } else {
-    alarm('Urgent message', `Open ${app} to read it`);
+    atm.alarm.ring('Urgent message', { text: `Open ${appName} to read it` });
   }
   // Without the message, since the output is kept in Activity
-  console.log(`From ${app}`);
+  console.log(`From ${appName}`);
 }

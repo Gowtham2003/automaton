@@ -4,7 +4,7 @@
   "name": "Countdown",
   "summary": "Days left until a date",
   "description": "Shows on its widget how many days are left until a date, such as a trip or a birthday.",
-  "version": 1,
+  "version": 2,
   "author": "Automaton",
   "triggers": [
     {"type": "dailyTime", "hour": 0, "minute": 0},

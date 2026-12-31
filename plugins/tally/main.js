@@ -1,16 +1,16 @@
-const { what } = context.settings;
+const { what } = atm.context.settings;
 const today = new Date().toDateString();
-const saved = JSON.parse(await storage.get('tally') || '{}');
+const saved = await atm.storage.get('tally', {});
 let count = saved.day === today ? saved.count : 0;
 
 // The run at midnight only brings the widget up to date
-const tapped = context.data.hour === undefined;
+const tapped = atm.context.trigger.type !== 'dailyTime';
 if (tapped) {
   count++;
-  await storage.set('tally', JSON.stringify({ day: today, count }));
+  await atm.storage.set('tally', { day: today, count });
 }
 
 const text = `${what}: ${count}`;
-showOnWidget(text);
+atm.widget.set(text);
 console.log(text);
-if (tapped) toast(text);
+if (tapped) atm.notify.toast(text);
