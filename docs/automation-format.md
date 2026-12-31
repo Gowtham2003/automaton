@@ -134,6 +134,7 @@ These are defaults: the user can change times, thresholds and network names afte
 | `charger` | `connected` | The charger is connected, or with `false` disconnected |
 | `screen` | `on` | The screen is on, or with `false` off |
 | `battery` | `condition`, `threshold`, as in the trigger | The battery is below or above the level |
+| `internet` | `connected` | The phone can reach the internet, over Wi-Fi, mobile data or a VPN, or with `false` can't. A network stuck at a login page doesn't count |
 | `wifi` | `connected`, optional `ssid` | The phone is on this network (any if `ssid` is missing), or with `false` isn't. If Android doesn't let Automaton read the name, a condition with `ssid` isn't met either way |
 
 They are checked once, when a trigger fires; if they aren't met, nothing runs and nothing is logged. Runs the user starts ignore them. Like triggers, they are defaults that the user can change and that updates keep.
