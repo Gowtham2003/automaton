@@ -64,7 +64,7 @@ internal fun CalendarFields(
             )
         }
     }
-    SecondaryText("All-day, declined and \"free\" events don't count.")
+    SecondaryText("All-day, declined, cancelled and free events are ignored.")
 }
 
 @Composable

@@ -1,21 +1,19 @@
 package com.gowthamg.automaton.ui
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.Modifier
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +22,9 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.BatteryCondition
@@ -48,7 +48,7 @@ private val CONDITION_TYPES = listOf(
     ConditionType("Battery level", "Below or above a percentage", Condition.Battery(20, BatteryCondition.ABOVE)),
     ConditionType("Internet", "Connected or not", Condition.Internet(connected = true)),
     ConditionType("Wi-Fi network", "Connected or not, any network or one", Condition.Wifi("", connected = true)),
-    ConditionType("Calendar event", "During one or not", Condition.CalendarEvent()),
+    ConditionType("Calendar event", "During an event or not", Condition.CalendarEvent()),
     // Mostly wanted for "or" inside "and"
     ConditionType("Group", "Several conditions where any or all have to be met", Condition.Group(any = true))
 )
@@ -95,10 +95,11 @@ internal fun Condition.sentence(): String = when (this) {
         else -> "not connected to ${ssid.ifEmpty { "Wi-Fi" }}"
     }
     is Condition.CalendarEvent -> buildString {
-        append(if (during) "an event is going on" else "no event is going on")
+        append(if (during) "an event" else "no event")
         if (words.isNotEmpty()) append(" with “$words” in its title")
-        if (calendar.isNotEmpty()) append(" in $calendar")
-        if (allDay) append(", all-day ones too")
+        append(" is happening")
+        if (calendar.isNotEmpty()) append(" in the $calendar calendar")
+        if (allDay) append(", including all-day events")
     }
     is Condition.Group -> conditions.map { if (it is Condition.Group) "(${it.sentence()})" else it.sentence() }
         .joinToString(if (any) " or " else " and ")
@@ -237,8 +238,8 @@ private fun CalendarConditionFields(
     onChange: (Condition) -> Unit
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(condition.during, onClick = { onChange(condition.copy(during = true)) }, label = { Text("During") })
-        FilterChip(!condition.during, onClick = { onChange(condition.copy(during = false)) }, label = { Text("Not during") })
+        FilterChip(condition.during, onClick = { onChange(condition.copy(during = true)) }, label = { Text("During an event") })
+        FilterChip(!condition.during, onClick = { onChange(condition.copy(during = false)) }, label = { Text("Not during an event") })
     }
     if (isAllowed) CalendarPicker(condition.calendar, condition.account) { calendar, account ->
         onChange(condition.copy(calendar = calendar, account = account))
@@ -263,7 +264,10 @@ private fun CalendarConditionFields(
         Text("Include all-day events", Modifier.weight(1f))
         Switch(condition.allDay, onCheckedChange = null)
     }
-    SecondaryText("Declined, cancelled and \"free\" events don't count. All-day events, if included, count even when free.")
+    SecondaryText(
+        "Declined, cancelled and free events are ignored." +
+            if (condition.allDay) " All-day events count even if marked free." else ""
+    )
 }
 
 @Composable

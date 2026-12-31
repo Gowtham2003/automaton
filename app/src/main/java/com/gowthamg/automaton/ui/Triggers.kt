@@ -222,7 +222,7 @@ internal fun Trigger.sentence(): String = when (this) {
         val minutes = if (offset == 1) "1 minute" else "$offset minutes"
         append(if (offset == 0) "When $event" else "$minutes ${if (atStart) "before" else "after"} $event")
         if (words.isNotEmpty()) append(" with “$words” in its title")
-        if (calendar.isNotEmpty()) append(" in $calendar")
+        if (calendar.isNotEmpty()) append(" in the $calendar calendar")
     }
 }
 

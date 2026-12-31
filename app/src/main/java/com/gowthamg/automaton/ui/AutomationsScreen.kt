@@ -275,7 +275,7 @@ internal fun Access.hint(): String = when (this) {
     Access.BACKGROUND -> "Android may stop your routines until you let Automaton run in the background."
     Access.WIFI_NAMES -> "To recognise a Wi-Fi network by name, Android needs location switched on and " +
         "allowed all the time. Automaton only reads the network's name."
-    Access.CALENDAR -> "To run routines from your calendar, Automaton needs to read it."
+    Access.CALENDAR -> "To run or check routines by your calendar, Automaton needs to read it."
     Access.BLUETOOTH -> "To notice your Bluetooth devices, Automaton needs access to nearby devices."
     Access.READ_NOTIFICATIONS -> "To notice other apps' notifications or see what's playing, Automaton needs " +
         "notification access. It only looks while a routine needs it."

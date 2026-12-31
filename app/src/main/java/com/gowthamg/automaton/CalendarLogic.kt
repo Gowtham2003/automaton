@@ -1,7 +1,8 @@
 package com.gowthamg.automaton
 
 import org.json.JSONObject
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.TimeZone
 
 // What calendar triggers run and when, kept free of system services so it can be unit tested on the JVM.
@@ -51,14 +52,10 @@ fun <T> readOrNull(read: () -> List<T>?): List<T>? = try {
     null
 }
 
-/** Android gives an all-day event as midnight UTC. This is midnight of the same date in [zone]. */
-fun localDate(utcMidnight: Long, zone: TimeZone = TimeZone.getDefault()): Long {
-    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMidnight }
-    return Calendar.getInstance(zone).apply {
-        clear()
-        set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
-    }.timeInMillis
-}
+/** Android gives an all-day event as midnight UTC. This is the start of the same date in [zone]. */
+fun localDate(utcMidnight: Long, zone: TimeZone = TimeZone.getDefault()): Long =
+    Instant.ofEpochMilli(utcMidnight).atZone(ZoneOffset.UTC).toLocalDate()
+        .atStartOfDay(zone.toZoneId()).toInstant().toEpochMilli()
 
 private fun Trigger.CalendarEvent.momentOf(o: Occurrence): Long =
     if (atStart) o.begin - offset * 60_000L else o.end + offset * 60_000L

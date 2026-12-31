@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.TimeZone
 
 class CalendarLogicTest {
@@ -103,5 +105,14 @@ class CalendarLogicTest {
         assertEquals(null, readOrNull<Int> { null })
         assertEquals(null, readOrNull<Int> { throw SecurityException() })
         assertEquals(listOf(1), readOrNull { listOf(1) })
+    }
+    @Test fun anAllDayDateWithDaylightSaving() {
+        fun utc(date: String, hour: Int = 0) = LocalDate.parse(date).atTime(hour, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        fun startsAt(date: String, zone: String) = localDate(utc(date), TimeZone.getTimeZone(zone))
+        assertEquals(utc("2026-06-30", 22), startsAt("2026-07-01", "Europe/Berlin"))
+        assertEquals(utc("2026-11-30", 23), startsAt("2026-12-01", "Europe/Berlin"))
+        // In Havana midnight is skipped in March and happens twice in November: the day starts at the first moment it can
+        assertEquals(utc("2026-03-08", 5), startsAt("2026-03-08", "America/Havana"))
+        assertEquals(utc("2026-11-01", 4), startsAt("2026-11-01", "America/Havana"))
     }
 }

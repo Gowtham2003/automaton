@@ -106,7 +106,7 @@ A package can come from anyone, so Automaton:
 | `bluetooth` | `connected`. For any device until the user chooses one | `name` (of the chosen device, empty for any), `connected` |
 | `nfc` | None. The user scans their own tag before turning it on | `tag` (the name the user gave it, may be empty) |
 | `notification` | Optional `app` (a package name, such as `com.whatsapp`) and `words` (text the title or text must contain, ignoring case). Without either, the user has to choose before turning it on. Needs the `readNotifications` permission; `context.event` is `"notification"` | `app` (its name), `package`, `title`, `text` |
-| `calendar` | `on`: `"start"` or `"end"`. Optional `minutes` (0 to 30: early for a start, late for an end), `words` (text the title must contain, ignoring case), `calendar` and `account` (its name and account on the phone; any calendar if missing). All-day, declined and "free" events don't count. Needs the `readCalendar` permission; `context.event` is `"calendar"` | `title`, `location`, `start`, `end` (milliseconds since 1970) |
+| `calendar` | `on`: `"start"` or `"end"`. Optional `minutes` (0 to 30: early for a start, late for an end), `words` (text the title must contain, ignoring case), `calendar` and `account` (its name and account on the phone; any calendar if missing). All-day, declined, cancelled and free events are ignored. Needs the `readCalendar` permission; `context.event` is `"calendar"` | `title`, `location`, `start`, `end` (milliseconds since 1970) |
 
 The user can start any routine with "Run now", a Quick Settings tile or a widget, whatever its triggers. Those with the `manual` trigger can also appear when the user presses and holds the Automaton icon. Then `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
 
@@ -137,7 +137,7 @@ These are defaults: the user can change times, thresholds and network names afte
 | `battery` | `condition`, `threshold`, as in the trigger | The battery is below or above the level |
 | `internet` | `connected` | The phone can reach the internet, over Wi-Fi, mobile data or a VPN, or with `false` can't. A network stuck at a login page doesn't count |
 | `wifi` | `connected`, optional `ssid` | The phone is on this network (any if `ssid` is missing), or with `false` isn't. If Android doesn't let Automaton read the name, a condition with `ssid` isn't met either way |
-| `calendar` | `during`, optional `words`, `calendar`, `account` (as in the trigger) and `allDay` | An event is going on, or with `false` none is. Declined, cancelled and "free" events don't count. With `allDay` true, all-day events count too, also free ones. Needs the `readCalendar` permission. Without calendar access it isn't met either way |
+| `calendar` | `during`, optional `words`, `calendar`, `account` (as in the trigger) and `allDay` | An event is going on, or with `false` none is. Declined, cancelled and free events are ignored. With `allDay` true, all-day events count too, even if marked free. Needs the `readCalendar` permission. Without calendar access it isn't met either way |
 
 They are checked once, when a trigger fires; if they aren't met, nothing runs and nothing is logged. Runs the user starts ignore them. Like triggers, they are defaults that the user can change and that updates keep.
 
@@ -154,7 +154,7 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | `display` | `true` | `setBrightness()` and `setScreenTimeout()`. The user also has to let Automaton modify system settings |
 | `wallpaper` | `true` | `setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
 | `readNotifications` | `true` | What the notification that started the script says, in `context.data`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, `context.data` is empty |
-| `readCalendar` | `true` | Calendar conditions, and the event that started the script, in `context.data`. Always shown as a warning. The calendar trigger and condition need it |
+| `readCalendar` | `true` | Calendar conditions, and the event that started the script, in `context.data`. Always shown as a warning. A package with the calendar trigger or condition must declare it. If the user adds a calendar trigger to a plugin without this, `context.data` is empty |
 | `nowPlaying` | `true` | `getNowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
 
 `toast`, `vibrate`, `torch`, `showOnWidget`, `sleep` and `storage` need no permission.
