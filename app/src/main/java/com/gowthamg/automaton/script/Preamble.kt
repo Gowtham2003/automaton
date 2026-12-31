@@ -121,8 +121,17 @@ internal val PREAMBLE_PREFIX = """
             request: (url, options) => __call('http.request', { url, opts: __options(options) })
         }),
         storage: Object.freeze({
-            get: (key) => __call('storage.get', { key }, (r) => r.value === undefined ? null : r.value),
-            set: (key, value) => __call('storage.set', { key, value: String(value) })
+            get: (key, fallback = null) => __call('storage.get', { key }, (r) => {
+                if (r.value === undefined) return fallback;
+                try {
+                    return JSON.parse(r.value);
+                } catch (e) {
+                    return r.value;
+                }
+            }),
+            // What JSON can't hold becomes undefined, which the app refuses
+            set: (key, value) => __call('storage.set', { key, value: JSON.stringify(value) }),
+            delete: (key) => __call('storage.delete', { key })
         }),
         time: Object.freeze({
             sleep: (ms) => __call('time.sleep', { ms })

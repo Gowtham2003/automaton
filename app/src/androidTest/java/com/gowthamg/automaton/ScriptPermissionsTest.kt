@@ -60,7 +60,7 @@ class ScriptPermissionsTest {
 
     /** What any script may use: it stays on the phone and is easy to notice or undo. */
     private val free = setOf(
-        "time.sleep", "notify.toast", "device.vibrate", "device.setTorch", "widget.set", "storage.get", "storage.set"
+        "time.sleep", "notify.toast", "device.vibrate", "device.setTorch", "widget.set", "storage.get", "storage.set", "storage.delete"
     )
 
     @Test

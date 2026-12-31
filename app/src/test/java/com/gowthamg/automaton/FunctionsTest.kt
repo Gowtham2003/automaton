@@ -10,6 +10,7 @@ import com.gowthamg.automaton.script.LimitExceededException
 import com.gowthamg.automaton.script.Phone
 import com.gowthamg.automaton.script.RunContext
 import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
+import com.gowthamg.automaton.script.ScriptStorage
 import com.gowthamg.automaton.script.functionsNeeding
 import com.gowthamg.automaton.ui.FUNCTIONS
 import java.io.File
@@ -49,7 +50,7 @@ class FunctionsTest {
 
     private val gates = mapOf(
         "notify.toast" to free, "device.vibrate" to free, "device.setTorch" to free, "widget.set" to free,
-        "time.sleep" to free, "storage.get" to free, "storage.set" to free,
+        "time.sleep" to free, "storage.get" to free, "storage.set" to free, "storage.delete" to free,
         "notify.show" to Gate.Needs(Permission.NOTIFY),
         "ask.choice" to Gate.Needs(Permission.NOTIFY),
         "ask.text" to Gate.Needs(Permission.NOTIFY),
@@ -83,6 +84,7 @@ class FunctionsTest {
         "time.sleep" to mapOf("ms" to 1),
         "storage.get" to mapOf("key" to "k"),
         "storage.set" to mapOf("key" to "k", "value" to "v"),
+        "storage.delete" to mapOf("key" to "k"),
         "notify.show" to mapOf("title" to "t", "text" to "b"),
         "ask.choice" to mapOf("question" to "q", "buttons" to JSONArray(listOf("a")), "text" to ""),
         "ask.text" to mapOf("question" to "q", "text" to ""),
@@ -236,7 +238,8 @@ class FunctionsTest {
 
     /** A phone that records what reaches it, and the scope it was given to open things in. */
     private class Recorder {
-        val reached = mutableListOf<String>()
+        // Requests are logged from several threads
+        val reached: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf<String>())
         val scopes = mutableListOf<CoroutineScope>()
         val phone = Proxy.newProxyInstance(Phone::class.java.classLoader, arrayOf(Phone::class.java)) { _, method, args ->
             scopes += args.orEmpty().filterIsInstance<CoroutineScope>()
@@ -408,6 +411,22 @@ class FunctionsTest {
         } finally {
             server.close()
         }
+    }
+
+    @Test fun storageGivesBackWhatItHoldsAndForgetsWhatIsDeleted() = runBlocking {
+        val values = mutableMapOf("k" to "plain text")
+        val storage = object : ScriptStorage {
+            override suspend fun get(key: String) = values[key]
+            override suspend fun set(key: String, value: String) { values[key] = value }
+            override suspend fun delete(key: String) { values.remove(key) }
+        }
+        val run = RunContext(
+            Recorder().phone, null, storage, CoroutineScope(Dispatchers.Unconfined), CompletableDeferred(), {}
+        )
+        val key = JSONObject().put("key", "k")
+        assertEquals("plain text", dispatcher.call(run, "storage.get", key).getString("value"))
+        dispatcher.call(run, "storage.delete", JSONObject().put("key", "k"))
+        assertTrue(values.isEmpty())
     }
 
     @Test fun helpNamesEveryFunction() {

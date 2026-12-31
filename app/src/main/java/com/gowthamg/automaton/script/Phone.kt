@@ -10,6 +10,7 @@ import org.json.JSONObject
 interface ScriptStorage {
     suspend fun get(key: String): String?
     suspend fun set(key: String, value: String)
+    suspend fun delete(key: String)
 }
 
 /** What script functions do outside the sandbox. */

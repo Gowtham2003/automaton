@@ -126,6 +126,10 @@ private val CALLS: List<Call<*>> = listOf(
     ) { (key, value) ->
         storage?.set(key, value)
         JSONObject()
+    },
+    call("storage.delete", Gate.Free("Only the routine's own storage"), { anyText("key") }) { key ->
+        storage?.delete(key)
+        JSONObject()
     }
 )
 

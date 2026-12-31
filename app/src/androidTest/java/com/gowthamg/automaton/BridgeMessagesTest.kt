@@ -33,6 +33,7 @@ class BridgeMessagesTest {
         "media.previous" to emptyList(),
         "storage.get" to listOf("{}"),
         "storage.set" to listOf("{}", "{key: 'k'}", "{value: 'v'}"),
+        "storage.delete" to listOf("{}"),
         "notify.toast" to listOf("{}"),
         "notify.show" to listOf("{}", "{title: 't'}", "{text: 'b'}"),
         "device.vibrate" to listOf("{}", "{ms: 'long'}", "{ms: []}"),

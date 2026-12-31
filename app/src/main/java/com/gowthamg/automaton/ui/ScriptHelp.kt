@@ -230,11 +230,12 @@ internal val FUNCTIONS = listOf(
             "With redirect: \"manual\", a redirect is returned instead of followed. A response can be up to 5 MB.\n" +
             "A run can send 500 requests, 6 at a time; the others wait their turn."
     ),
-    HelpEntry("await atm.storage.get(key)", "Returns the saved text, or null if there is none."),
+    HelpEntry("await atm.storage.get(key, fallback)", "Returns the saved value, or the fallback, which is null if you leave it out."),
     HelpEntry(
         "await atm.storage.set(key, value)",
-        "Saves a value as text until the routine is deleted. Each routine has its own storage for about 500,000 characters, and so does the Playground."
-    )
+        "Saves text, a number, true or false, a list or an object until the routine is deleted. Each routine has its own storage for about 500,000 characters, and so does the Playground."
+    ),
+    HelpEntry("await atm.storage.delete(key)", "Forgets the saved value.")
 )
 
 private val CONTEXT_VALUES = listOf(

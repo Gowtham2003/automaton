@@ -67,6 +67,30 @@ class ScriptFailuresTest {
         assertTrue(System.nanoTime() - started < 30_000_000_000)
     }
 
+    @Test
+    fun storageKeepsJsonValuesAndDeletes() {
+        val output = run(
+            "await atm.storage.set('a', { n: [1] }); console.log((await atm.storage.get('a')).n[0]); " +
+                "console.log(await atm.storage.get('none', 7)); " +
+                "await atm.storage.delete('a'); console.log(await atm.storage.get('a')); " +
+                "await atm.storage.set('t', '123'); console.log(typeof await atm.storage.get('t'));"
+        )
+        assertEquals(listOf("1", "7", "null", "string"), output.map { it.text })
+    }
+
+    @Test
+    fun storedTextThatIsNotJsonComesBackAsItIs() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        runBlocking { StorageStore(context, "failures-test").set("old", "plain text") }
+        assertEquals("plain text", run("console.log(await atm.storage.get('old'))").single().text)
+    }
+
+    @Test
+    fun aValueJsonCannotHoldIsRefused() {
+        val line = run("await atm.storage.set('b', undefined);").single()
+        assertTrue(line.text, line.isError && "value" in line.text)
+    }
+
     private val warning = "Warning: sound.setVolume failed: "
 
     @Test

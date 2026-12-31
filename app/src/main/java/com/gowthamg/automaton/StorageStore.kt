@@ -34,6 +34,14 @@ class StorageStore(private val context: Context, owner: String) : ScriptStorage 
         }
     }
 
+    override suspend fun delete(key: String) {
+        context.storageDataStore.edit { prefs ->
+            val values = prefs[dataKey].toJsonObject()
+            values.remove(key)
+            prefs[dataKey] = values.toString()
+        }
+    }
+
     suspend fun getAll(): Map<String, String> {
         val obj = context.storageDataStore.data.first()[dataKey].toJsonObject()
         return obj.keys().asSequence().associateWith { obj.getString(it) }
