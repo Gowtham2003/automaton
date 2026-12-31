@@ -20,11 +20,36 @@ const val PLAYGROUND = "playground"
 private const val FILE = "debug.log"
 private const val OLDER_FILE = "debug.1.log"
 
-/** The start of a link: its scheme, any user name and password, and its host. The rest can hold keys. */
-private val LINK = Regex("""(?i)\b(https?://)(?:[^\s/?#"'<>]*@)?([^\s/?#"'<>,)]*)[^\s"'<>,)]*""")
+/** A link: its scheme, then any user name, password and host, then the rest, which can hold keys. */
+private val LINK = Regex("""(?i)(https?://)([^\s<>"/?#\\]*)[^\s<>"]*""")
 
 /** [text] with every link cut to its host. */
-fun cutLinks(text: String): String = LINK.replace(text) { it.groupValues[1] + it.groupValues[2] }
+fun cutLinks(text: String): String = LINK.replace(text) { link ->
+    val host = link.groupValues[2].substringAfterLast('@').takeWhile { it.isLetterOrDigit() || it in ".-:[]_%" }
+    link.groupValues[1] + host
+}
+
+/** V8 quotes what it couldn't parse, which can be a whole answer. */
+private val PARSED_TEXT = Regex(""""[\s\S]*" is not valid JSON""")
+
+/** Of one error, in the part that anyone may see. */
+private const val MAX_SAFE_ERROR = 200
+
+/** A shorter start of a secret could be any word. */
+private const val MIN_CUT_SECRET = 4
+
+/** How [secret] may look in a link or in text that a script made. */
+private fun spellings(secret: String): List<String> {
+    val form = URLEncoder.encode(secret, "UTF-8")
+    val component = form.replace("+", "%20").replace("%21", "!").replace("%27", "'")
+        .replace("%28", "(").replace("%29", ")").replace("%7E", "~")
+    val encoded = listOf(form, form.replace("+", "%20"), component)
+    val lowerCase = encoded.map { text -> Regex("%[0-9A-F]{2}").replace(text) { it.value.lowercase() } }
+    val json = secret.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+    return encoded + lowerCase + json + secret
+}
+
+private fun indented(text: String) = text.lines().joinToString("\n    ")
 
 /** [event] without the name of a Wi-Fi network or Bluetooth device. */
 fun safeEvent(event: String): String = when {
@@ -37,7 +62,8 @@ fun safeEvent(event: String): String = when {
 fun runText(event: String, success: Boolean, durationMs: Long, errors: List<String>): String {
     val result = if (success) "ok" else "failed"
     val seconds = "%.1f".format(Locale.ROOT, durationMs / 1000.0)
-    val why = if (errors.isEmpty()) "" else ": " + cutLinks(errors.joinToString("; "))
+    val safe = errors.map { cutLinks(PARSED_TEXT.replace(it, "\"…\" is not valid JSON")).cutTo(MAX_SAFE_ERROR) }
+    val why = if (safe.isEmpty()) "" else ": " + safe.joinToString("; ")
     return "$result, $seconds s, started by ${safeEvent(event)}$why"
 }
 
@@ -58,7 +84,9 @@ data class RequestInfo(
     /** Tells whether two downloads got the same picture. */
     val fingerprint: String?,
     /** What the routine asked for, before any redirects. */
-    val asked: URL? = null
+    val asked: URL? = null,
+    /** Why there was no answer. */
+    val failure: String? = null
 )
 
 /** The whole link, and the one that was asked for if it led elsewhere. */
@@ -73,14 +101,15 @@ val LOGGED_HEADERS = listOf("date", "cache-control", "age", "x-cache", "x-vercel
 
 /** Without the path and query. */
 fun requestText(info: RequestInfo): String = buildList {
-    add("${info.url.authority.substringAfterLast('@')} ${info.status}")
+    val host = info.url.authority.substringAfterLast('@')
+    add(if (info.failure == null) "$host ${info.status}" else "$host failed: ${info.failure}")
     info.bytes?.let { add("${(it + 1023) / 1024} KB") }
     info.fingerprint?.let { add("picture $it") }
     LOGGED_HEADERS.forEach { name -> info.headers[name]?.let { add("$name $it") } }
 }.joinToString(", ")
 
-/** How much of what a run printed is kept. */
-const val MAX_LOGGED_OUTPUT = 2048
+/** How much of a detail, such as what a run printed, is kept. */
+private const val MAX_LOGGED_DETAIL = 2048
 
 /**
  * A rolling log of what Automaton did, for the user to share. Each entry has a text that is safe to post
@@ -101,10 +130,7 @@ class DebugLog(
 
     /** From now on, these are written as `***`. */
     fun hide(secrets: Collection<String>) {
-        secrets.filter { it.isNotBlank() }.forEach {
-            val encoded = URLEncoder.encode(it, "UTF-8")
-            this.secrets.addAll(listOf(it, encoded, encoded.replace("+", "%20")))
-        }
+        secrets.filter { it.isNotBlank() }.forEach { this.secrets.addAll(spellings(it)) }
     }
 
     /** [routine] is the ID of the routine this is about, if any. */
@@ -113,8 +139,9 @@ class DebugLog(
             .put("at", now())
             .putOpt("routine", routine)
             .put("event", event)
-            .put("text", masked(text))
-            .putOpt("detail", detail?.let(::masked))
+            .put("text", mask(text))
+            // Cut after masking, so that no part of a secret is left at the end
+            .putOpt("detail", detail?.let { mask(it).cutTo(MAX_LOGGED_DETAIL) })
         executor.execute {
             runCatching {
                 write(entry.toString())
@@ -136,9 +163,16 @@ class DebugLog(
         return (listOf(header) + task.get()).joinToString("") { "$it\n" }
     }
 
-    private fun masked(text: String) =
+    /** [text] without secrets, also one that was cut off at its end. */
+    fun mask(text: String): String {
         // Longest first, in case one secret holds another
-        secrets.sortedByDescending { it.length }.fold(text) { result, secret -> result.replace(secret, "***") }
+        val sorted = secrets.sortedByDescending { it.length }
+        val result = sorted.fold(text) { done, secret -> done.replace(secret, "***") }
+        val cut = sorted.maxOfOrNull { secret ->
+            (secret.length - 1 downTo MIN_CUT_SECRET).firstOrNull { result.endsWith(secret.take(it)) } ?: 0
+        } ?: 0
+        return if (cut == 0) result else result.dropLast(cut) + "***"
+    }
 
     private fun write(entry: String) {
         dir.mkdirs()
@@ -160,10 +194,10 @@ class DebugLog(
         append("  ")
         val routine = entry.optString("routine")
         if (routine.isNotEmpty()) append('[').append(if (routine == PLAYGROUND) routine else routine.take(8)).append("] ")
-        append(entry.getString("event").padEnd(10)).append(' ').append(entry.getString("text"))
+        append(entry.getString("event").padEnd(10)).append(' ').append(indented(entry.getString("text")))
         if (withDetails && entry.has("detail")) {
             // Indented, so that output of several lines can't pass for entries
-            append(" | ").append(entry.getString("detail").lines().joinToString("\n    "))
+            append(" | ").append(indented(entry.getString("detail")))
         }
     }
 }

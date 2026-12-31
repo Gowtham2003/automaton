@@ -1,11 +1,13 @@
 package com.gowthamg.automaton
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.net.ServerSocket
 import java.net.URL
 import java.util.concurrent.Executor
 
@@ -115,5 +117,68 @@ class DebugLogTest {
         val log = log(dir = folder.newFile("not-a-folder"))
         log.add(null, "a", "b")
         assertEquals("head\n", log.export("head", withDetails = false))
+    }
+
+    @Test
+    fun `no part of a link outlives the cut`() = listOf(
+        "https://a.b/x?ids=1,2&key=SECRET" to "https://a.b",
+        "https://a.b/f(1)?key=SECRET" to "https://a.b",
+        "https://a.b/x?q='z'&key=SECRET" to "https://a.b",
+        "https://me:p'w@host/x" to "https://host",
+        "body\\nhttps://a.b/x?key=SECRET" to "body\\nhttps://a.b"
+    ).forEach { (text, cut) -> assertEquals(cut, cutLinks(text)) }
+
+    @Test
+    fun `secrets are masked as JavaScript writes them`() {
+        val log = log()
+        log.hide(listOf("P@ss!word", "a\"b"))
+        log.add(null, "get", "-", "?k=P%40ss!word {\"s\":\"a\\\"b\"} p%40ss")
+        val all = log.export("", withDetails = true)
+        assertTrue(all, "ss!word" !in all && "a\\\"b" !in all)
+    }
+
+    @Test
+    fun `a secret is masked before the detail is cut`() {
+        val log = log()
+        log.hide(listOf("topsecret"))
+        log.add(null, "run", "-", "x".repeat(2044) + "topsecret")
+        assertTrue("tops" !in log.export("", withDetails = true))
+    }
+
+    @Test
+    fun `a line cut off inside a secret is masked`() {
+        val log = log()
+        log.hide(listOf("topsecret"))
+        assertEquals("key is ***", log.mask("key is topse"))
+        assertEquals("on top", log.mask("on top"))
+    }
+
+    @Test
+    fun `a text of several lines stays one entry`() {
+        val log = log()
+        log.add(null, "run", "failed: a\n12-31 02:00:00  [x] run ok")
+        assertTrue(log.export("", withDetails = false).trim().lines()[1].startsWith("    "))
+    }
+
+    @Test
+    fun `errors don't quote what was parsed, and are kept short`() {
+        val parsing = "Unexpected token 'Y', \"Your code is 481516\" is not valid JSON"
+        assertTrue("481516" !in runText("manual", false, 0, listOf(parsing)))
+        assertTrue(runText("manual", false, 0, listOf("y".repeat(5000))).length < 300)
+    }
+
+    @Test
+    fun `a link without its scheme isn't quoted back`() {
+        val message = runCatching { httpFetch("a.b/x?key=SECRET", null, null) }.exceptionOrNull()!!.message!!
+        assertTrue(message, "SECRET" !in message)
+    }
+
+    @Test
+    fun `a request without an answer is logged`() = runBlocking {
+        // A port that nothing listens on
+        val port = ServerSocket(0).use { it.localPort }
+        val answers = mutableListOf<RequestInfo>()
+        runCatching { cancellableFetch("http://127.0.0.1:$port/?k=1", null, null, onAnswer = { answers += it }) }
+        assertEquals("127.0.0.1:$port failed: ConnectException", requestText(answers.single()))
     }
 }

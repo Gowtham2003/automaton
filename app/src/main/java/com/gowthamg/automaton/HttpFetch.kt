@@ -1,5 +1,6 @@
 package com.gowthamg.automaton
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -33,8 +34,32 @@ internal suspend fun cancellableFetch(
     permissions: Permissions?,
     maxMs: Long = MAX_FETCH_MS,
     onAnswer: (RequestInfo) -> Unit = {}
-): JSONObject = cancellable("fetch()", maxMs) {
-    httpFetch(url, opts, permissions, onConnection = it, onAnswer = onAnswer)
+): JSONObject = logged(url, onAnswer) { answer ->
+    cancellable("fetch()", maxMs) { httpFetch(url, opts, permissions, onConnection = it, onAnswer = answer) }
+}
+
+/** Runs [block], and also tells [onAnswer] of a request to [url] that got no answer. */
+private suspend fun <T> logged(
+    url: String,
+    onAnswer: (RequestInfo) -> Unit,
+    block: suspend (onAnswer: (RequestInfo) -> Unit) -> T
+): T {
+    var isAnswered = false
+    try {
+        return block {
+            isAnswered = true
+            onAnswer(it)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val target = runCatching { URL(url) }.getOrNull()
+        // Only the kind of failure: its message can quote the link
+        if (!isAnswered && target != null) {
+            onAnswer(RequestInfo(target, 0, null, emptyMap(), null, failure = e.javaClass.simpleName))
+        }
+        throw e
+    }
 }
 
 /** Runs a blocking [request], which hands each connection it makes to its argument before using it. */
@@ -75,17 +100,19 @@ internal suspend fun downloadImage(
     file: File,
     maxBytes: Long = MAX_IMAGE_MB * 1024L * 1024,
     onAnswer: (RequestInfo) -> Unit = {}
-) = cancellable("setWallpaper()", MAX_FETCH_MS) { onConnection ->
-    request(url, null, permissions, "setWallpaper()", onConnection) { conn ->
-        val code = conn.responseCode
-        if (code !in 200..299) onAnswer(conn.answer(url, null, null))
-        check(code in 200..299) { "The server answered $code instead of an image" }
-        conn.inputStream.use { input ->
-            file.outputStream().use { output ->
-                input.copyUpTo(output, maxBytes) { "The image is larger than ${maxBytes / (1024 * 1024)} MB" }
+) = logged(url, onAnswer) { answer ->
+    cancellable("setWallpaper()", MAX_FETCH_MS) { onConnection ->
+        request(url, null, permissions, "setWallpaper()", onConnection) { conn ->
+            val code = conn.responseCode
+            if (code !in 200..299) answer(conn.answer(url, null, null))
+            check(code in 200..299) { "The server answered $code instead of an image" }
+            conn.inputStream.use { input ->
+                file.outputStream().use { output ->
+                    input.copyUpTo(output, maxBytes) { "The image is larger than ${maxBytes / (1024 * 1024)} MB" }
+                }
             }
+            answer(conn.answer(url, file.length(), fingerprint(file)))
         }
-        onAnswer(conn.answer(url, file.length(), fingerprint(file)))
     }
 }
 
@@ -137,7 +164,10 @@ private fun <T> request(
     val redirect = opts?.optString("redirect", "follow") ?: "follow"
     require(redirect == "follow" || redirect == "manual") { "redirect must be \"follow\" or \"manual\"" }
 
-    var target = URL(url)
+    // The exception for a link without a scheme quotes all of it
+    var target = requireNotNull(runCatching { URL(url) }.getOrNull()) {
+        "$function needs a link that starts with http:// or https://"
+    }
     repeat(MAX_REDIRECTS + 1) {
         require(target.protocol == "http" || target.protocol == "https") { "$function supports only http and https" }
         permissions?.requireHost(target, function)

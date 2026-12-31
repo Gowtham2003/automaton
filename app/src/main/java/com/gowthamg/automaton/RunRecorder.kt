@@ -120,7 +120,10 @@ internal class RunRecorder(
 internal fun logRun(
     routine: String, name: String?, event: String, durationMs: Long, lines: List<JsBridge.OutputLine>
 ) {
-    val text = runText(event, lines.none { it.isError }, durationMs, lines.filter { it.isError }.map { it.text })
-    val output = lines.joinToString("\n") { it.text }.cutTo(MAX_LOGGED_OUTPUT)
-    Logs.get()?.add(routine, "run", if (name == null) text else "\"$name\" $text", output.ifEmpty { null })
+    val log = Logs.get() ?: return
+    // Line by line, since a long output is cut in the middle of one
+    val errors = lines.filter { it.isError }.map { log.mask(it.text) }
+    val text = runText(event, errors.isEmpty(), durationMs, errors)
+    val output = lines.joinToString("\n") { log.mask(it.text) }
+    log.add(routine, "run", if (name == null) text else "\"$name\" $text", output.ifEmpty { null })
 }
