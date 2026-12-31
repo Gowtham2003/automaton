@@ -321,7 +321,7 @@ class TriggerManager(
         val now = System.currentTimeMillis()
         val needsEvents = automation.conditions.flatten().any { it is Condition.CalendarEvent }
         // A day each side, as all-day events are stored by their date in UTC
-        val events = if (!needsEvents || !context.canReadCalendar()) null else withContext(Dispatchers.IO) {
+        val events = if (!needsEvents) null else withContext(Dispatchers.IO) {
             context.readOccurrences(now - DAY_MS, now + DAY_MS)
         }
         return automation.conditions.unmet(

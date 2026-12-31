@@ -18,9 +18,12 @@ import android.provider.CalendarContract.Instances
 fun Context.canReadCalendar() =
     checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-/** The occurrences that overlap [from] to [to] in the calendars shown on the phone. Not for the main thread. */
-fun Context.readOccurrences(from: Long, to: Long): List<Occurrence> {
-    if (!canReadCalendar()) return emptyList()
+/**
+ * The occurrences that overlap [from] to [to] in the calendars shown on the phone, or null if they couldn't be
+ * read. Not for the main thread.
+ */
+fun Context.readOccurrences(from: Long, to: Long): List<Occurrence>? = readOrNull {
+    if (!canReadCalendar()) return@readOrNull null
     val uri = Instances.CONTENT_URI.buildUpon().also {
         ContentUris.appendId(it, from)
         ContentUris.appendId(it, to)
@@ -30,7 +33,7 @@ fun Context.readOccurrences(from: Long, to: Long): List<Occurrence> {
         Instances.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Instances.ALL_DAY, Instances.STATUS,
         Instances.SELF_ATTENDEE_STATUS, Instances.AVAILABILITY, Instances.ORIGINAL_ID
     )
-    return contentResolver.query(uri, columns, "${Calendars.VISIBLE} = 1", null, null)?.use { cursor ->
+    contentResolver.query(uri, columns, "${Calendars.VISIBLE} = 1", null, null)?.use { cursor ->
         buildList {
             while (cursor.moveToNext()) {
                 val allDay = cursor.getInt(7) == 1
@@ -53,7 +56,7 @@ fun Context.readOccurrences(from: Long, to: Long): List<Occurrence> {
                 )
             }
         }
-    }.orEmpty()
+    }
 }
 
 /** The name and account of each calendar shown on the phone. Not for the main thread. */

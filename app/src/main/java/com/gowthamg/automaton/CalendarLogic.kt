@@ -43,6 +43,14 @@ fun Occurrence.counts(calendar: String, account: String, words: String, allDay: 
         (calendar.isEmpty() || calendar == this.calendar && account == this.account) &&
         title.contains(words.trim(), ignoreCase = true)
 
+/** What [read] found, or null if it failed, which isn't the same as finding nothing. */
+fun <T> readOrNull(read: () -> List<T>?): List<T>? = try {
+    read()
+} catch (e: RuntimeException) {
+    // Whatever the calendar's provider throws
+    null
+}
+
 /** Android gives an all-day event as midnight UTC. This is midnight of the same date in [zone]. */
 fun localDate(utcMidnight: Long, zone: TimeZone = TimeZone.getDefault()): Long {
     val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMidnight }

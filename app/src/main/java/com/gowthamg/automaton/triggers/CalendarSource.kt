@@ -71,7 +71,7 @@ internal class CalendarSource(private val host: TriggerHost) : TriggerSource {
         }
         observe()
         val now = System.currentTimeMillis()
-        val events = withContext(Dispatchers.IO) { context.readOccurrences(now - DAY_MS, now + AHEAD_MS) }
+        val events = withContext(Dispatchers.IO) { context.readOccurrences(now - DAY_MS, now + AHEAD_MS).orEmpty() }
         // Read again, since they may have changed meanwhile
         val routines = active()
         routines.forEach { automation ->

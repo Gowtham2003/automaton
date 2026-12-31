@@ -99,4 +99,9 @@ class CalendarLogicTest {
         assertEquals(10 * day - 330 * min, localDate(10 * day, TimeZone.getTimeZone("GMT+05:30")))
         assertEquals(10 * day + 300 * min, localDate(10 * day, TimeZone.getTimeZone("GMT-05:00")))
     }
+    @Test fun aFailedReadIsNotAnEmptyCalendar() {
+        assertEquals(null, readOrNull<Int> { null })
+        assertEquals(null, readOrNull<Int> { throw SecurityException() })
+        assertEquals(listOf(1), readOrNull { listOf(1) })
+    }
 }
