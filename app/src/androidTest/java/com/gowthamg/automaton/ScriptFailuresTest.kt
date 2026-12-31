@@ -64,10 +64,11 @@ class ScriptFailuresTest {
     }
 
     @Test
-    fun aSleepThatIsNotAwaitedDoesNotKeepTheRunGoing() {
+    fun aSleepThatIsNotAwaitedKeepsTheRunGoing() {
         val started = System.nanoTime()
-        run("await Promise.race([atm.time.sleep(10), atm.time.sleep(60000)]);")
-        assertTrue(System.nanoTime() - started < 30_000_000_000)
+        val line = run("atm.time.sleep(2000).then(() => console.log('slept'));").single()
+        assertEquals("slept", line.text)
+        assertTrue(System.nanoTime() - started >= 2_000_000_000)
     }
 
     @Test

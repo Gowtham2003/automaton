@@ -42,7 +42,7 @@ check: {
 
 ## When something fails
 
-A function that can't do what you ask throws an error, which ends the run unless you catch it:
+A function that can't do what you ask throws an error, which fails the run unless you catch it:
 
 ```js
 try {
@@ -56,6 +56,7 @@ try {
 
 ## Good to know
 
+- The run waits for calls and sleeps still open, even without `await` and after `return`. See [when a run ends](script-api.md#when-a-run-ends).
 - Names made with `const` and `let` can only be used inside their own action.
 - Placeholders such as `{battery}` only work in the texts of other actions. In code, use `atm.device.info()`, `new Date().toLocaleDateString('en-CA')` for `{date}`, or `atm.context.trigger` for what the trigger provides.
 - All actions of a routine run as one script, so Automaton doesn't save one while an action's code has a typing mistake such as a missing bracket. Other mistakes, such as a wrong name, only show when the code runs: tap **Try** to find them and to see what `console.log` prints.

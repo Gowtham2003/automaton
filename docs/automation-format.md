@@ -60,7 +60,9 @@ if (chance >= threshold) atm.notify.show('Rain likely', { text: `${chance}% chan
 
 A script uses `console` and `atm`. [`atm.d.ts`](atm.d.ts) lists every function with its arguments and results, and the app explains them under **Help** in the Playground. `atm.context` has `trigger` (what started the run), `settings` and `appOpen`, and can't be changed.
 
-A function that fails throws an error. A script that catches it goes on, and only a warning is kept in the output. A missing permission, a passed limit and an unknown function fail the run even if caught. A request answered with 400 or more is an error too, unless `throwOnError` is `false`.
+A run ends when nothing can happen any more, as in Node and Bun: calls, sleeps and questions nobody awaits are waited for, and their callbacks run. It can take 5 minutes. [When a run ends](script-api.md#when-a-run-ends) has the details. `WebAssembly`, `Atomics`, `FinalizationRegistry` and `android` don't exist.
+
+A function that fails throws an error. A script that catches it goes on, and only a warning is kept in the output. One that nothing catches fails the run, also without `await` on the call. An `async` function of the script or a `Promise.all` has to be awaited, or a failure inside it is not an error. A missing permission, a passed limit and an unknown function fail the run even if caught. A request answered with 400 or more is an error too, unless `throwOnError` is `false`.
 
 ## Manifest
 

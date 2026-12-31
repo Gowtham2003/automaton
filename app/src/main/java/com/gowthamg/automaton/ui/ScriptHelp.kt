@@ -206,7 +206,7 @@ internal val FUNCTIONS = listOf(
     HelpEntry("atm.device.setTorch(on)", "Turns the torch on with true and off with false."),
     HelpEntry("await atm.speech.say(text)", "Says the text aloud at the media volume, and waits until it is finished."),
     HelpEntry("atm.device.vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time, and for 10 seconds at most."),
-    HelpEntry("await atm.time.sleep(ms)", "Waits. A script can run for 5 minutes in total."),
+    HelpEntry("await atm.time.sleep(ms)", "Waits. The run stays open until every sleep is over, also one that lost a Promise.race. A run can take 5 minutes."),
     HelpEntry("await atm.device.info()", "Returns battery (0 to 100) and network: \"wifi\", \"cellular\", \"other\" or \"none\"."),
     HelpEntry(
         "await atm.http.get(url, options), atm.http.post(url, options), atm.http.request(url, options)",
@@ -256,7 +256,8 @@ fun ScriptHelpSheet(onDismiss: () -> Unit) {
     ScriptSheet("Script help", onDismiss) {
         SecondaryText(
             "Scripts are written in JavaScript. Functions shown with await take time; without it, the script carries " +
-                "on before they finish. A function that fails throws an error, which try and catch can handle."
+                "on before they finish, but the run still waits for them, for up to 5 minutes in all. A function that " +
+                "fails throws an error, which try and catch can handle with await."
         )
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

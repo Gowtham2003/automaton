@@ -87,7 +87,7 @@ private val CALLS: List<Call<*>> = listOf(
     },
     call("device.info", Gate.Needs(Permission.DEVICE_INFO), {}) { phone.deviceInfo() },
     call("time.sleep", Gate.Free("Only waits"), { long("ms") }) { ms ->
-        // Nothing is left to wait for once the script has ended, such as after losing a Promise.race
+        // Nothing is left to wait for once the script has ended, after an error nobody caught or a stopped run
         if (withTimeoutOrNull(ms) { ended.await() } != null) throw CancellationException()
         JSONObject()
     },

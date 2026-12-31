@@ -3,6 +3,7 @@
 A routine's script is JavaScript with `console` and `atm`. You can write it in the Playground, in a routine, or in a **Run JavaScript** action. This page describes version 1 of the API. For an editor that reads TypeScript types, use [`atm.d.ts`](atm.d.ts).
 
 - [Basics](#basics)
+- [When a run ends](#when-a-run-ends)
 - [What started the run](#what-started-the-run)
 - [Errors](#errors)
 - [Functions](#functions)
@@ -20,9 +21,35 @@ console.log('Battery: ' + info.battery + '%');
 ```
 
 - Every function is `atm.<area>.<verb>()`. The main value comes first, and the rest goes in an object: `atm.sound.setVolume(30, { stream: 'ring' })`. A misspelt option is an error.
-- Use `await` when you need the result or have to wait for it to finish. Without it, the script carries on. Calls that change something, such as a toast or the volume, happen in the order you write them.
+- Use `await` when you need the result, or for it to have finished before the next line. Without it, the script carries on, and the run still waits for the call. Calls that change something, such as a toast or the volume, happen in the order you write them.
 - `console.log` adds to the run's output. `console.error` adds an error line and marks the run as failed. About 10,000 characters are kept.
-- A script can run for 5 minutes. `return` stops it early.
+- A run can take 5 minutes. `return` leaves the rest of the script out.
+- `WebAssembly`, `Atomics`, `FinalizationRegistry` and `android` don't exist in scripts.
+
+## When a run ends
+
+As in Node and Bun, a run ends when nothing can happen any more, not at the last line of the script.
+
+```js
+atm.time.sleep(2000).then(() => atm.notify.toast('Two seconds later'));
+console.log('This comes first');    // the run ends after the toast
+```
+
+- Calls, sleeps and questions that are still open are waited for, even without `await`, and their `then` and `catch` callbacks run. After `return`, too.
+- That includes a sleep used as a timeout in `Promise.race`: the run stays open until the sleep is over, even when the other side won.
+
+  ```js
+  const response = await Promise.race([
+      atm.http.get('https://example.com'),
+      atm.time.sleep(60000),
+  ]);
+  console.log(response ? response.status : 'Too slow');    // printed at once if the site answers,
+  // but the run ends only after the 60 seconds
+  ```
+
+- An error nobody catches in the script stops it: no more callbacks run and open questions are withdrawn. Calls already sent still finish.
+- Waiting for a promise that can never settle, such as `await new Promise(() => {})`, fails the run with "The script is waiting for something that can never happen".
+- After 5 minutes the run fails with "Script timed out after 5 minutes". The output so far is kept.
 
 ## What started the run
 
@@ -64,7 +91,7 @@ atm.notify.toast(trigger.level + '%');
 
 ## Errors
 
-A function that can't do what you ask throws an error. An error nobody catches ends the script and fails the run.
+A function that can't do what you ask throws an error, so `await` it inside `try` to catch it. An error nobody catches ends the script and fails the run.
 
 ```js
 try {
@@ -74,7 +101,20 @@ try {
 }
 ```
 
-A caught error leaves a warning in the output, and the run succeeds. Three kinds fail the run even if caught: a missing permission, a passed limit and a function that doesn't exist.
+A call of a function without `await` also fails the run if it fails, unless a `catch` follows it by the time the run ends:
+
+```js
+atm.sound.setMode('silent').catch(e => console.log(e.message));
+```
+
+Errors are only reported this way if you `await` your own `async` functions, and `Promise.all` and its relatives. Without it, a call that fails inside one leaves only a warning, and any other error leaves nothing:
+
+```js
+async function mute() { await atm.sound.setMode('silent'); }
+await mute();    // without await, a failure would not fail the run
+```
+
+A caught error leaves a warning in the output, such as `Warning: sound.setMode failed: …`, and the run succeeds. Three kinds fail the run even if caught: a missing permission, a passed limit and a function that doesn't exist.
 
 ## Functions
 

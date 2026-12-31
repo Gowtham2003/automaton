@@ -2,9 +2,13 @@
  * The script API of Automaton, for editors and tools. Scripts are JavaScript; these types only describe `atm`.
  * Version 1 (the manifest's "minApi").
  *
- * A call that fails throws. An error that is caught only leaves a warning in the output, except for a missing
+ * A call that fails rejects. An error that is caught only leaves a warning in the output, except for a missing
  * permission, a passed limit and an unknown function, which fail the run either way. Commands, which give nothing
- * back, don't need to be awaited.
+ * back, don't need to be awaited: a failure nothing catches still fails the run. Do await your own async functions
+ * and Promise.all: without it, a failure inside one is only a warning, or isn't reported.
+ *
+ * A run ends when nothing can happen any more, as in Node and Bun: calls, sleeps and questions nobody awaits are
+ * waited for, and their callbacks run. It can take 5 minutes.
  */
 declare namespace atm {
     /** What this run is about. It can't be changed. */

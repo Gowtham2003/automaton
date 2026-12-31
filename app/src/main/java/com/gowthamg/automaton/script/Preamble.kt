@@ -1,30 +1,122 @@
 package com.gowthamg.automaton.script
 
 // The JavaScript around every script. It defines `atm`, whose functions ask the app by name over the message
-// port. A script can post to the port itself, so nothing here is a check: those are in Kotlin.
+// port, and decides when the run is over: when nothing can happen any more, as in Node. A script can post to
+// the port itself, so nothing here is a check: those are in Kotlin.
 
 internal val PREAMBLE_PREFIX = """
 (async () => {
     const __port = await android.getNamedPort("bridge");
+    // Each of these can finish work after the run looks over, which nothing tells us about
+    for (const name of ['WebAssembly', 'Atomics', 'FinalizationRegistry', 'android']) delete globalThis[name];
     const __pending = {};
     let __nextId = 0;
-    let __nextNode = 0;
+    let __waiting = 0;
+    let __settled = false;
+    let __asking = false;
+    let __over = false;
+    const __failed = [];
+    const __seen = new Set();
+    let __end;
+    const __ended = new Promise((resolve) => { __end = resolve; });
 
     __port.onmessage = (event) => {
+        if (__over) return;
         const msg = JSON.parse(event.data);
+        if (msg.idle) {
+            __asking = false;
+            if (__waiting === 0) __finish();
+            return;
+        }
         const call = __pending[msg.id];
         if (!call) return;
         delete __pending[msg.id];
-        if (msg.error === undefined) return call.resolve(msg.result);
-        const error = new Error(msg.error);
-        error.__call = msg.id;
-        error.__recorded = msg.recorded;
-        if (msg.response) {
-            error.status = msg.response.status;
-            error.response = __response(msg.response);
+        __waiting--;
+        if (msg.error === undefined) {
+            call.resolve(msg.result);
+        } else {
+            const error = new Error(msg.error);
+            error.__call = msg.id;
+            error.__recorded = msg.recorded;
+            if (msg.response) {
+                error.status = msg.response.status;
+                error.response = __response(msg.response);
+            }
+            call.reject(error);
         }
-        call.reject(error);
+        __check();
     };
+
+    // With no call left, asks the app for one more message. Everything the last reply set off has run by the
+    // time it arrives, so if there is still no call then, nothing can happen any more.
+    function __check() {
+        if (__over || __asking || __waiting > 0) return;
+        __asking = true;
+        __post(-1, '__idle', {});
+    }
+
+    // Some values have no text, such as an object without a prototype
+    function __message(error) {
+        try {
+            return String((error && error.message) || error).slice(0, 500);
+        } catch (e) {
+            return 'The script failed with a value that has no text';
+        }
+    }
+
+    // Failures that nothing ever followed, which only show once the run is over
+    function __report() {
+        let count = 0;
+        for (const { node, error } of __failed) {
+            if (node.followed || (error && error.__recorded) || __seen.has(error)) continue;
+            __seen.add(error);
+            if (++count > 100) {
+                __post(-1, '__unhandled', { message: 'More calls failed than Automaton keeps track of' });
+                break;
+            }
+            const call = error && error.__call !== undefined ? error.__call : -1;
+            __post(call, '__unhandled', { message: __message(error) });
+        }
+    }
+
+    function __done(unanswered) {
+        __over = true;
+        __post(-1, '__done', { unanswered });
+        __end();
+    }
+
+    function __finish() {
+        if (!__settled) {
+            __post(-1, '__unhandled', { message: 'The script is waiting for something that can never happen' });
+        }
+        __report();
+        __done([]);
+    }
+
+    function __run(body) {
+        body.then(
+            () => {
+                __settled = true;
+                __check();
+            },
+            (e) => {
+                __seen.add(e);
+                try {
+                    if (e && e.__call !== undefined) __post(e.__call, '__uncaught', {});
+                    // One the app has already recorded would be printed twice
+                    if (!(e && e.__recorded)) console.error(__message(e));
+                    __report();
+                } finally {
+                    // Failures of the calls still out that nothing follows can't be caught any more
+                    const unanswered = Object.keys(__pending).filter((id) => !__pending[id].node.followed);
+                    __done(unanswered.slice(0, 100).map(Number));
+                }
+            }
+        );
+        __check();
+        // Stays unfinished until the run is over, so that the sandbox dying at any time is reported
+        return __ended;
+    }
 
     function __post(id, method, args) {
         let message;
@@ -37,35 +129,18 @@ internal val PREAMBLE_PREFIX = """
         __port.postMessage(message);
     }
 
-    // Tells the app when something is waiting for a failure, which it can't see by itself. A promise made by
-    // then() that fails with nothing after it is reported too, as the app takes its call to be handled.
-    function __track(id, promise, derived) {
-        let followed = false;
-        let dropped;
-        if (derived) {
-            promise.catch((error) => Promise.resolve().then(() => {
-                if (followed || (error && error.__recorded)) return;
-                dropped = __nextNode++;
-                const message = String((error && error.message) || error).slice(0, 500);
-                const call = error && error.__call !== undefined ? error.__call : -1;
-                __post(call, '__dropped', { node: dropped, message });
-            }));
-        }
-        function follow() {
-            followed = true;
-            // Caught late after all
-            if (dropped !== undefined) __post(-1, '__followed', { node: dropped });
-        }
+    // Notes which failures something follows. A promise made by then() is followed like any other.
+    function __track(promise, node = { followed: false }) {
+        promise.catch((error) => { __failed.push({ node, error }); });
         return {
             then(onValue, onError) {
-                follow();
-                if (onError) __post(id, '__handled', {});
-                return __track(id, promise.then(onValue, onError), true);
+                node.followed = true;
+                return __track(promise.then(onValue, onError));
             },
             catch(onError) { return this.then(undefined, onError); },
             finally(f) {
-                follow();
-                return __track(id, promise.finally(f), true);
+                node.followed = true;
+                return __track(promise.finally(f));
             }
         };
     }
@@ -73,12 +148,14 @@ internal val PREAMBLE_PREFIX = """
     function __call(method, args, map) {
         const id = __nextId++;
         let promise = new Promise((resolve, reject) => {
-            __pending[id] = { resolve, reject };
             __post(id, method, args);
+            __pending[id] = { resolve, reject };
+            __waiting++;
         });
         if (map) promise = promise.then(map);
-        promise.catch(() => {});
-        return __track(id, promise);
+        const node = { followed: false };
+        if (__pending[id]) __pending[id].node = node;
+        return __track(promise, node);
     }
 
     // For get and post, which have their method in their name. A "method" option is refused like any unknown one.
@@ -197,17 +274,10 @@ internal val PREAMBLE_PREFIX = """
         })
     });
 
-    try {
-        await (async () => {
+    const __body = (async () => {
 """.trimIndent() + "\n"
 
-internal val PREAMBLE_SUFFIX = """
-        })();
-    } catch (e) {
-        if (e && e.__call !== undefined) __post(e.__call, '__uncaught', {});
-        // One the app has already recorded would be printed twice
-        if (!(e && e.__recorded)) console.error((e && e.message) || String(e));
-    } finally {
-        __port.postMessage(JSON.stringify({ id: -1, method: '__done', args: {} }));
-    }
+internal val PREAMBLE_SUFFIX = "\n" + """
+    })();
+    return __run(__body);
 })();""".trimIndent()

@@ -148,25 +148,25 @@ internal class ScriptRunner(
                         }
                     }
 
-                    // Calls the script didn't await still finish, as part of the run and within its time
+                    // The script says it is done once no call is left, so this only waits for what commands started
                     val timedOut = withTimeoutOrNull(TIMEOUT_MS) {
                         bridge.awaitDone()
                         if (failure == null) bridge.awaitCalls()
                     } == null
                     evalJob.cancel()
-                    bridge.cancelCalls()
+                    bridge.close()
                     port.close()
 
                     // Withdraws a question that is still open
                     bridge.forceComplete()
 
-                    if (timedOut) return@use errorLines("Script timed out after 5 minutes")
+                    if (timedOut) bridge.appendError("Script timed out after 5 minutes")
 
                     failure?.let { bridge.appendError(failureText(it, userCode, actions)) }
                     val lines = bridge.getLines()
                     lines.ifEmpty { listOf(JsBridge.OutputLine(NO_OUTPUT, false)) }
                 } finally {
-                    bridge.cancelCalls()
+                    bridge.close()
                 }
             }
         } catch (e: CancellationException) {

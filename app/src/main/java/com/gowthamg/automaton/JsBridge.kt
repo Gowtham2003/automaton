@@ -40,7 +40,7 @@ class JsBridge(
 
         const val MAX_MESSAGE = 10_000_000
         const val MAX_ERROR = 500
-        /** How many failures are held until the end of a run. Later ones fail it at once. */
+        /** How many failures are held until the end of a run, to warn about the caught ones. */
         const val MAX_KEPT = 100
         /** Above the number of calls a script can make in its time. */
         const val MAX_ID = 1_000_000
@@ -61,17 +61,15 @@ class JsBridge(
 
     private class Failure(val method: String, val message: String)
 
-    // What became of failed calls is only known at the end: a script may attach its catch late.
-    // All of this is kept in the app's memory, so a script can only put so much in it.
+    // Whether a failed call was caught only shows at the end: a script may attach its catch late.
     private val failed = mutableMapOf<Int, Failure>()
-    private val handled = BitSet()
-    /** Failed calls past [MAX_KEPT], of which only the ID is kept. */
-    private val unheld = BitSet()
-    /** Errors that reached the end of the script, which prints them itself. */
     private val uncaught = BitSet()
-    /** Failures of promises made by then() with nothing after them, with the call each came from, or -1. */
-    private val dropped = mutableMapOf<Int, Pair<Int, String>>()
+    /** Calls still out when the script gave up, which nothing was following. */
+    private val abandoned = mutableSetOf<Int>()
 
+    /** Whether the script said it was done, rather than the run being stopped. */
+    private var finished = false
+    private var closed = false
     private fun BitSet.add(id: Int) {
         if (id in 0 until MAX_ID) set(id)
     }
@@ -80,24 +78,15 @@ class JsBridge(
 
     /** Adds what became of the failed calls, so only once the run is over. */
     fun getLines(): List<OutputLine> {
-        dropped.values.forEach { (call, message) ->
-            appendError(message)
-            uncaught.add(call)
-        }
-        dropped.clear()
+        // The script has reported those that nothing caught, so the rest were caught if it got to finish
         failed.forEach { (id, failure) ->
             when {
                 id >= 0 && uncaught[id] -> {}
-                id >= 0 && handled[id] -> appendOutput("Warning: ${failure.method} failed: ${failure.message}")
+                finished -> appendOutput("Warning: ${failure.method} failed: ${failure.message}")
                 else -> appendError(failure.message)
             }
         }
         failed.clear()
-        // Whether they were caught is still known, only not what they said
-        unheld.andNot(handled)
-        unheld.andNot(uncaught)
-        if (!unheld.isEmpty) appendError("More calls failed than Automaton keeps track of")
-        unheld.clear()
         return output.lines()
     }
 
@@ -113,30 +102,36 @@ class JsBridge(
 
     fun cancelCalls() = calls.cancel()
 
+    /** Ends the run. Messages that still arrive are ignored. */
+    fun close() {
+        closed = true
+        calls.cancel()
+    }
+
     fun forceComplete(errorMessage: String? = null) {
         if (errorMessage != null) appendError(errorMessage)
         done.complete(Unit)
     }
 
     override fun onMessage(message: Message) {
+        if (closed) return
         // A script can post to the port itself, so a message may be anything
         val text = runCatching { message.getString() }.getOrNull()
-        if (text != null && text.length > MAX_MESSAGE) return refuseLongMessage(text)
+        if (text != null && text.length > MAX_MESSAGE) return refuse(text, TOO_LONG)
         val request = runCatching {
             val json = JSONObject(text!!)
             Triple(json.getInt("id"), json.getString("method"), json.getJSONObject("args"))
-        }.getOrNull() ?: return appendError("The script sent a message that Automaton can't read")
+        }.getOrNull() ?: return refuse(text.orEmpty(), "The script sent a message that Automaton can't read")
         val (id, method, args) = request
 
         when {
-            method == "__done" -> done.complete(Unit)
-            method == "__handled" -> handled.add(id)
+            method == "__done" -> finish(args)
+            method == "__idle" -> reply(-1, JSONObject().put("idle", true))
             method == "__uncaught" -> uncaught.add(id)
-            method == "__dropped" -> {
-                val message = args.optString("message").cutTo(MAX_ERROR)
-                if (dropped.size < MAX_KEPT) dropped[args.optInt("node")] = id to message else appendError(message)
+            method == "__unhandled" -> {
+                failed.remove(id)
+                appendError(args.optString("message").cutTo(MAX_ERROR))
             }
-            method == "__followed" -> dropped.remove(args.optInt("node"))
             // Commands run at once, on this thread, so that they happen in the order they were made
             DISPATCHER.isCommand(method) -> try {
                 DISPATCHER.command(run, method, args)
@@ -150,7 +145,8 @@ class JsBridge(
                 withContext(Dispatchers.Main) {
                     result.fold(
                         { reply(id, JSONObject().put("result", it)) },
-                        { if (it is CancellationException) throw it else fail(id, method, it) }
+                        // A cancelled call of a run that goes on still needs its answer
+                        { if (it !is CancellationException || !done.isCompleted) fail(id, method, it) }
                     )
                 }
             }
@@ -162,25 +158,36 @@ class JsBridge(
         // These fail the run whether or not the script catches them
         val recorded = e is PermissionDeniedException || e is LimitExceededException || e is UnknownFunctionException
         when {
-            recorded -> appendError(message)
+            recorded || id in abandoned -> appendError(message)
             failed.size < MAX_KEPT -> failed[id] = Failure(method, message)
-            id in 0 until MAX_ID -> unheld.set(id)
-            else -> appendError(message)
         }
         val answer = JSONObject().put("error", message).put("recorded", recorded)
         if (e is HttpStatusException) answer.put("response", e.response)
         reply(id, answer)
     }
 
-    private fun reply(id: Int, answer: JSONObject) = port.postMessage(
-        Message.createStringMessage(answer.put("id", id).toString())
-    )
+    /** The script is done. What failed, or still will, of the calls it gave up on fails the run. */
+    private fun finish(args: JSONObject) {
+        finished = true
+        args.optJSONArray("unanswered")?.let { ids ->
+            for (i in 0 until minOf(ids.length(), MAX_KEPT)) {
+                val id = ids.optInt(i, -1)
+                abandoned.add(id)
+                failed.remove(id)?.let { appendError(it.message) }
+            }
+        }
+        done.complete(Unit)
+    }
+
+    private fun reply(id: Int, answer: JSONObject) {
+        if (!closed) port.postMessage(Message.createStringMessage(answer.put("id", id).toString()))
+    }
 
     /** It isn't read, but a call still gets an answer, or the script would wait for one until it times out. */
-    private fun refuseLongMessage(text: String) {
-        appendError(TOO_LONG)
+    private fun refuse(text: String, problem: String) {
+        appendError(problem)
         CALL_ID.find(text.take(20))?.let {
-            reply(it.groupValues[1].toInt(), JSONObject().put("error", TOO_LONG).put("recorded", true))
+            reply(it.groupValues[1].toInt(), JSONObject().put("error", problem).put("recorded", true))
         }
     }
 }
