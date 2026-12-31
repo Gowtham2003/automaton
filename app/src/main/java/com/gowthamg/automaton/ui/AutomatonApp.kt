@@ -232,7 +232,14 @@ fun AutomatonApp(
                     }
                 }
                 entry<SettingsRoute> {
-                    SettingsScreen(onBackup = { navigator.open(BackupRoute) }, onBack = navigator::goBack)
+                    SettingsScreen(
+                        onBackup = { navigator.open(BackupRoute) },
+                        onDebugLog = { navigator.open(DebugLogRoute) },
+                        onBack = navigator::goBack
+                    )
+                }
+                entry<DebugLogRoute> {
+                    DebugLogScreen(onBack = navigator::goBack)
                 }
                 entry<BackupRoute> {
                     BackupScreen(

@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBackup: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(onBackup: () -> Unit, onDebugLog: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val useWallpaper by ThemeChoice.wallpaperColours(context).collectAsState()
@@ -80,6 +80,13 @@ fun SettingsScreen(onBackup: () -> Unit, onBack: () -> Unit) {
                     .clickable(onClick = onBackup)
                     .then(row)
             ) { Text("Back up and restore") }
+            ListItem(
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                colors = colors,
+                modifier = Modifier
+                    .clickable(onClick = onDebugLog)
+                    .then(row)
+            ) { Text("Share debug log") }
         }
     }
 }

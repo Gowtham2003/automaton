@@ -35,6 +35,9 @@ data object BackupRoute : NavKey
 data object SettingsRoute : NavKey
 
 @Serializable
+data object DebugLogRoute : NavKey
+
+@Serializable
 data class AutomationRoute(val id: String) : NavKey
 
 /**
