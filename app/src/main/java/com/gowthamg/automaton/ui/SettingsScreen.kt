@@ -1,5 +1,7 @@
 package com.gowthamg.automaton.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.AutomationService
 import com.gowthamg.automaton.AutomationWidget
 import com.gowthamg.automaton.ui.theme.ThemeChoice
 import kotlinx.coroutines.launch
@@ -80,6 +83,21 @@ fun SettingsScreen(onBackup: () -> Unit, onDebugLog: () -> Unit, onBack: () -> U
                     .clickable(onClick = onBackup)
                     .then(row)
             ) { Text("Back up and restore") }
+            // Android needs the notification while the service runs; only the user can turn it off
+            ListItem(
+                supportingContent = { Text("Turn off “Running in the background” on the next screen") },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                colors = colors,
+                modifier = Modifier
+                    .clickable {
+                        context.startActivity(
+                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                .putExtra(Settings.EXTRA_CHANNEL_ID, AutomationService.CHANNEL_ID)
+                        )
+                    }
+                    .then(row)
+            ) { Text("Hide the background notification") }
             ListItem(
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 colors = colors,

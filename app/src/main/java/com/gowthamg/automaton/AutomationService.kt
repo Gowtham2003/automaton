@@ -200,7 +200,7 @@ class AutomationService : Service() {
         private const val EXTRA_TITLE    = "title"
         private const val EXTRA_TAG_ID   = "tag_id"
 
-        private const val CHANNEL_ID = "automaton_automations"
+        const val CHANNEL_ID = "automaton_automations"
         const val ALERTS_CHANNEL_ID = "alerts"
         private const val NOTIFICATION_ID = 1
         private val notifyCounter = AtomicInteger(100)
