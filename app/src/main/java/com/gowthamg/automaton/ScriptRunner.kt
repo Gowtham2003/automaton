@@ -99,7 +99,8 @@ internal class ScriptRunner(
                     onRunRoutine = { wanted -> onRunRoutine(wanted, chain) },
                     onAsk = onAsk?.let { ask ->
                         { question, text, buttons ->
-                            ask(question, text, buttons, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS)
+                            val waits = actions?.waitingAfterAskMs() ?: 0
+                            ask(question, text, buttons, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS - waits)
                         }
                     },
                     onAskText = onAskText?.let { ask ->

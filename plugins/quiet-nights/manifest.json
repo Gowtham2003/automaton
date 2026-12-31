@@ -4,7 +4,7 @@
   "name": "Quiet nights",
   "summary": "Silent from bedtime to morning",
   "description": "Silences the phone at bedtime and turns the sound back on in the morning. You choose both times.",
-  "version": 3,
+  "version": 4,
   "author": "Automaton",
   "triggers": [
     { "type": "dailyTime", "hour": 22, "minute": 0 },

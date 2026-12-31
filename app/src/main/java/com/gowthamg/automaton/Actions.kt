@@ -134,6 +134,10 @@ fun Action.problem(routines: Set<String>? = null): String? = when (this) {
     is Action.SetScreenTimeout -> null
 }
 
+/** How long the waits after the first question take, which its answer has to leave time for. */
+fun List<Action>.waitingAfterAskMs(): Long =
+    dropWhile { it !is Action.Ask }.filterIsInstance<Action.Wait>().sumOf { it.seconds } * 1000L
+
 /** What is wrong with the list itself, or null. */
 fun List<Action>.problem(): String? = when {
     isEmpty() -> "Add at least one action"

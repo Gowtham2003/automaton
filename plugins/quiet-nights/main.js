@@ -35,9 +35,9 @@ if (atm.context.trigger.type === 'start' && night === (silencedBy !== '')) {
   // End the night the way it began, even if the setting has changed since
   const used = night ? mode : silencedBy || mode;
   if (used === 'Do Not Disturb') {
-    atm.sound.setDoNotDisturb(night);
+    await atm.sound.setDoNotDisturb(night);
   } else {
-    atm.sound.setMode(night ? used.toLowerCase() : 'normal');
+    await atm.sound.setMode(night ? used.toLowerCase() : 'normal');
   }
   await atm.storage.set('silencedBy', night ? mode : '');
 

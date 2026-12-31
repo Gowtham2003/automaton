@@ -10,7 +10,7 @@ if (shared) {
 } else if (list.length === 0) {
   atm.notify.toast('The list is empty. Share a link to this to add it');
 } else {
-  atm.clipboard.copy(list.join('\n'));
+  await atm.clipboard.copy(list.join('\n'));
   atm.notify.toast(`Copied ${list.length} from the list`);
   if (clear) {
     list = [];

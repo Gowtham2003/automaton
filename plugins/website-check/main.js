@@ -13,7 +13,8 @@ async function findProblem() {
   try {
     response = await atm.http.get(address, { redirect: 'manual', throwOnError: false });
   } catch (e) {
-    return 'no answer';
+    // A page too big to read did answer
+    return /larger than/.test(e.message) ? null : 'no answer';
   }
   // A site that asks for a login, or refuses scripts, is still up
   if (response.status < 400 || response.status === 401 || response.status === 403) return null;

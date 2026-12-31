@@ -193,6 +193,17 @@ class ScriptFailuresTest {
         val lines = runBridgeScript(actions.toScript(), reached = reached)
         assertEquals(listOf("notify"), reached)
         assertEquals(lines.toString(), 1, lines.count { it.isError })
+        assertFalse("Said twice: $lines", lines.any { it.text.startsWith("Warning: ") })
+    }
+
+    @Test
+    fun aCallWithoutAnAnswerGivesUndefined() {
+        val lines = runBridgeScript(
+            "console.log(await atm.time.sleep(1), await atm.storage.set('void', 1), await atm.notify.toast('a'));" +
+                "const first = await Promise.race([new Promise(r => atm.time.sleep(500).then(r)), atm.time.sleep(1)]);" +
+                "console.log(first ? 'answered' : 'Too slow')"
+        )
+        assertEquals(listOf("undefined undefined undefined", "Too slow"), lines.map { it.text })
     }
 
     @Test

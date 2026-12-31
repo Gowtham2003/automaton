@@ -79,9 +79,11 @@ class JsBridge(
     /** Adds what became of the failed calls, so only once the run is over. */
     fun getLines(): List<OutputLine> {
         // The script has reported those that nothing caught, so the rest were caught if it got to finish
+        val errors = output.lines().filter { it.isError }.mapTo(HashSet()) { it.text }
         failed.forEach { (id, failure) ->
             when {
-                id >= 0 && uncaught[id] -> {}
+                // Already said, as a generated script does for an action that failed
+                id >= 0 && uncaught[id] || finished && failure.message in errors -> {}
                 finished -> appendOutput("Warning: ${failure.method} failed: ${failure.message}")
                 else -> appendError(failure.message)
             }

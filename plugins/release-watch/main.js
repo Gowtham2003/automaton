@@ -1,5 +1,6 @@
 const project = atm.context.settings.project.trim()
-  .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+  .replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '')
+  .replace(/[?#].*$/, '')
   .split('/').slice(0, 2).join('/')
   .replace(/\.git$/, '');
 if (!/^[\w.-]+\/[\w.-]+$/.test(project)) throw new Error('Enter the project as owner/name');

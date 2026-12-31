@@ -152,10 +152,15 @@ internal val PREAMBLE_PREFIX = """
             __pending[id] = { resolve, reject };
             __waiting++;
         });
-        if (map) promise = promise.then(map);
+        promise = promise.then(map || __value);
         const node = { followed: false };
         if (__pending[id]) __pending[id].node = node;
         return __track(promise, node);
+    }
+
+    // A function with nothing to give back gives undefined
+    function __value(result) {
+        return Object.keys(result).length ? result : undefined;
     }
 
     // For get and post, which have their method in their name. A "method" option is refused like any unknown one.

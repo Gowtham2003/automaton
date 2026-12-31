@@ -194,4 +194,11 @@ class ActionsTest {
         assertNull(Action.RunRoutine("a").problem(setOf("a")))
         assertNotNull(Action.RunRoutine("a").problem(setOf("b")))
     }
+
+    @Test
+    fun `a question leaves time for the waits after it`() {
+        val actions = listOf(Action.Wait(30), Action.Ask("Sure?"), Action.Torch(true), Action.Wait(60), Action.Torch(false))
+        assertEquals(60_000L, actions.waitingAfterAskMs())
+        assertEquals(0L, listOf(Action.Wait(30)).waitingAfterAskMs())
+    }
 }

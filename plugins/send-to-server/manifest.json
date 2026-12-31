@@ -4,7 +4,7 @@
   "name": "Send to my server",
   "summary": "Sends what you share to your address",
   "description": "Sends what you share to it, or what started it, to your own address, such as a Home Assistant webhook or an ntfy topic. Add triggers to send when you join Wi-Fi, plug in and so on.",
-  "version": 2,
+  "version": 3,
   "author": "Automaton",
   "triggers": [
     {"type": "share"},

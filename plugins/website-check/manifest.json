@@ -4,7 +4,7 @@
   "name": "Website check",
   "summary": "Tells you when your site is down",
   "description": "Tells you when your website or server goes down and when it is back. Add its widget to see the status on your home screen.",
-  "version": 2,
+  "version": 3,
   "author": "Automaton",
   "triggers": [
     { "type": "interval", "minutes": 15 }

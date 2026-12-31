@@ -114,7 +114,7 @@ val SCRIPT_EXAMPLES = listOf(
         "Each run does the opposite of the last. Save it as a routine and add it to Quick Settings.",
         """
         const on = !await atm.storage.get('on', false);
-        atm.device.setTorch(on);
+        await atm.device.setTorch(on);
         await atm.storage.set('on', on);
         console.log(on ? 'Torch on' : 'Torch off');
         """.trimIndent()
