@@ -123,6 +123,16 @@ class ScriptFailuresTest {
         }
     }
 
+    @Test
+    fun theContextCannotBeChanged() {
+        val output = run(
+            "for (const change of [() => atm.context.trigger.type = 'x', () => atm.context.settings.a = 1]) " +
+                "try { change() } catch (e) { console.log(e.name) } " +
+                "console.log(atm.context.trigger.type, atm.context.settings.a, typeof context)"
+        )
+        assertEquals(listOf("TypeError", "TypeError", "manual undefined undefined"), output.map { it.text })
+    }
+
     private val warning = "Warning: sound.setVolume failed: "
 
     @Test

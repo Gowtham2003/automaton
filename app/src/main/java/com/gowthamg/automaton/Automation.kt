@@ -11,12 +11,12 @@ enum class PlugType(
 ) {
     ANY("Charger"), AC("Wall charger"), USB("USB power"), WIRELESS("Wireless charger"), DOCK("Dock");
 
-    /** In packages and in the script's `context.data`. */
+    /** In packages and in the script's `atm.context.trigger`. */
     val key get() = name.lowercase(Locale.ROOT)
 }
 
 sealed class Trigger {
-    /** The script's `context.event`, so changing it can break scripts. */
+    /** The script's `atm.context.trigger.label`, so changing it can break scripts. */
     abstract val displayName: String
     abstract val typeName: String
 

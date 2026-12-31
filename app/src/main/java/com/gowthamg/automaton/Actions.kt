@@ -60,11 +60,11 @@ enum class Placeholder(val label: String, internal val code: String) {
     BATTERY("Battery level (0 to 100)", "info.battery"),
     // The phone's own date: toISOString() would give the one in UTC. Canadian English writes it as 2026-12-31.
     DATE("Today's date (2026-12-31)", "new Date().toLocaleDateString('en-CA')"),
-    APP("App that sent it", "(context.data.app || '')"),
-    TITLE("Title", "(context.data.title || '')"),
-    LOCATION("Where the event is", "(context.data.location || '')"),
-    TEXT("Text", "(context.data.text || '')"),
-    LINK("Link", "(context.data.url || '')");
+    APP("App that sent it", "(atm.context.trigger.appName || '')"),
+    TITLE("Title", "(atm.context.trigger.title || '')"),
+    LOCATION("Where the event is", "(atm.context.trigger.location || '')"),
+    TEXT("Text", "(atm.context.trigger.text || '')"),
+    LINK("Link", "(atm.context.trigger.url || '')");
 
     val key = "{${name.lowercase()}}"
 

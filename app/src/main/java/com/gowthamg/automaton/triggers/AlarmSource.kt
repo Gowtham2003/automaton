@@ -12,7 +12,6 @@ import com.gowthamg.automaton.launchAwake
 import com.gowthamg.automaton.overdueTrigger
 import org.json.JSONObject
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -63,16 +62,15 @@ internal class AlarmSource(
         val data = JSONObject()
         when (trigger) {
             is Trigger.DailyTime -> data.put("hour", trigger.hour).put("minute", trigger.minute)
-            is Trigger.Interval -> data.put("minutes", trigger.minutes)
+            is Trigger.Interval -> data.put("intervalMinutes", trigger.minutes)
             else -> {}
         }
         val scheduledAt = lastOccurrence(trigger, System.currentTimeMillis())
-        if (trigger is Trigger.Sun && scheduledAt != null) {
+        if (trigger is Trigger.Sun) {
+            data.put("sunEvent", trigger.event.name.lowercase(Locale.ROOT)).put("offsetMinutes", trigger.offset)
             // The time of the sunrise or sunset itself, without the offset. The location stays private.
-            val sun = Calendar.getInstance().apply { timeInMillis = scheduledAt - trigger.offset * 60_000L }
-            data.put("event", trigger.event.name.lowercase(Locale.ROOT)).put("offset", trigger.offset)
-                .put("hour", sun.get(Calendar.HOUR_OF_DAY)).put("minute", sun.get(Calendar.MINUTE))
+            if (scheduledAt != null) data.put("sunTime", scheduledAt - trigger.offset * 60_000L)
         }
-        host.fire(automation, trigger.displayName, data, scheduledAt)
+        host.fire(automation, trigger, data, scheduledAt)
     }
 }

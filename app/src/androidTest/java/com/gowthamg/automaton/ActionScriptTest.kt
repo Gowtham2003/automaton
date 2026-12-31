@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 class ActionScriptTest {
 
     private fun run(script: String, data: JSONObject = JSONObject()): String = withManager { manager ->
-        val context = JSONObject().put("event", "test").put("data", data).put("settings", JSONObject())
+        val context = JSONObject().put("trigger", data).put("settings", JSONObject()).put("appOpen", true)
         manager.runScript(script, context).joinToString("\n") { it.text }
     }
 
@@ -84,7 +84,7 @@ class ActionScriptTest {
     @Test
     fun placeholdersComeFromTheTriggerOrAreEmpty() {
         val script = listOf(Action.ShowOnWidget("{app}: {text}")).toScript()
-        assertEquals("On the widget: Mail: Hi", run(script, JSONObject().put("app", "Mail").put("text", "Hi")))
+        assertEquals("On the widget: Mail: Hi", run(script, JSONObject().put("appName", "Mail").put("text", "Hi")))
         assertEquals("On the widget: : ", run(script))
     }
 }

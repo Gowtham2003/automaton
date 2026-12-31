@@ -76,16 +76,19 @@ internal class ScriptRunner(
         chain: List<String> = emptyList()
     ): List<JsBridge.OutputLine> {
         val ctx = contextJson ?: JSONObject()
-            .put("event", EVENT_MANUAL)
-            .put("data", JSONObject())
+            .put(
+                "trigger",
+                triggerInput(Trigger.Manual.scriptType, EVENT_MANUAL, System.currentTimeMillis(), null, JSONObject())
+            )
             .put("settings", JSONObject())
-            .put("appForeground", isAppForeground())
-        val contextPrefix = "var context = $ctx;\n"
+            .put("appOpen", isAppForeground())
+        // Read by the preamble, which gives it to the script as atm.context
+        val contextPrefix = "const __context = $ctx;\n"
 
         return try {
             val (sandbox, isolate) = openIsolate()
             isolate.use {
-                val byUser = ctx.optString("event") in SEEN_EVENTS
+                val byUser = ctx.optJSONObject("trigger")?.optString("label") in SEEN_EVENTS
                 val endsAt = SystemClock.elapsedRealtime() + TIMEOUT_MS
                 val phone = AndroidPhone(
                     context, scope, scriptActions, onToast?.let { show -> { msg -> show(msg, byUser) } },

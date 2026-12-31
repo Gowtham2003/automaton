@@ -14,8 +14,8 @@ internal class TriggerHost(
     private val scope: CoroutineScope,
     /** The owner's list, only read by sources. */
     val automations: List<Automation>,
-    /** Runs one automation because of [event]. [scheduledAt] is the time a timed trigger was set for. */
-    val fire: (automation: Automation, event: String, data: JSONObject, scheduledAt: Long?) -> Unit
+    /** Runs one automation because of [trigger], with what it has to tell. [scheduledAt] is the time a timed trigger was set for. */
+    val fire: (automation: Automation, trigger: Trigger, data: JSONObject, scheduledAt: Long?) -> Unit
 ) {
     fun launchAwake(maxMs: Long, block: suspend CoroutineScope.() -> Unit): Job =
         scope.launchAwake(context, maxMs, block)
@@ -24,7 +24,7 @@ internal class TriggerHost(
     fun fireAll(trigger: Trigger, data: JSONObject) {
         automations
             .filter { it.enabled && trigger in it.triggers }
-            .forEach { fire(it, trigger.displayName, data, null) }
+            .forEach { fire(it, trigger, data, null) }
     }
 }
 

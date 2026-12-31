@@ -76,7 +76,7 @@ internal fun TriggerEditor(
             is Trigger.Manual ->
                 SecondaryText("Tap Run now to start it, or press and hold the Automaton icon, which shows the first four. After saving, you can also add it to Quick Settings or a home screen widget.")
             is Trigger.Share ->
-                SecondaryText("In another app, tap Share, then Automaton, then this routine. The script gets the text or link in context.data.")
+                SecondaryText("In another app, tap Share, then Automaton, then this routine. The script gets the text or link in atm.context.trigger.")
             is Trigger.NetworkChange ->
                 SecondaryText("When the phone changes between Wi-Fi, mobile data and no network.")
             is Trigger.Wifi -> WifiFields(trigger, isShared = sharingWifiName.isNotEmpty()) { changed ->

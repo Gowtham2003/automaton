@@ -17,7 +17,7 @@ data class RunRecord(
     val output: String,          // joined output lines; error lines prefixed "Error: "
     /** How long the script took, including sleeping and waiting for answers. */
     val durationMs: Long? = null,
-    /** What started it, as in `context.event`. */
+    /** What started it, as in `atm.context.trigger.label`. */
     val event: String? = null,
     /** For a daily or repeat trigger, the time it was set for. */
     val scheduledAt: Long? = null

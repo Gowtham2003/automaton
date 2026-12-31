@@ -1,5 +1,6 @@
 package com.gowthamg.automaton
 
+import org.json.JSONObject
 import com.gowthamg.automaton.ui.dailySentence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -315,8 +316,26 @@ class TriggerLogicTest {
     fun `a script only sees what a notification says if it is allowed to`() {
         val shown = ShownNotification("com.chat", "Priya", "ok")
         assertEquals("Priya", notificationData(shown, "Chat", null).getString("title"))
+        assertEquals("Chat", notificationData(shown, "Chat", null).getString("appName"))
+        assertEquals(shown.app, notificationData(shown, "Chat", null).getString("packageName"))
         assertEquals("ok", notificationData(shown, "Chat", Permissions(granted = setOf(Permission.READ_NOTIFICATIONS))).getString("text"))
         assertEquals(0, notificationData(shown, "Chat", Permissions(granted = setOf(Permission.NOTIFY))).length())
+    }
+
+    @Test
+    fun `every trigger's scriptType matches its package type`() {
+        TRIGGER_TYPES.forEach { trigger ->
+            assertEquals(AutomatonPackage.triggerJson(trigger).getString("type"), trigger.scriptType)
+        }
+    }
+
+    @Test
+    fun `trigger input leaves out empty values, but not shared text`() {
+        val wifi = triggerInput("wifi", "Wi-Fi", 5, null, JSONObject().put("connected", true).put("name", ""))
+        assertEquals(setOf("type", "label", "time", "connected"), wifi.keys().asSequence().toSet())
+        val share = triggerInput("share", "share", 5, 4, sharedData("", ""))
+        assertEquals(setOf("type", "label", "time", "scheduledTime", "text"), share.keys().asSequence().toSet())
+        assertEquals(4L, share.getLong("scheduledTime"))
     }
 
     @Test

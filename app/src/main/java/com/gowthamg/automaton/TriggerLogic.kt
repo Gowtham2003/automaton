@@ -236,14 +236,51 @@ class NotificationTracker {
     fun remove(key: String) { shown.remove(key) }
 }
 
+/** The trigger's `type` in scripts and packages. */
+val Trigger.scriptType: String
+    get() = when (this) {
+        is Trigger.Manual -> "manual"
+        is Trigger.Share -> "share"
+        is Trigger.NetworkChange -> "network"
+        is Trigger.Wifi -> "wifi"
+        is Trigger.DailyTime -> "dailyTime"
+        is Trigger.Sun -> "sun"
+        is Trigger.Interval -> "interval"
+        is Trigger.PhoneStart -> "start"
+        is Trigger.BatteryLevel -> "battery"
+        is Trigger.Charger -> "charger"
+        is Trigger.Vpn -> "vpn"
+        is Trigger.UsbDevice -> "usb"
+        is Trigger.Screen -> "screen"
+        is Trigger.Headphones -> "headphones"
+        is Trigger.Bluetooth -> "bluetooth"
+        is Trigger.Nfc -> "nfc"
+        is Trigger.AppNotification -> "notification"
+        is Trigger.CalendarEvent -> "calendar"
+    }
+
 /**
- * `context.data` for a notification from the app called [appName]. An imported script only sees what
+ * `atm.context.trigger`: what every run is told, with the [data] of its trigger. What has no value is left out,
+ * apart from shared text, which a script can count on.
+ */
+fun triggerInput(type: String, label: String, time: Long, scheduledAt: Long?, data: JSONObject): JSONObject {
+    val input = JSONObject().put("type", type).put("label", label).put("time", time)
+        .putOpt("scheduledTime", scheduledAt)
+    data.keys().forEach { key ->
+        val value = data.get(key)
+        if (value != "" || type == "share" && key == "text") input.put(key, value)
+    }
+    return input
+}
+
+/**
+ * What `atm.context.trigger` has of a notification from the app called [appName]. An imported script only sees what
  * it says with the permission for that, since the user can add this trigger to any plugin.
  */
 fun notificationData(shown: ShownNotification, appName: String, permissions: Permissions?): JSONObject =
     if (permissions != null && Permission.READ_NOTIFICATIONS !in permissions) JSONObject() else JSONObject()
-        .put("app", appName)
-        .put("package", shown.app)
+        .put("appName", appName)
+        .put("packageName", shown.app)
         .put("title", shown.title)
         .put("text", shown.text)
 
@@ -265,7 +302,7 @@ fun firstLink(text: String): String {
     return link
 }
 
-/** `context.data` for text shared to Automaton. */
+/** What `atm.context.trigger` has of text shared to Automaton. */
 fun sharedData(text: String, title: String): JSONObject = JSONObject()
     .put("text", text)
     .put("url", firstLink(text))

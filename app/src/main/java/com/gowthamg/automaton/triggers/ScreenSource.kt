@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import com.gowthamg.automaton.ScreenState
 import com.gowthamg.automaton.Trigger
 import org.json.JSONObject
+import java.util.Locale
 
 internal class ScreenSource(private val host: TriggerHost) : TriggerSource {
     private val context = host.context
@@ -32,7 +33,7 @@ internal class ScreenSource(private val host: TriggerHost) : TriggerSource {
                 Intent.ACTION_USER_PRESENT -> ScreenState.UNLOCKED
                 else -> return
             }
-            host.fireAll(Trigger.Screen(state), JSONObject())
+            host.fireAll(Trigger.Screen(state), JSONObject().put("state", state.name.lowercase(Locale.ROOT)))
         }
     }
 

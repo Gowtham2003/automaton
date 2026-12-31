@@ -105,7 +105,7 @@ internal class WifiSource(private val host: TriggerHost) : TriggerSource {
         wifiSettleJob = host.launchAwake(NETWORK_SETTLE_MS + LOAD_WAKE_MS) {
             delay(NETWORK_SETTLE_MS)
             wifiCallback?.tracker?.update(latestWifi)?.forEach {
-                host.fireAll(it, JSONObject().put("ssid", it.ssid).put("connected", it.connected))
+                host.fireAll(it, JSONObject().put("name", it.ssid).put("connected", it.connected))
             }
         }
     }

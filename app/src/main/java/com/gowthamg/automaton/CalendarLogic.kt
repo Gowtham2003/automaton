@@ -102,10 +102,18 @@ fun nextMoment(triggers: List<Trigger.CalendarEvent>, events: List<Occurrence>, 
         .filter { it > now }
         .minOrNull()
 
-/** `context.data` for an event. As with notifications, an imported script needs the permission to see it. */
-fun calendarData(o: Occurrence, permissions: Permissions?): JSONObject =
-    if (permissions != null && Permission.CALENDAR !in permissions) JSONObject() else JSONObject()
-        .put("title", o.title)
+/**
+ * What `atm.context.trigger` has of an event. As with notifications, an imported script needs the permission to
+ * see what it says.
+ */
+fun calendarData(trigger: Trigger.CalendarEvent, o: Occurrence, permissions: Permissions?): JSONObject {
+    val data = JSONObject()
+        .put("on", if (trigger.atStart) "start" else "end")
+        // Negative is early. A start's offset counts backwards.
+        .put("offsetMinutes", if (trigger.atStart) -trigger.offset else trigger.offset)
+    if (permissions != null && Permission.CALENDAR !in permissions) return data
+    return data.put("title", o.title)
         .put("location", o.location)
-        .put("start", o.begin)
-        .put("end", o.end)
+        .put("startTime", o.begin)
+        .put("endTime", o.end)
+}

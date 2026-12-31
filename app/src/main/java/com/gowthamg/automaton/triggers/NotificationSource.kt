@@ -20,7 +20,7 @@ internal class NotificationSource(private val host: TriggerHost) : TriggerSource
             val trigger = automation.triggers.filterIsInstance<Trigger.AppNotification>()
                 .firstOrNull { it.isFor(shown) } ?: return@forEach
             val data = notificationData(shown, context.appLabel(shown.app) ?: shown.app, automation.permissions)
-            host.fire(automation, trigger.displayName, data, null)
+            host.fire(automation, trigger, data, null)
         }
     }
 

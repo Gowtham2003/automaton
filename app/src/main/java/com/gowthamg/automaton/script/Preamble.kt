@@ -71,7 +71,13 @@ internal val PREAMBLE_PREFIX = """
         return { 'options (must be an object)': true };
     }
 
+    function __freeze(value) {
+        if (value && typeof value === 'object') Object.values(value).forEach(__freeze);
+        return Object.freeze(value);
+    }
+
     const atm = Object.freeze({
+        context: __freeze(typeof __context === 'undefined' ? {} : __context),
         notify: Object.freeze({
             show: (title, options) => __call('notify.show', { text: '', ...__options(options), title }),
             toast: (text) => __call('notify.toast', { text })

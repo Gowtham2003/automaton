@@ -69,9 +69,17 @@ class CalendarLogicTest {
 
     @Test fun dataOnlyWithThePermission() {
         val e = Occurrence(1, t, t + min, "Standup", "Room 2")
-        assertEquals("Room 2", calendarData(e, null).getString("location"))
-        assertEquals(t, calendarData(e, Permissions(granted = setOf(Permission.CALENDAR))).getLong("start"))
-        assertEquals(0, calendarData(e, Permissions()).length())
+        assertEquals("Room 2", calendarData(starts, e, null).getString("location"))
+        assertEquals(t, calendarData(starts, e, Permissions(granted = setOf(Permission.CALENDAR))).getLong("startTime"))
+        assertEquals(setOf("on", "offsetMinutes"), calendarData(starts, e, Permissions()).keys().asSequence().toSet())
+    }
+
+    @Test fun anEarlyMomentHasANegativeOffset() {
+        val e = Occurrence(1, t, t + min, "Standup", "")
+        val early = calendarData(starts.copy(offset = 10), e, null)
+        assertEquals("start", early.getString("on"))
+        assertEquals(-10, early.getInt("offsetMinutes"))
+        assertEquals(10, calendarData(ends.copy(offset = 10), e, null).getInt("offsetMinutes"))
     }
 
     @Test fun aClockMovedAheadAndBackDoesNotRunAgain() {

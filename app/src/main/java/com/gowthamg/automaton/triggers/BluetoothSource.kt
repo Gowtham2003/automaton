@@ -61,7 +61,7 @@ internal class BluetoothSource(private val host: TriggerHost) : TriggerSource {
                 val trigger = automation.triggers.filterIsInstance<Trigger.Bluetooth>()
                     .filter { it.isFor(address, connected) }.maxByOrNull { it.address } ?: return@forEach
                 val data = JSONObject().put("name", trigger.name).put("connected", connected)
-                host.fire(automation, trigger.displayName, data, null)
+                host.fire(automation, trigger, data, null)
             }
         }
     }

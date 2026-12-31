@@ -110,7 +110,7 @@ class TriggerManagerTest {
                 Trigger.BatteryLevel(20, BatteryCondition.BELOW),
                 Trigger.BatteryLevel(80, BatteryCondition.ABOVE)
             ),
-            "console.log(context.event)"
+            "console.log(atm.context.trigger.label)"
         )
         for (level in listOf(90, 10)) {
             shell("dumpsys battery set level $level")
@@ -124,13 +124,13 @@ class TriggerManagerTest {
         shell("dumpsys battery unplug")
         shell("dumpsys battery set level 50")
         delay(2_000)
-        addAutomation(listOf(Trigger.BatteryLevel(20, BatteryCondition.BELOW)), "console.log(context.data.level)")
+        addAutomation(listOf(Trigger.BatteryLevel(20, BatteryCondition.BELOW)), "const t = atm.context.trigger; console.log(t.level, t.type, t.direction, t.threshold)")
 
         for (level in listOf(19, 18, 30, 15)) {
             shell("dumpsys battery set level $level")
             delay(2_000)
         }
-        assertEquals(listOf("19", "15"), outputs())
+        assertEquals(listOf("19 battery below 20", "15 battery below 20"), outputs())
     }
 
     @Test
@@ -139,7 +139,7 @@ class TriggerManagerTest {
         delay(2_000)
         addAutomation(
             listOf(Trigger.Charger(connected = true), Trigger.Charger(connected = false)),
-            "console.log(context.event)"
+            "console.log(atm.context.trigger.label)"
         )
         delay(4_000)
         assertEquals("registering must not fire", emptyList<String>(), outputs())
@@ -158,18 +158,18 @@ class TriggerManagerTest {
 
     @Test
     fun networkFiresOncePerChange() = onMain {
-        addAutomation(listOf(Trigger.NetworkChange), "console.log(context.data.connected)")
+        addAutomation(listOf(Trigger.NetworkChange), "const t = atm.context.trigger; console.log(t.connected, t.type, t.network)")
         delay(5_000)
         assertEquals("registering must not fire", emptyList<String>(), outputs())
 
         shell("cmd connectivity airplane-mode enable")
         delay(8_000)
-        assertEquals(listOf("false"), outputs())
+        assertEquals(listOf("false network none"), outputs())
 
         shell("cmd connectivity airplane-mode disable")
         delay(25_000)
-        assertEquals("false", outputs().first())
-        assertEquals("true", outputs().last())
+        assertEquals("false network none", outputs().first())
+        assertTrue(outputs().last().startsWith("true network "))
     }
 
     @Test

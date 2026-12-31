@@ -67,7 +67,9 @@ class TriggerManager(
         onRunRoutine = ::runRoutine,
         decrypt = secretBox::decrypt
     )
-    private val host = TriggerHost(context, scope, automations, fire = ::fireAutomation)
+    private val host = TriggerHost(context, scope, automations) { automation, trigger, data, scheduledAt ->
+        fireAutomation(automation, trigger.displayName, trigger.scriptType, data, scheduledAt)
+    }
     private val sources = TriggerSources(host, find = ::find)
 
     /** Whether the saved routines have been read. Until then, an empty list doesn't mean there are none. */
@@ -165,7 +167,7 @@ class TriggerManager(
     }
 
     /** Works for disabled automations too. */
-    fun runNow(automation: Automation) = fireAutomation(automation, EVENT_MANUAL, JSONObject())
+    fun runNow(automation: Automation) = fireAutomation(automation, EVENT_MANUAL, Trigger.Manual.scriptType, JSONObject())
 
     /** For a tap outside the app: doesn't run the automation if it is turned off or already running. */
     fun runById(id: String) {
@@ -183,7 +185,7 @@ class TriggerManager(
     fun runShared(id: String, text: String, title: String) {
         launchAwake(LOAD_WAKE_MS) {
             val automation = find(id)?.takeIf { it.takesShares } ?: return@launchAwake
-            fireAutomation(automation, Trigger.Share.displayName, sharedData(text, title))
+            fireAutomation(automation, Trigger.Share.displayName, Trigger.Share.scriptType, sharedData(text, title))
         }
     }
 
@@ -195,7 +197,9 @@ class TriggerManager(
             // Automaton took the tag from Android, so say why nothing happens
             if (matches.isEmpty()) onToast?.invoke("No routine uses this NFC tag", true)
             matches.filter { (automation) -> !runQueue.isBusy(automation.id) }.forEach { (automation, trigger) ->
-                fireAutomation(automation, trigger.displayName, JSONObject().put("tag", trigger.name))
+                fireAutomation(
+                    automation, trigger.displayName, trigger.scriptType, JSONObject().put("name", trigger.name)
+                )
             }
         }
     }
@@ -236,13 +240,12 @@ class TriggerManager(
     /** Does [actions] straight away, with sample values from the trigger. */
     fun tryActions(actions: List<Action>, onDone: (List<JsBridge.OutputLine>) -> Unit) {
         val data = JSONObject()
-            .put("app", "App").put("title", "Title").put("text", "Text").put("url", "https://example.com")
+            .put("appName", "App").put("title", "Title").put("text", "Text").put("url", "https://example.com")
             .put("location", "Location")
         val contextJson = JSONObject()
-            .put("event", EVENT_MANUAL)
-            .put("data", data)
+            .put("trigger", triggerInput(Trigger.Manual.scriptType, EVENT_MANUAL, System.currentTimeMillis(), null, data))
             .put("settings", JSONObject())
-            .put("appForeground", isAppForeground())
+            .put("appOpen", isAppForeground())
         launchAwake(ScriptRunner.TIMEOUT_MS + LOAD_WAKE_MS) {
             val cleaned = actions.cleaned()
             onDone(runScript(cleaned.toScript(), contextJson, actions = cleaned))
@@ -310,7 +313,7 @@ class TriggerManager(
 
     /** For a script: starts another routine and doesn't wait for it. [chain] is as in [routineToRun]. */
     private fun runRoutine(wanted: String, chain: List<String>) =
-        fireAutomation(routineToRun(automations, wanted, chain), EVENT_ROUTINE, JSONObject(), chain = chain)
+        fireAutomation(routineToRun(automations, wanted, chain), EVENT_ROUTINE, EVENT_ROUTINE, JSONObject(), chain = chain)
 
     private fun launchAwake(maxMs: Long, block: suspend CoroutineScope.() -> Unit) =
         scope.launchAwake(context, maxMs, block)
@@ -352,7 +355,7 @@ class TriggerManager(
      * IDs of the routines that led to this run.
      */
     private fun fireAutomation(
-        automation: Automation, event: String, data: JSONObject, scheduledAt: Long? = null,
+        automation: Automation, event: String, type: String, data: JSONObject, scheduledAt: Long? = null,
         chain: List<String> = emptyList()
     ) {
         val triggeredAt = System.currentTimeMillis()
@@ -387,7 +390,7 @@ class TriggerManager(
                     current = automations.firstOrNull { it.id == automation.id } ?: return@run
                     if (!current.enabled && event !in USER_EVENTS) return@run
                 }
-                runAndRecord(current, event, data, triggeredAt, scheduledAt, chain)
+                runAndRecord(current, event, type, data, triggeredAt, scheduledAt, chain)
             }
             if (!queued) {
                 recorder.setSkip(automation.id, Skip(triggeredAt, event, SkipReason.QueueFull))
@@ -399,16 +402,15 @@ class TriggerManager(
     }
 
     private suspend fun runAndRecord(
-        automation: Automation, event: String, data: JSONObject, triggeredAt: Long, scheduledAt: Long?,
+        automation: Automation, event: String, type: String, data: JSONObject, triggeredAt: Long, scheduledAt: Long?,
         chain: List<String>
     ) {
         // A script may run another routine, so they all have to be there
         loading.join()
         val lines = recorder.record(automation, event, triggeredAt, scheduledAt) {
             val contextJson = JSONObject()
-                .put("event", event)
-                .put("data", data)
-                .put("appForeground", isAppForeground())
+                .put("trigger", triggerInput(type, event, triggeredAt, scheduledAt, data))
+                .put("appOpen", isAppForeground())
             runner.run(automation, contextJson, chain + automation.id)
         }
         onAutomationRan?.invoke(automation.name)

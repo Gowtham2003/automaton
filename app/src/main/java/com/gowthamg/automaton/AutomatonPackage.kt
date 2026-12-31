@@ -242,7 +242,7 @@ class AutomatonPackage(
             )
         }
 
-        private fun triggerJson(trigger: Trigger): JSONObject = when (trigger) {
+        internal fun triggerJson(trigger: Trigger): JSONObject = when (trigger) {
             is Trigger.Manual -> JSONObject().put("type", "manual")
             is Trigger.Share -> JSONObject().put("type", "share")
             is Trigger.NetworkChange -> JSONObject().put("type", "network")

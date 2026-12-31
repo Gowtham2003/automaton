@@ -239,27 +239,29 @@ internal val FUNCTIONS = listOf(
 )
 
 private val CONTEXT_VALUES = listOf(
-    HelpEntry("context.event", "What started the script. It is \"manual\" for Run now, a Quick Settings tile, a widget, an app icon shortcut and the Playground, \"share\" for something shared to Automaton, \"nfc\" for an NFC tag, \"start\" after the phone started, and \"notification\" for one from another app. It is \"routine\" when another routine ran this one."),
     HelpEntry(
-        "context.data",
-        "Details from the trigger, empty for \"manual\" and \"start\":\n" +
-            "• Shared to Automaton: text, url (the first link in the text, or empty), title (often empty)\n" +
-            "• Network: type, connected\n" +
-            "• Wi-Fi: ssid (the name you entered, empty for any network), connected\n" +
-            "• Time of day: hour, minute\n" +
-            "• Repeat: minutes\n" +
-            "• Sunrise or sunset: event (\"sunrise\" or \"sunset\"), offset (minutes, negative for before), hour and minute (of the sunrise or sunset)\n" +
-            "• Battery: level, threshold, condition (\"below\" or \"above\")\n" +
-            "• Charger: connected, level, source (\"ac\", \"usb\", \"wireless\" or \"dock\")\n" +
-            "• VPN: connected\n" +
-            "• USB device: connected, name (of the device, or empty), vendorId, productId\n" +
-            "• Headphones: connected\n" +
-            "• Bluetooth: name (of the device you chose, empty for any device), connected\n" +
-            "• NFC tag: tag (the name you gave it)\n" +
-            "• Notification: app (its name), package, title, text"
+        "atm.context.trigger",
+        "What started the script. Always has type, label and time. type is \"manual\" for Run now, a Quick " +
+            "Settings tile, a widget, an app icon shortcut and the Playground, and \"routine\" when another " +
+            "routine ran this one. Times are in milliseconds since 1970, and what has no value is left out.\n" +
+            "The other keys, by type:\n" +
+            "• share: text, url (the first link in the text), title\n" +
+            "• network: connected, network (\"wifi\", \"cellular\", \"other\" or \"none\")\n" +
+            "• wifi, bluetooth: connected, name (the one you chose)\n" +
+            "• dailyTime: hour, minute, scheduledTime\n" +
+            "• interval: intervalMinutes, scheduledTime\n" +
+            "• sun: sunEvent (\"sunrise\" or \"sunset\"), offsetMinutes (negative is early), sunTime, scheduledTime\n" +
+            "• calendar: on (\"start\" or \"end\"), offsetMinutes, scheduledTime, title, location, startTime, endTime\n" +
+            "• battery: level, threshold, direction (\"below\" or \"above\")\n" +
+            "• charger: connected, level, source (\"ac\", \"usb\", \"wireless\" or \"dock\")\n" +
+            "• headphones, vpn: connected\n" +
+            "• usb: connected, name, vendorId, productId\n" +
+            "• screen: state (\"on\", \"off\" or \"unlocked\")\n" +
+            "• nfc: name (the one you gave the tag)\n" +
+            "• notification: appName, packageName, title, text"
     ),
-    HelpEntry("context.settings", "The values you filled in, for plugins and copies of them."),
-    HelpEntry("context.appForeground", "true if Automaton was open when the script started.")
+    HelpEntry("atm.context.settings", "The values you filled in, for plugins and copies of them."),
+    HelpEntry("atm.context.appOpen", "true if Automaton was open when the script started.")
 )
 
 /** Describes the script API. Keep it in step with the preamble in ScriptRunner. */

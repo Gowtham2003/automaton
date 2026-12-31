@@ -48,7 +48,7 @@ internal class NetworkSource(private val host: TriggerHost) : TriggerSource {
         networkSettleJob = host.launchAwake(NETWORK_SETTLE_MS + LOAD_WAKE_MS) {
             delay(NETWORK_SETTLE_MS)
             if (networkChanges?.update(type) == true) {
-                host.fireAll(Trigger.NetworkChange, JSONObject().put("type", type).put("connected", type != "none"))
+                host.fireAll(Trigger.NetworkChange, JSONObject().put("network", type).put("connected", type != "none"))
             }
         }
     }

@@ -51,7 +51,7 @@ class ActionsTest {
     fun `placeholders are filled in and the battery is read once`() = assertEquals(
         """
         const info = await atm.device.info();
-        atm.notify.show((context.data.app || '') + ': ' + info.battery + '%', { text: '' });
+        atm.notify.show((atm.context.trigger.appName || '') + ': ' + info.battery + '%', { text: '' });
         await atm.speech.say(info.battery);
         """.trimIndent(),
         listOf(Action.Notify("{app}: {battery}%", ""), Action.Speak("{battery}")).toScript()
@@ -79,10 +79,10 @@ class ActionsTest {
     @Test
     fun `placeholders are encoded inside a link but not as the link`() {
         assertEquals(
-            "atm.apps.openUrl('https://example.com/?q=' + encodeURIComponent((context.data.text || '')));",
+            "atm.apps.openUrl('https://example.com/?q=' + encodeURIComponent((atm.context.trigger.text || '')));",
             listOf(Action.OpenLink("https://example.com/?q={text}")).toScript()
         )
-        assertEquals("atm.apps.openUrl((context.data.url || ''));", listOf(Action.OpenLink("{link}")).toScript())
+        assertEquals("atm.apps.openUrl((atm.context.trigger.url || ''));", listOf(Action.OpenLink("{link}")).toScript())
     }
 
     @Test

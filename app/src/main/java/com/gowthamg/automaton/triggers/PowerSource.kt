@@ -132,8 +132,8 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
                     val data = JSONObject()
                         .put("level", level)
                         .put("threshold", trigger.threshold)
-                        .put("condition", trigger.condition.label)
-                    host.fire(automation, trigger.displayName, data, null)
+                        .put("direction", trigger.condition.label)
+                    host.fire(automation, trigger, data, null)
                 }
             }
         }
@@ -156,7 +156,7 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
                         .put("connected", trigger.connected)
                         .put("level", context.currentBatteryLevel())
                         .putOpt("source", sourceKey(trigger, old, plug))
-                    host.fire(automation, trigger.displayName, data, null)
+                    host.fire(automation, trigger, data, null)
                 }
             }
         }

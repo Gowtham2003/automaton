@@ -96,8 +96,8 @@ internal class CalendarSource(private val host: TriggerHost) : TriggerSource {
                 )
             }
             due.forEach { (trigger, found) ->
-                val data = calendarData(found.occurrence, automation.permissions)
-                host.fire(automation, trigger.displayName, data, found.moment)
+                val data = calendarData(trigger, found.occurrence, automation.permissions)
+                host.fire(automation, trigger, data, found.moment)
             }
         }
         val next = nextMoment(routines.flatMap { it.calendarTriggers }, events, now)

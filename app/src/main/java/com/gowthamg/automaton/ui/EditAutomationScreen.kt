@@ -68,7 +68,7 @@ import com.gowthamg.automaton.toScript
 import kotlinx.coroutines.launch
 
 const val DEFAULT_AUTOMATION_SCRIPT =
-    "// context.event  — trigger name\n// context.data   — trigger payload\ntoast(context.event);"
+    "// atm.context.trigger tells what started the routine\natm.notify.toast(atm.context.trigger.type);"
 
 /**
  * The form for a new automation (null) or an existing one. A new one is made of actions, or of code if
