@@ -82,7 +82,8 @@ class AndroidPhone(
     override suspend fun speak(text: String) = withContext(Dispatchers.Main) { actions.speak(text) }
 
     override fun logRequest(info: RequestInfo) {
-        Logs.get()?.add(logRoutine, "get", requestText(info), requestDetail(info))
+        // Called in the middle of a download, which it must not fail
+        runCatching { Logs.get()?.add(logRoutine, "get", requestText(info), requestDetail(info)) }
     }
 
     override suspend fun setWallpaper(url: String, screen: WallpaperScreen, permissions: Permissions?) {

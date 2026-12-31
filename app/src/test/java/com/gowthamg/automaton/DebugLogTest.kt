@@ -181,4 +181,22 @@ class DebugLogTest {
         runCatching { cancellableFetch("http://127.0.0.1:$port/?k=1", null, null, onAnswer = { answers += it }) }
         assertEquals("127.0.0.1:$port failed: ConnectException", requestText(answers.single()))
     }
+
+    @Test
+    fun `logcat still gets the line when the file can't be written`() {
+        val mirrored = mutableListOf<String>()
+        val log = DebugLog(folder.newFile("a-file"), now = { 0L }, mirror = { mirrored += it }, executor = direct)
+        log.add(null, "a", "kept")
+        assertTrue("kept" in mirrored.single())
+    }
+
+    @Test
+    fun `logging never throws at the one who logs`() {
+        val broken = DebugLog(
+            folder.root, now = { error("clock") }, mirror = { error("logcat") }, executor = direct
+        )
+        broken.add(null, "a", "b")
+        DebugLog(folder.root, now = { 0L }, mirror = { error("logcat") }, executor = direct).add(null, "a", "written")
+        assertTrue("written" in log().export("", withDetails = false))
+    }
 }

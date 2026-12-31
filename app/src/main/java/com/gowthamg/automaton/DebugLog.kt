@@ -135,17 +135,18 @@ class DebugLog(
 
     /** [routine] is the ID of the routine this is about, if any. */
     fun add(routine: String?, event: String, text: String, detail: String? = null) {
-        val entry = JSONObject()
-            .put("at", now())
-            .putOpt("routine", routine)
-            .put("event", event)
-            .put("text", mask(text))
-            // Cut after masking, so that no part of a secret is left at the end
-            .putOpt("detail", detail?.let { mask(it).cutTo(MAX_LOGGED_DETAIL) })
-        executor.execute {
-            runCatching {
-                write(entry.toString())
-                mirror(line(entry, withDetails = false))
+        runCatching {
+            val entry = JSONObject()
+                .put("at", now())
+                .putOpt("routine", routine)
+                .put("event", event)
+                .put("text", mask(text))
+                // Cut after masking, so that no part of a secret is left at the end
+                .putOpt("detail", detail?.let { mask(it).cutTo(MAX_LOGGED_DETAIL) })
+            executor.execute {
+                // Apart, so that neither the file nor logcat failing keeps the line from the other
+                runCatching { write(entry.toString()) }
+                runCatching { mirror(line(entry, withDetails = false)) }
             }
         }
     }

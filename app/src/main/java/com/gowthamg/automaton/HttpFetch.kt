@@ -111,7 +111,7 @@ internal suspend fun downloadImage(
                     input.copyUpTo(output, maxBytes) { "The image is larger than ${maxBytes / (1024 * 1024)} MB" }
                 }
             }
-            answer(conn.answer(url, file.length(), fingerprint(file)))
+            answer(conn.answer(url, file.length(), runCatching { fingerprint(file) }.getOrNull()))
         }
     }
 }
@@ -166,7 +166,8 @@ private fun <T> request(
 
     // The exception for a link without a scheme quotes all of it
     var target = requireNotNull(runCatching { URL(url) }.getOrNull()) {
-        "$function needs a link that starts with http:// or https://"
+        // Not starting with the function's name, which scripts and tests tell limits apart by
+        "The link for $function needs to start with http:// or https://"
     }
     repeat(MAX_REDIRECTS + 1) {
         require(target.protocol == "http" || target.protocol == "https") { "$function supports only http and https" }
