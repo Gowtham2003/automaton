@@ -48,6 +48,9 @@ internal class ScriptRunner(
         val values = withContext(Dispatchers.IO) { automation.effectiveSettings(decrypt) }
         val missing = automation.settings.filter { it.key !in values }
         if (missing.isNotEmpty()) return errorLines("Fill in these settings first: ${missing.joinToString { it.label }}")
+        // A script may print a secret, or put it in a link
+        val secrets = automation.settings.filter { it.type == SettingType.SECRET }
+        Logs.get()?.hide(secrets.mapNotNull { values[it.key]?.toString() })
         return run(
             automation.script,
             contextJson.put("settings", JSONObject(values)),

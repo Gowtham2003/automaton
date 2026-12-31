@@ -33,6 +33,27 @@ class DebugLogTest {
     )
 
     @Test
+    fun `network and device names are left out`() {
+        assertEquals("connected to a network or device", safeEvent("Connected to HomeNet"))
+        assertEquals("disconnected from a network or device", safeEvent("Disconnected from My Buds"))
+        assertEquals("07:00 daily", safeEvent("07:00 daily"))
+    }
+
+    @Test
+    fun `a run says how it went without links`() = assertEquals(
+        "failed, 1.2 s, started by manual: The server answered 404 at https://a.b",
+        runText("manual", false, 1200, listOf("The server answered 404 at https://a.b/c?d=1"))
+    )
+
+    @Test
+    fun `every skip has its own words`() = assertEquals(
+        listOf("conditions not met", "still running", "too many waiting", "Android didn't let Automaton start"),
+        listOf(
+            SkipReason.NotMet(NO_CONDITIONS), SkipReason.StillRunning, SkipReason.QueueFull, SkipReason.NotStarted
+        ).map(::skipText)
+    )
+
+    @Test
     fun `secrets are masked, also encoded`() {
         val log = log()
         log.hide(listOf("s3cr et"))

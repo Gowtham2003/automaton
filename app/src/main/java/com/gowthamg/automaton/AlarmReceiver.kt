@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(AutomationService.EXTRA_AUTOMATION_ID) ?: return
+        // The service may not have run since the process started
+        Logs.init(context)
         try {
             context.startForegroundService(
                 Intent(context, AutomationService::class.java).apply {
@@ -22,6 +24,7 @@ class AlarmReceiver : BroadcastReceiver() {
             // Android 12+ refuses this for an inexact alarm if Automaton was stopped and isn't exempt from
             // battery optimisation. This run is lost, but without a next alarm all later ones would be too.
             Log.w("Automaton", "Couldn't start for an alarm", e)
+            Logs.get()?.add(id, "alarm", "couldn't start")
             scheduleNext(context.applicationContext, id)
         }
     }
@@ -35,6 +38,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     val now = System.currentTimeMillis()
                     dueTrigger(automation.triggers, now)?.let {
                         SkipStore(context).set(id, Skip(now, it.displayName, SkipReason.NotStarted))
+                        Logs.get()?.add(id, "skip", skipText(SkipReason.NotStarted))
                     }
                 }
             } finally {

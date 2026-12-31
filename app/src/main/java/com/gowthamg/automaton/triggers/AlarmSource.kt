@@ -1,15 +1,19 @@
 package com.gowthamg.automaton.triggers
 
+import android.os.PowerManager
 import com.gowthamg.automaton.Alarms
 import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.LOAD_WAKE_MS
+import com.gowthamg.automaton.Logs
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.dueTrigger
 import com.gowthamg.automaton.lastOccurrence
 import com.gowthamg.automaton.launchAwake
 import com.gowthamg.automaton.overdueTrigger
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 /** Daily time, repeat, and sunrise and sunset triggers. */
@@ -42,7 +46,14 @@ internal class AlarmSource(
             if (automation == null || !automation.enabled) return@launchAwake
             val now = System.currentTimeMillis()
             // MIUI can deliver an alarm minutes early. It is also "early" if syncAlarms already ran it as overdue.
-            val isEarly = (alarms.timeSet(id) ?: now) > now
+            val due = alarms.timeSet(id) ?: now
+            val isEarly = due > now
+            val time = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(due))
+            val screen = if (host.context.getSystemService(PowerManager::class.java).isInteractive) "on" else "off"
+            Logs.get()?.add(
+                id, "alarm",
+                "\"${automation.name}\" " + if (isEarly) "early, set again" else "due $time, screen $screen"
+            )
             alarms.schedule(automation)
             if (!isEarly) dueTrigger(automation.triggers, now)?.let { fireTimed(automation, it) }
         }

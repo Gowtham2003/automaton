@@ -39,6 +39,7 @@ class AutomationService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        Logs.init(this)
         triggerManager = TriggerManager(
             context = this,
             scope = serviceScope,

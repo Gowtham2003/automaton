@@ -84,11 +84,13 @@ internal class RunRecorder(
         if (runLogs.size > RunLogStore.CAPACITY) runLogs.removeAt(runLogs.lastIndex)
         publish()
         scope.launch { runLogStore.append(record) }
+        logRun(automation.id, automation.name, event, record.durationMs ?: 0, lines)
         return lines
     }
 
     fun setSkip(automationId: String, skip: Skip?) {
         if (skip == null && automationId !in skips && isLoaded) return
+        if (skip != null) Logs.get()?.add(automationId, "skip", skipText(skip.reason))
         skips = if (skip == null) skips - automationId else skips + (automationId to skip)
         scope.launch { skipStore.set(automationId, skip) }
     }
@@ -112,4 +114,13 @@ internal class RunRecorder(
     fun close() {
         RunStates.current.value = null
     }
+}
+
+/** Adds a run to the debug log. What it printed is only shared if the user asks for details. */
+internal fun logRun(
+    routine: String, name: String?, event: String, durationMs: Long, lines: List<JsBridge.OutputLine>
+) {
+    val text = runText(event, lines.none { it.isError }, durationMs, lines.filter { it.isError }.map { it.text })
+    val output = lines.joinToString("\n") { it.text }.cutTo(MAX_LOGGED_OUTPUT)
+    Logs.get()?.add(routine, "run", if (name == null) text else "\"$name\" $text", output.ifEmpty { null })
 }

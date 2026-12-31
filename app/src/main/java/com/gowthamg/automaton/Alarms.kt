@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.content.edit
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * The alarms behind daily and repeat triggers. Apart from [com.gowthamg.automaton.triggers.AlarmSource], because [AlarmReceiver] sets the
@@ -26,6 +29,11 @@ class Alarms(private val context: Context) {
         if (!automation.enabled || at == null) {
             cancel(automation)
             return
+        }
+        // Alarms are set again often, and only a new time is news
+        if (at != timeSet(automation.id)) {
+            val time = SimpleDateFormat("MM-dd HH:mm", Locale.ROOT).format(Date(at))
+            Logs.get()?.add(automation.id, "alarm", "set for $time")
         }
         times.edit { putLong(automation.id, at) }
         val pi = PendingIntent.getBroadcast(

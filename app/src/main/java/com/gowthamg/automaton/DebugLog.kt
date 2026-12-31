@@ -25,6 +25,31 @@ private val LINK = Regex("""(?i)\b(https?://)(?:[^\s/?#"'<>]*@)?([^\s/?#"'<>,)]*
 /** [text] with every link cut to its host. */
 fun cutLinks(text: String): String = LINK.replace(text) { it.groupValues[1] + it.groupValues[2] }
 
+/** [event] without the name of a Wi-Fi network or Bluetooth device. */
+fun safeEvent(event: String): String = when {
+    event.startsWith("Connected to ") -> "connected to a network or device"
+    event.startsWith("Disconnected from ") -> "disconnected from a network or device"
+    else -> event
+}
+
+/** How a run went, for the log. */
+fun runText(event: String, success: Boolean, durationMs: Long, errors: List<String>): String {
+    val result = if (success) "ok" else "failed"
+    val seconds = "%.1f".format(Locale.ROOT, durationMs / 1000.0)
+    val why = if (errors.isEmpty()) "" else ": " + cutLinks(errors.joinToString("; "))
+    return "$result, $seconds s, started by ${safeEvent(event)}$why"
+}
+
+fun skipText(reason: SkipReason): String = when (reason) {
+    is SkipReason.NotMet -> "conditions not met"
+    SkipReason.StillRunning -> "still running"
+    SkipReason.QueueFull -> "too many waiting"
+    SkipReason.NotStarted -> "Android didn't let Automaton start"
+}
+
+/** How much of what a run printed is kept. */
+const val MAX_LOGGED_OUTPUT = 2048
+
 /**
  * A rolling log of what Automaton did, for the user to share. Each entry has a text that is safe to post
  * anywhere, and may have a detail that is only shared if the user asks for it. Writing never throws.

@@ -2,6 +2,7 @@ package com.gowthamg.automaton
 
 import android.content.Context
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -253,7 +254,14 @@ class TriggerManager(
         storageOwner: String = StorageStore.EDITOR,
         permissions: Permissions? = null,
         actions: List<Action>? = null
-    ): List<JsBridge.OutputLine> = runner.run(userCode, contextJson, storageOwner, permissions, actions)
+    ): List<JsBridge.OutputLine> {
+        val startedAt = SystemClock.elapsedRealtime()
+        val lines = runner.run(userCode, contextJson, storageOwner, permissions, actions)
+        if (storageOwner == StorageStore.EDITOR) {
+            logRun(PLAYGROUND, null, EVENT_MANUAL, SystemClock.elapsedRealtime() - startedAt, lines)
+        }
+        return lines
+    }
 
     fun close() {
         recorder.close()
@@ -319,6 +327,11 @@ class TriggerManager(
         chain: List<String> = emptyList()
     ) {
         val triggeredAt = System.currentTimeMillis()
+        val screen = if (isScreenOn()) "on" else "off"
+        Logs.get()?.add(
+            automation.id, "trigger", "\"${automation.name}\" ${safeEvent(event)}, screen $screen",
+            event.takeIf { safeEvent(it) != it }
+        )
         // Long enough to wait for a full queue. It is released as soon as this run is over
         launchAwake(ScriptRunner.TIMEOUT_MS * (MAX_WAITING_RUNS + 1) + LOAD_WAKE_MS) {
             val unmet = if (event in USER_EVENTS) null else unmetCondition(automation)
