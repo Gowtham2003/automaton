@@ -101,7 +101,8 @@ internal class ScriptRunner(
                         { question, text ->
                             ask(question, text, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS)
                         }
-                    }
+                    },
+                    logRoutine = if (storageOwner == StorageStore.EDITOR) PLAYGROUND else storageOwner
                 )
                 val bridge = JsBridge(scope, phone, StorageStore(context, storageOwner), permissions)
 

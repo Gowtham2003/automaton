@@ -26,7 +26,9 @@ class AndroidPhone(
     /** Returns the button that was tapped, or null without an answer. */
     private val onAsk: (suspend (question: String, text: String, buttons: List<String>) -> String?)? = null,
     /** Returns the typed reply, or null without one. */
-    private val onAskText: (suspend (question: String, text: String) -> String?)? = null
+    private val onAskText: (suspend (question: String, text: String) -> String?)? = null,
+    /** Who the debug log says this run is of. */
+    private val logRoutine: String = PLAYGROUND
 ) : Phone {
 
     override fun toast(text: String) {
@@ -79,8 +81,20 @@ class AndroidPhone(
 
     override suspend fun speak(text: String) = withContext(Dispatchers.Main) { actions.speak(text) }
 
-    override suspend fun setWallpaper(url: String, screen: WallpaperScreen, permissions: Permissions?) =
-        context.setWallpaper(url, screen, permissions)
+    override fun logRequest(info: RequestInfo) {
+        Logs.get()?.add(logRoutine, "get", requestText(info), info.url.toString())
+    }
+
+    override suspend fun setWallpaper(url: String, screen: WallpaperScreen, permissions: Permissions?) {
+        val name = screen.name.lowercase()
+        try {
+            context.setWallpaper(url, screen, permissions, ::logRequest)
+        } catch (e: Exception) {
+            Logs.get()?.add(logRoutine, "wallpaper", "$name not set")
+            throw e
+        }
+        Logs.get()?.add(logRoutine, "wallpaper", "$name set")
+    }
 
     override suspend fun nowPlaying(): JSONObject? = withContext(Dispatchers.Main) { actions.nowPlaying() }
 

@@ -1,6 +1,7 @@
 package com.gowthamg.automaton.script
 
 import com.gowthamg.automaton.Permissions
+import com.gowthamg.automaton.RequestInfo
 import com.gowthamg.automaton.WallpaperScreen
 import kotlinx.coroutines.CoroutineScope
 import org.json.JSONObject
@@ -33,6 +34,8 @@ interface Phone {
     fun showOnWidget(text: String): Boolean
     fun deviceInfo(): JSONObject
     suspend fun speak(text: String)
+    /** For the debug log. */
+    fun logRequest(info: RequestInfo) {}
     /** Downloads the image at [url], checking each address against [permissions]. */
     suspend fun setWallpaper(url: String, screen: WallpaperScreen, permissions: Permissions?)
     suspend fun nowPlaying(): JSONObject?

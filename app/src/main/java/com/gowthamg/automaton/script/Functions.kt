@@ -79,7 +79,7 @@ private val COMMANDS: List<Command<*>> = listOf(
 private val CALLS: List<Call<*>> = listOf(
     call("fetch", Gate.ByAddress, { anyText("url") to objectOrNull("opts") }, limit = FETCHES) { (url, opts) ->
         // The time a request may take starts when it does
-        fetches.withPermit { cancellableFetch(url, opts, permissions) }
+        fetches.withPermit { cancellableFetch(url, opts, permissions, onAnswer = phone::logRequest) }
     },
     call("getDeviceInfo", Gate.Needs(Permission.DEVICE_INFO), {}) { phone.deviceInfo() },
     call("sleep", Gate.Free("Only waits"), { long("ms") }) { ms ->

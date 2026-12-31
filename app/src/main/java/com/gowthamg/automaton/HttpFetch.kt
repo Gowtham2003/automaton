@@ -12,6 +12,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 
 private const val MAX_REDIRECTS = 10
@@ -30,8 +31,11 @@ internal suspend fun cancellableFetch(
     url: String,
     opts: JSONObject?,
     permissions: Permissions?,
-    maxMs: Long = MAX_FETCH_MS
-): JSONObject = cancellable("fetch()", maxMs) { httpFetch(url, opts, permissions, onConnection = it) }
+    maxMs: Long = MAX_FETCH_MS,
+    onAnswer: (RequestInfo) -> Unit = {}
+): JSONObject = cancellable("fetch()", maxMs) {
+    httpFetch(url, opts, permissions, onConnection = it, onAnswer = onAnswer)
+}
 
 /** Runs a blocking [request], which hands each connection it makes to its argument before using it. */
 private suspend fun <T> cancellable(
@@ -69,16 +73,19 @@ internal suspend fun downloadImage(
     url: String,
     permissions: Permissions?,
     file: File,
-    maxBytes: Long = MAX_IMAGE_MB * 1024L * 1024
+    maxBytes: Long = MAX_IMAGE_MB * 1024L * 1024,
+    onAnswer: (RequestInfo) -> Unit = {}
 ) = cancellable("setWallpaper()", MAX_FETCH_MS) { onConnection ->
     request(url, null, permissions, "setWallpaper()", onConnection) { conn ->
         val code = conn.responseCode
+        if (code !in 200..299) onAnswer(conn.answer(null, null))
         check(code in 200..299) { "The server answered $code instead of an image" }
         conn.inputStream.use { input ->
             file.outputStream().use { output ->
                 input.copyUpTo(output, maxBytes) { "The image is larger than ${maxBytes / (1024 * 1024)} MB" }
             }
         }
+        onAnswer(conn.answer(file.length(), fingerprint(file)))
     }
 }
 
@@ -91,11 +98,13 @@ internal fun httpFetch(
     url: String,
     opts: JSONObject?,
     permissions: Permissions?,
-    onConnection: (HttpURLConnection) -> Unit = {}
+    onConnection: (HttpURLConnection) -> Unit = {},
+    onAnswer: (RequestInfo) -> Unit = {}
 ): JSONObject = request(url, opts, permissions, "fetch()", onConnection) { conn ->
     val code = conn.responseCode
     // errorStream is null when an error response has no body
     val text = (if (code < 400) conn.inputStream else conn.errorStream)?.use { it.readBody() } ?: ""
+    onAnswer(conn.answer(text.toByteArray().size.toLong(), null))
     JSONObject().put("status", code).put("ok", code in 200..299).put("body", text)
 }
 
@@ -186,4 +195,23 @@ private fun InputStream.copyUpTo(output: OutputStream, maxBytes: Long, tooLarge:
         require(total <= maxBytes, tooLarge)
         output.write(buffer, 0, count)
     }
+}
+
+private fun HttpURLConnection.answer(bytes: Long?, fingerprint: String?) = RequestInfo(
+    url, responseCode, bytes,
+    LOGGED_HEADERS.mapNotNull { name -> getHeaderField(name)?.let { name to it } }.toMap(), fingerprint
+)
+
+/** The start of the SHA-256 of [file]. */
+private fun fingerprint(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().take(4).joinToString("") { "%02x".format(it) }
 }

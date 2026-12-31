@@ -40,7 +40,9 @@ internal fun cropFor(width: Int, height: Int, screenWidth: Int, screenHeight: In
 }
 
 /** Downloads the picture at [url] and makes it the wallpaper. Throws with the reason if it can't. */
-internal suspend fun Context.setWallpaper(url: String, screen: WallpaperScreen, permissions: Permissions?) {
+internal suspend fun Context.setWallpaper(
+    url: String, screen: WallpaperScreen, permissions: Permissions?, onAnswer: (RequestInfo) -> Unit = {}
+) {
     val manager = WallpaperManager.getInstance(this)
     check(manager.isWallpaperSupported && manager.isSetWallpaperAllowed) {
         "This phone doesn't allow changing the wallpaper"
@@ -48,7 +50,7 @@ internal suspend fun Context.setWallpaper(url: String, screen: WallpaperScreen, 
     withContext(Dispatchers.IO) {
         val file = File.createTempFile("wallpaper", null, cacheDir)
         try {
-            downloadImage(url, permissions, file)
+            downloadImage(url, permissions, file, onAnswer = onAnswer)
             val bitmap = decodeForScreen(file)
             val flags = when (screen) {
                 WallpaperScreen.HOME -> WallpaperManager.FLAG_SYSTEM

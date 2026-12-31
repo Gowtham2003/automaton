@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
+import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,6 +47,28 @@ fun skipText(reason: SkipReason): String = when (reason) {
     SkipReason.QueueFull -> "too many waiting"
     SkipReason.NotStarted -> "Android didn't let Automaton start"
 }
+
+/** What came back for a request. The [url] is where the redirects led. */
+data class RequestInfo(
+    val url: URL,
+    val status: Int,
+    val bytes: Long?,
+    /** By name in lower case. */
+    val headers: Map<String, String>,
+    /** Tells whether two downloads got the same picture. */
+    val fingerprint: String?
+)
+
+/** Those that tell how old an answer is, and whether it came from a cache. */
+val LOGGED_HEADERS = listOf("date", "cache-control", "age", "x-cache", "x-vercel-cache", "cf-cache-status")
+
+/** Without the path and query. */
+fun requestText(info: RequestInfo): String = buildList {
+    add("${info.url.authority.substringAfterLast('@')} ${info.status}")
+    info.bytes?.let { add("${(it + 1023) / 1024} KB") }
+    info.fingerprint?.let { add("picture $it") }
+    LOGGED_HEADERS.forEach { name -> info.headers[name]?.let { add("$name $it") } }
+}.joinToString(", ")
 
 /** How much of what a run printed is kept. */
 const val MAX_LOGGED_OUTPUT = 2048

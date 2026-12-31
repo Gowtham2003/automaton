@@ -6,6 +6,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.net.URL
 import java.util.concurrent.Executor
 
 class DebugLogTest {
@@ -51,6 +52,17 @@ class DebugLogTest {
         listOf(
             SkipReason.NotMet(NO_CONDITIONS), SkipReason.StillRunning, SkipReason.QueueFull, SkipReason.NotStarted
         ).map(::skipText)
+    )
+
+    @Test
+    fun `a request is described without its path`() = assertEquals(
+        "a.b 200, 50 KB, picture a7a1b2c3, cache-control public, max-age=3600, age 2900",
+        requestText(
+            RequestInfo(
+                URL("https://a.b/days?k=1"), 200, 51_200,
+                mapOf("cache-control" to "public, max-age=3600", "age" to "2900"), "a7a1b2c3"
+            )
+        )
     )
 
     @Test
