@@ -32,6 +32,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.AutomatonPackage
+import com.gowthamg.automaton.IDEAS
 import com.gowthamg.automaton.OfficialPlugins
 import com.gowthamg.automaton.PluginImport
 import com.gowthamg.automaton.Tiles
@@ -111,6 +112,7 @@ fun AutomatonApp(
                         onToggle = ::toggle,
                         onOpen = { navigator.open(AutomationRoute(it.id)) },
                         onNewAutomation = { navigator.open(EditAutomationRoute(null)) },
+                        onIdea = { navigator.open(EditAutomationRoute(null, idea = it.name)) },
                         onOpenPlayground = { navigator.open(PlaygroundRoute) },
                         onBrowsePlugins = { navigator.openInTab(ExploreRoute) },
                         onRestore = { navigator.open(BackupRoute) },
@@ -212,6 +214,7 @@ fun AutomatonApp(
                             automation = automation,
                             newScript = if (route.fromPlayground) playgroundCode else null,
                             isSetup = route.isSetup,
+                            newIdea = IDEAS.firstOrNull { it.name == route.idea },
                             missingAccess = missingAccess,
                             onAllow = onAllow,
                             onTry = triggerManager::tryActions,

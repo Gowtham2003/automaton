@@ -73,4 +73,15 @@ class SuggestionsTest {
         idea.actions.filter { it != Action.OpenApp("") }.forEach { assertNull(idea.name, it.problem()) }
         assertEquals(idea.conditions, idea.conditions.cleaned())
     }
+
+    @Test
+    fun `starter ideas can be saved as they are`() {
+        assertEquals(
+            listOf("Silence at night", "Unplug reminder", "Torch for a minute", "Read shared text aloud"),
+            STARTER_IDEAS.map { it.name }
+        )
+        STARTER_IDEAS.forEach { assertNull(it.name, it.actions.problem()) }
+        // Four tiles in four colours
+        assertEquals(4, STARTER_IDEAS.map { it.trigger::class }.distinct().size)
+    }
 }

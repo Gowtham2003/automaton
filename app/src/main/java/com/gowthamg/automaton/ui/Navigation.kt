@@ -48,7 +48,9 @@ data class AutomationRoute(val id: String) : NavKey
 data class EditAutomationRoute(
     val id: String?,
     val isSetup: Boolean = false,
-    val fromPlayground: Boolean = false
+    val fromPlayground: Boolean = false,
+    /** The name of the idea a new automation starts from. */
+    val idea: String? = null
 ) : NavKey
 
 /** An official plugin, by its manifest id. */

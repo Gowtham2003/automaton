@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -55,6 +54,7 @@ import com.gowthamg.automaton.TriggerManager
 import com.gowthamg.automaton.homeList
 import com.gowthamg.automaton.neededAccess
 import com.gowthamg.automaton.HomeGroup
+import com.gowthamg.automaton.Idea
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.nextAlarm
 import java.text.SimpleDateFormat
@@ -69,6 +69,7 @@ fun AutomationsScreen(
     onToggle: (Automation) -> Unit,
     onOpen: (Automation) -> Unit,
     onNewAutomation: () -> Unit,
+    onIdea: (Idea) -> Unit,
     onOpenPlayground: () -> Unit,
     onBrowsePlugins: () -> Unit,
     onRestore: () -> Unit,
@@ -106,19 +107,12 @@ fun AutomationsScreen(
             // Leaves room to scroll the last switch out from under the Add button
             contentPadding = PaddingValues(bottom = 96.dp)
         ) {
-            item(key = "header") { Header(runs, now, onSettings) }
+            item(key = "header") { Header(runs, now, hasRoutines = automations.isNotEmpty(), onSettings) }
             // In a wide window the button gets a column of its own, or it would cover a switch
             val besideButton = Modifier.padding(end = if (isWide) 72.dp else 0.dp)
             if (automations.isEmpty()) {
                 item(key = "empty") {
-                    EmptyMessage(
-                        "No routines yet",
-                        "Install a ready-made one, or tap Add to make your own.",
-                        Modifier.fillParentMaxHeight(0.7f)
-                    ) {
-                        Button(onClick = onBrowsePlugins) { Text("Browse plugins") }
-                        TextButton(onClick = onRestore) { Text("Restore a backup") }
-                    }
+                    FirstRoutine(onIdea, onBrowsePlugins, onRestore, besideButton)
                 }
             } else {
                 if (neededAccess != null) {
@@ -153,12 +147,12 @@ fun AutomationsScreen(
 
 /** The screen's title, with how today went. */
 @Composable
-private fun Header(runs: List<RunRecord>, now: Long, onSettings: () -> Unit) {
+private fun Header(runs: List<RunRecord>, now: Long, hasRoutines: Boolean, onSettings: () -> Unit) {
     val day = dayBounds(now)
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp)) {
         Column(Modifier.weight(1f)) {
             Text("Routines", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-            SecondaryText(todaySummary(runs.filter { it.triggeredAt >= day.first && it.triggeredAt < day.last }))
+            if (hasRoutines) SecondaryText(todaySummary(runs.filter { it.triggeredAt >= day.first && it.triggeredAt < day.last }))
         }
         IconButton(onClick = onSettings) {
             Icon(Icons.Filled.Settings, contentDescription = "Settings")

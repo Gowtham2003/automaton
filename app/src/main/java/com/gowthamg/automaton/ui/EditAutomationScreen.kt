@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -86,7 +87,8 @@ fun EditAutomationScreen(
     onTry: OnTry,
     syntaxProblem: suspend (script: String) -> String?,
     onSave: (Automation, secrets: Map<String, String>) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    newIdea: Idea? = null
 ) {
     val settings = automation?.settings.orEmpty()
     val initialTriggers = automation?.triggers.orEmpty()
@@ -172,6 +174,15 @@ fun EditAutomationScreen(
         showProblems = false
     }
 
+    // Once, so that turning the phone keeps what was changed since
+    var isIdeaUsed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (newIdea != null && !isIdeaUsed) use(newIdea)
+        isIdeaUsed = true
+    }
+    // An idea that was opened and left as it is has nothing to lose
+    val hasEdits = isChanged && (newIdea == null || chosenIdea != newIdea)
+
     /** The part of the form with code that isn't JavaScript, or null. It would keep every action from running. */
     suspend fun findSyntaxProblem(): Any? {
         val drafts = actionDrafts.filter { it.value is Action.RunCode }
@@ -246,7 +257,7 @@ fun EditAutomationScreen(
     }
 
     fun leave() {
-        if (isChanged) showDiscard = true else onBack()
+        if (hasEdits) showDiscard = true else onBack()
     }
 
     if (showHelp) ScriptHelpSheet(onDismiss = { showHelp = false })
@@ -261,7 +272,7 @@ fun EditAutomationScreen(
             dismissButton = { TextButton(onClick = { showReplaceCode = false }) { Text("Keep code") } }
         )
     }
-    BackHandler(enabled = isChanged) { showDiscard = true }
+    BackHandler(enabled = hasEdits) { showDiscard = true }
     if (showDiscard) {
         AlertDialog(
             onDismissRequest = { showDiscard = false },

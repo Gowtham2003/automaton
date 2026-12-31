@@ -59,6 +59,12 @@ val IDEAS = listOf(
 )
 
 /**
+ * The ideas on the empty home screen. None has anything left to choose, and each has a different trigger.
+ */
+val STARTER_IDEAS = listOf("Silence at night", "Unplug reminder", "Torch for a minute", "Read shared text aloud")
+    .map { name -> IDEAS.first { it.name == name } }
+
+/**
  * A second automation, without a name, that undoes what this one leaves changed on the phone, or null if there
  * is nothing to undo, no telling when, or one of the [others] already does. It has no conditions: if they
  * weren't met when it is time to undo, the phone would stay as it is.
