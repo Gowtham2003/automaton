@@ -1,0 +1,3 @@
+New script API: every function is under atm, such as atm.notify.show, and atm.context replaces context.
+
+This breaks older scripts. Rewrite routines written as code, including restored ones, and update plugins from Explore. Routines made from actions need nothing.
