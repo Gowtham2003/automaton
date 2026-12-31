@@ -1,0 +1,209 @@
+# Script API
+
+A routine's script is JavaScript with `console` and `atm`. You can write it in the Playground, in a routine, or in a **Run JavaScript** action. This page describes version 1 of the API. For an editor that reads TypeScript types, use [`atm.d.ts`](atm.d.ts).
+
+- [Basics](#basics)
+- [What started the run](#what-started-the-run)
+- [Errors](#errors)
+- [Functions](#functions)
+- [Limits](#limits)
+- [Recipes](#recipes)
+
+## Basics
+
+```js
+const info = await atm.device.info();
+if (info.battery < 20) {
+    atm.notify.show('Battery low', { text: info.battery + '% left' });
+}
+console.log('Battery: ' + info.battery + '%');
+```
+
+- Every function is `atm.<area>.<verb>()`. The main value comes first, and the rest goes in an object: `atm.sound.setVolume(30, { stream: 'ring' })`. A misspelt option is an error.
+- Use `await` when you need the result or have to wait for it to finish. Without it, the script carries on. Calls that change something, such as a toast or the volume, happen in the order you write them.
+- `console.log` adds to the run's output. `console.error` adds an error line and marks the run as failed. About 10,000 characters are kept.
+- A script can run for 5 minutes. `return` stops it early.
+
+## What started the run
+
+`atm.context` has three parts, and can't be changed:
+
+| | |
+|---|---|
+| `atm.context.trigger` | What started the run |
+| `atm.context.settings` | The values filled in for a plugin's settings |
+| `atm.context.appOpen` | Whether Automaton was open when the script started |
+
+Every trigger has `type`, `label` (in words, such as "Battery below 20%") and `time`. Times are in milliseconds since 1970. What has no value is left out.
+
+| `type` | Also has |
+|---|---|
+| `manual` (Run now, tile, widget, shortcut, Playground), `routine`, `start` | nothing more |
+| `share` | `text`, `url` (the first link in it), `title` |
+| `network` | `connected`, `network`: `"wifi"`, `"cellular"`, `"other"` or `"none"` |
+| `wifi`, `bluetooth` | `connected`, `name` (the one set in the trigger) |
+| `headphones`, `vpn` | `connected` |
+| `usb` | `connected`, `name`, `vendorId`, `productId` |
+| `charger` | `connected`, `level`, `source`: `"ac"`, `"usb"`, `"wireless"` or `"dock"` |
+| `battery` | `level`, `threshold`, `direction`: `"below"` or `"above"` |
+| `screen` | `state`: `"on"`, `"off"` or `"unlocked"` |
+| `nfc` | `name` (the one you gave the tag) |
+| `notification` | `appName`, `packageName`, `title`, `text` |
+| `dailyTime` | `hour`, `minute`, `scheduledTime` |
+| `interval` | `intervalMinutes`, `scheduledTime` |
+| `sun` | `sunEvent`: `"sunrise"` or `"sunset"`, `offsetMinutes`, `sunTime`, `scheduledTime` |
+| `calendar` | `on`: `"start"` or `"end"`, `offsetMinutes` (negative is early), `scheduledTime`, `title`, `location`, `startTime`, `endTime` |
+
+"Run now" has none of a trigger's own values, so check the type:
+
+```js
+const { trigger } = atm.context;
+if (trigger.type !== 'battery') return;
+atm.notify.toast(trigger.level + '%');
+```
+
+## Errors
+
+A function that can't do what you ask throws an error. An error nobody catches ends the script and fails the run.
+
+```js
+try {
+    await atm.sound.setMode('silent');
+} catch (e) {
+    console.log(e.message);    // the script goes on
+}
+```
+
+A caught error leaves a warning in the output, and the run succeeds. Three kinds fail the run even if caught: a missing permission, a passed limit and a function that doesn't exist.
+
+## Functions
+
+"Permission" is what a plugin has to declare in its manifest; see [the package format](automation-format.md). Routines you write yourself need none. Some also need access that Android asks you for, which Automaton prompts for in the list of routines.
+
+### Telling and asking
+
+| Function | Does | Permission |
+|---|---|---|
+| `notify.show(title, { text })` | Shows a notification | `notify` |
+| `notify.toast(text)` | Shows a short message, if you started the run or Automaton is open. Otherwise it appears in Automaton's own notification | |
+| `alarm.ring(title, { text })` | Rings the alarm sound, even in silent mode, until you tap Stop or 5 minutes pass | `sound` |
+| `speech.say(text)` | Says the text aloud. `await` waits until it has finished | `sound` |
+| `ask.choice(question, { buttons, text })` | Asks in a notification and returns the button tapped, or `null` if you don't answer. Buttons are `["Yes", "No"]` if left out, at most 3 | `notify` |
+| `ask.text(question, { text })` | Returns what you type as a reply, or `null` | `notify` |
+| `widget.set(text)`, `widget.clear()` | Shows a text on this routine's widgets instead of its last run | |
+
+### Changing the phone
+
+| Function | Does | Permission |
+|---|---|---|
+| `sound.setVolume(percent, { stream })` | 0 to 100. The stream is `"media"` (default), `"ring"`, `"notification"` or `"alarm"` | `sound` |
+| `sound.setMode(mode)` | `"silent"`, `"vibrate"` or `"normal"`. Needs Do Not Disturb access | `sound` |
+| `sound.setDoNotDisturb(on)` | Needs the same access | `sound` |
+| `display.setBrightness(percent)` | 0 to 100, or `"auto"`. Needs "Modify system settings" | `display` |
+| `display.setTimeout(seconds)` | How long the screen stays on. Same access | `display` |
+| `display.setWallpaper(url, { screen })` | Downloads an image and uses it for `"both"` (default), `"home"` or `"lock"` | `wallpaper` and `network` |
+| `device.setTorch(on)` | `true` or `false` | |
+| `device.vibrate(ms)` | 300 ms if left out, at most 10 seconds | |
+| `clipboard.copy(text)` | Copies text | `clipboard` |
+
+### Apps, media and routines
+
+| Function | Does | Permission |
+|---|---|---|
+| `apps.open(name)` | Opens an app by the name under its icon, or its package name | `open` |
+| `apps.openUrl(url)` | Opens a link. In the background, Android may only allow a notification to tap | `open` |
+| `media.play()`, `media.pause()`, `media.next()`, `media.previous()` | Controls the app that played last | `sound` |
+| `media.nowPlaying()` | `{ app, title, artist, playing }`, or `null`. Needs notification access | `nowPlaying` |
+| `routine.run(name)` | Starts another routine by name or ID, without waiting. It has to be on | not for plugins |
+
+### Device, web, storage and time
+
+| Function | Does | Permission |
+|---|---|---|
+| `device.info()` | `{ battery, network }` | `deviceInfo` |
+| `http.get(url, options)`, `http.post(url, options)`, `http.request(url, options)` | Sends a web request | `network` |
+| `storage.get(key, fallback)` | The saved value, else the fallback, else `null` | |
+| `storage.set(key, value)` | Saves text, a number, `true` or `false`, a list or an object | |
+| `storage.delete(key)` | Forgets it | |
+| `time.sleep(ms)` | Waits | |
+
+#### Web requests
+
+```js
+const response = await atm.http.get('https://api.open-meteo.com/v1/forecast?latitude=51.5&longitude=-0.13&current=temperature_2m');
+console.log(response.json().current.temperature_2m);
+```
+
+A response has `status`, `ok` (200 to 299), `headers` (names in lower case), `text` and `json()`.
+
+| Option | |
+|---|---|
+| `method` | For `request` only, `GET` if left out |
+| `headers` | An object of names and values |
+| `body` | Text, or an object sent as JSON text |
+| `json` | A value to send as JSON, with its `Content-Type`. Not together with `body` |
+| `redirect` | `"manual"` returns a redirect instead of following it |
+| `throwOnError` | `false` returns an answer of 400 or more instead of throwing. The error otherwise has `status` and `response` |
+| `attempts` | Up to 5, 10 seconds apart, only while no server answers. A `POST` that timed out may have arrived, so this can send it twice |
+
+#### Storage
+
+Each routine has its own storage, of about 500,000 characters, kept until the routine is deleted. The Playground has its own.
+
+## Limits
+
+In one run:
+
+| | |
+|---|---|
+| `notify.show` | 20, each text cut to 5,000 characters |
+| `ask.choice` and `ask.text` | 20 between them |
+| `alarm.ring`, `display.setWallpaper` | 3 each |
+| `apps.open` and `apps.openUrl` | 3 between them |
+| `routine.run` | 10, and at most 3 deep |
+| `notify.toast` | 50, each cut to 500 characters |
+| `http` requests | 500, counting each attempt, 6 at once |
+
+## Recipes
+
+**Count how often it ran**
+
+```js
+const runs = await atm.storage.get('runs', 0) + 1;
+await atm.storage.set('runs', runs);
+atm.widget.set(runs + ' runs');
+```
+
+**Ask before silencing**
+
+```js
+if (await atm.ask.choice('Turn the sound off?') !== 'Yes') return;
+atm.sound.setMode('silent');
+```
+
+**Keep shared links**
+
+```js
+const { url, text } = atm.context.trigger;
+if (!text) return;
+const list = await atm.storage.get('links', []);
+list.push(url || text);
+await atm.storage.set('links', list);
+atm.notify.toast(list.length + ' saved');
+```
+
+**Send what happened to your own server**
+
+```js
+await atm.http.post('https://example.com/events', { json: atm.context.trigger, attempts: 3 });
+```
+
+**Tell you when a site is down**
+
+```js
+try {
+    await atm.http.get('https://example.com');
+} catch (e) {
+    atm.notify.show('Website down', { text: e.message });
+}
+```

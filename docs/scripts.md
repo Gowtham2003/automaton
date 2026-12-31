@@ -1,6 +1,6 @@
 # Writing JavaScript for a routine
 
-You can write a routine's whole script, or add a **Run JavaScript** action between its other actions. Both can use the same functions, which are listed in the app under **Help** in the Playground.
+You can write a routine's whole script, or add a **Run JavaScript** action between its other actions. Both can use the same functions, described in [the script API](script-api.md) and listed in the app under **Help** in the Playground.
 
 ## Stop the routine, or skip only a part
 

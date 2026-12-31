@@ -38,7 +38,7 @@ try {
 }
 ```
 
-The app has a list of all functions under **Help** in the Playground, where you can also try scripts and start from examples. A routine made from actions can include some JavaScript too: [Writing JavaScript for a routine](docs/scripts.md) explains how it can stop the routine or skip only a part.
+[The script API](docs/script-api.md) describes every function. The app lists them under **Help** in the Playground, where you can also try scripts and start from examples. A routine made from actions can include some JavaScript too: [Writing JavaScript for a routine](docs/scripts.md) explains how it can stop the routine or skip only a part.
 
 ## Plugins
 
