@@ -204,6 +204,9 @@ class AutomatonPackage(
             require(Permission.READ_NOTIFICATIONS in permissions || triggers.none { it is Trigger.AppNotification }) {
                 "The notification trigger needs the \"readNotifications\" permission"
             }
+            require(Permission.CALENDAR in permissions || triggers.none { it is Trigger.CalendarEvent }) {
+                "The calendar trigger needs the \"readCalendar\" permission"
+            }
             val badKeys = permissions.settingKeys - urlKeys
             require(badKeys.isEmpty()) {
                 "The network permission refers to ${badKeys.joinToString()}, which isn't a setting of type \"url\""
@@ -266,6 +269,10 @@ class AutomatonPackage(
             // Without the words, which can be the name of someone the user knows
             is Trigger.AppNotification -> JSONObject().put("type", "notification")
                 .apply { if (trigger.app.isNotEmpty()) put("app", trigger.app) }
+            // Without the calendar and words, which say what the user's events are
+            is Trigger.CalendarEvent -> JSONObject().put("type", "calendar")
+                .put("on", if (trigger.atStart) "start" else "end")
+                .apply { if (trigger.offset != 0) put("minutes", trigger.offset) }
         }
 
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
@@ -313,6 +320,17 @@ class AutomatonPackage(
             "bluetooth" -> Trigger.Bluetooth("", "", json.requireBoolean("connected"))
             "nfc" -> Trigger.Nfc("", "")
             "notification" -> Trigger.AppNotification(json.optionalString("app"), json.optionalString("words"))
+            "calendar" -> Trigger.CalendarEvent(
+                atStart = when (val on = json.requireString("on")) {
+                    "start" -> true
+                    "end" -> false
+                    else -> throw IllegalArgumentException("\"on\" must be \"start\" or \"end\", not $on")
+                },
+                offset = if (json.has("minutes")) json.requireInt("minutes", 0..Trigger.CalendarEvent.MAX_OFFSET) else 0,
+                calendar = json.optionalString("calendar"),
+                account = json.optionalString("account"),
+                words = json.optionalString("words")
+            )
             else -> throw IllegalArgumentException("Unknown trigger type: $type")
         }
 

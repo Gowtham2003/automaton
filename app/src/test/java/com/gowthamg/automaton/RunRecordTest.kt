@@ -116,6 +116,8 @@ class RunRecordTest {
     @Test
     fun eventsAreShownInWords() {
         assertEquals("You", startedBy("manual", isDaily = false))
+        // Its runs have a time they were due, like daily ones
+        assertEquals("A calendar event", startedBy(Trigger.CalendarEvent().displayName, isDaily = true))
         assertEquals("Time of day", startedBy(Trigger.DailyTime(7, 0).displayName, isDaily = true))
         assertEquals("Repeat: every hour", startedBy(Trigger.Interval(60).displayName, isDaily = true))
         assertEquals("Charger connected", startedBy(Trigger.Charger(true).displayName, isDaily = false))

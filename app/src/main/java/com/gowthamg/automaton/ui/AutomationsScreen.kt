@@ -275,6 +275,7 @@ internal fun Access.hint(): String = when (this) {
     Access.BACKGROUND -> "Android may stop your routines until you let Automaton run in the background."
     Access.WIFI_NAMES -> "To recognise a Wi-Fi network by name, Android needs location switched on and " +
         "allowed all the time. Automaton only reads the network's name."
+    Access.CALENDAR -> "To run routines from your calendar, Automaton needs to read it."
     Access.BLUETOOTH -> "To notice your Bluetooth devices, Automaton needs access to nearby devices."
     Access.READ_NOTIFICATIONS -> "To notice other apps' notifications or see what's playing, Automaton needs " +
         "notification access. It only looks while a routine needs it."
@@ -282,7 +283,7 @@ internal fun Access.hint(): String = when (this) {
         "the list that opens."
     Access.SYSTEM_SETTINGS -> "To change the screen's brightness or timeout, Automaton needs permission to " +
         "modify system settings."
-    Access.EXACT_ALARMS -> "Daily routines may run late until you allow exact alarms."
+    Access.EXACT_ALARMS -> "Routines set for a time may run late until you allow exact alarms."
     Access.NOTIFICATIONS -> "Your routines can't show notifications until you allow them."
 }
 
@@ -293,6 +294,7 @@ private fun Attention.reason(): String = when (this) {
     is Attention.NeedsAccess -> when (access) {
         Access.WIFI_NAMES -> "Needs location access to read Wi-Fi names"
         Access.BLUETOOTH -> "Needs access to nearby devices"
+        Access.CALENDAR -> "Needs calendar access"
         Access.READ_NOTIFICATIONS -> "Needs notification access"
         Access.DO_NOT_DISTURB -> "Needs Do Not Disturb access"
         Access.SYSTEM_SETTINGS -> "Needs permission to modify system settings"

@@ -61,7 +61,8 @@ enum class Placeholder(val label: String, internal val code: String) {
     // The phone's own date: toISOString() would give the one in UTC. Canadian English writes it as 2026-12-31.
     DATE("Today's date (2026-12-31)", "new Date().toLocaleDateString('en-CA')"),
     APP("App that sent it", "(context.data.app || '')"),
-    TITLE("Notification title", "(context.data.title || '')"),
+    TITLE("Title", "(context.data.title || '')"),
+    LOCATION("Where the event is", "(context.data.location || '')"),
     TEXT("Text", "(context.data.text || '')"),
     LINK("Link", "(context.data.url || '')");
 
@@ -72,7 +73,9 @@ enum class Placeholder(val label: String, internal val code: String) {
         fun offeredFor(triggers: List<Trigger>): List<Placeholder> = entries.filter { placeholder ->
             when (placeholder) {
                 BATTERY, DATE -> true
-                APP, TITLE -> triggers.any { it is Trigger.AppNotification }
+                APP -> triggers.any { it is Trigger.AppNotification }
+                TITLE -> triggers.any { it is Trigger.AppNotification || it is Trigger.CalendarEvent }
+                LOCATION -> triggers.any { it is Trigger.CalendarEvent }
                 TEXT -> triggers.any { it is Trigger.AppNotification || it is Trigger.Share }
                 LINK -> Trigger.Share in triggers
             }

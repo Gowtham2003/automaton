@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ private val Trigger.icon: ImageVector
         is Trigger.Bluetooth -> AutomatonIcons.Bluetooth
         is Trigger.Nfc -> AutomatonIcons.Nfc
         is Trigger.AppNotification -> Icons.Filled.Notifications
+        is Trigger.CalendarEvent -> Icons.Filled.DateRange
     }
 
 internal val Trigger.colors: TriggerColors
@@ -70,6 +72,7 @@ internal val Trigger.colors: TriggerColors
             is Trigger.Bluetooth -> it.bluetooth
             is Trigger.Nfc -> it.nfc
             is Trigger.AppNotification -> it.notification
+            is Trigger.CalendarEvent -> it.calendar
         }
     }
 
@@ -110,7 +113,7 @@ private enum class TriggerGroup(val title: String) {
 
 private val Trigger.group: TriggerGroup
     get() = when (this) {
-        is Trigger.DailyTime, is Trigger.Sun, is Trigger.Interval -> TriggerGroup.TIME
+        is Trigger.DailyTime, is Trigger.Sun, is Trigger.Interval, is Trigger.CalendarEvent -> TriggerGroup.TIME
         is Trigger.Manual, is Trigger.Share, is Trigger.Nfc -> TriggerGroup.YOU
         is Trigger.NetworkChange, is Trigger.Wifi, is Trigger.Vpn, is Trigger.UsbDevice, is Trigger.Headphones, is Trigger.Bluetooth -> TriggerGroup.CONNECTIONS
         is Trigger.PhoneStart, is Trigger.BatteryLevel, is Trigger.Charger, is Trigger.Screen,
@@ -136,6 +139,7 @@ private val Trigger.typeDescription: String
         is Trigger.Bluetooth -> "Such as your car, watch or speaker"
         is Trigger.Nfc -> "You hold the phone to a tag"
         is Trigger.AppNotification -> "From an app, or with words you choose"
+        is Trigger.CalendarEvent -> "An event starts or ends"
     }
 
 @Composable
@@ -212,6 +216,13 @@ internal fun Trigger.sentence(): String = when (this) {
         words.isEmpty() -> "When ${appName(app)} shows a notification"
         app.isEmpty() -> "When a notification contains “$words”"
         else -> "When a notification from ${appName(app)} contains “$words”"
+    }
+    is Trigger.CalendarEvent -> buildString {
+        val event = if (atStart) "an event starts" else "an event ends"
+        val minutes = if (offset == 1) "1 minute" else "$offset minutes"
+        append(if (offset == 0) "When $event" else "$minutes ${if (atStart) "before" else "after"} $event")
+        if (words.isNotEmpty()) append(" with “$words” in its title")
+        if (calendar.isNotEmpty()) append(" in $calendar")
     }
 }
 

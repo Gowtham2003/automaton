@@ -94,6 +94,8 @@ private fun Trigger.opposite(): Trigger? = when (this) {
     is Trigger.Screen -> copy(state = if (state == ScreenState.OFF) ScreenState.ON else ScreenState.OFF)
     is Trigger.Wifi -> copy(connected = !connected)
     is Trigger.Bluetooth -> copy(connected = !connected)
+    // Early or late was for the other end of the event
+    is Trigger.CalendarEvent -> copy(atStart = !atStart, offset = 0)
     is Trigger.DailyTime -> copy(hour = (hour + 9) % 24)
     is Trigger.Sun -> copy(event = if (event == SunEvent.SUNSET) SunEvent.SUNRISE else SunEvent.SUNSET)
     else -> null

@@ -175,6 +175,12 @@ object AutomationJson {
         is Trigger.AppNotification -> JSONObject().put("type", "AppNotification")
                                                .put("app", app)
                                                .put("words", words)
+        is Trigger.CalendarEvent -> JSONObject().put("type", "CalendarEvent")
+                                               .put("atStart", atStart)
+                                               .put("offset", offset)
+                                               .put("calendar", calendar)
+                                               .put("account", account)
+                                               .put("words", words)
     }
 
     private fun JSONObject.toAutomation(): Automation? = runCatching {
@@ -248,6 +254,9 @@ object AutomationJson {
         "Bluetooth"     -> Trigger.Bluetooth(getString("address"), getString("name"), getBoolean("connected"))
         "Nfc"           -> Trigger.Nfc(getString("tagId"), getString("name"))
         "AppNotification" -> Trigger.AppNotification(getString("app"), getString("words"))
+        "CalendarEvent" -> Trigger.CalendarEvent(
+            getBoolean("atStart"), getInt("offset"), getString("calendar"), getString("account"), getString("words")
+        )
         else -> null  // unknown type: skip gracefully
     }
 }

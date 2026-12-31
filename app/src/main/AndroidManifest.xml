@@ -22,6 +22,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.NFC"/>
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <!-- For the script functions setSoundMode and setDoNotDisturb; asked for when a script uses one -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     <!-- For the script functions setBrightness and setScreenTimeout; asked for when a script uses one -->
@@ -133,6 +134,10 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".CalendarReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".AlarmReceiver"

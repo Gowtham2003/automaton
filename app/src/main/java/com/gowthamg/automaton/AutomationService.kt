@@ -80,6 +80,7 @@ class AutomationService : Service() {
         when (intent?.action) {
             ACTION_FIRE_DAILY_TIME ->
                 intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.fireAlarmById(it) }
+            ACTION_CALENDAR -> triggerManager.fireCalendar()
             ACTION_RUN -> intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let { triggerManager.runById(it) }
             ACTION_RUN_SHARED -> intent.getStringExtra(EXTRA_AUTOMATION_ID)?.let {
                 triggerManager.runShared(
@@ -194,6 +195,7 @@ class AutomationService : Service() {
         const val ACTION_RUN_SHARED      = "com.gowthamg.automaton.ACTION_RUN_SHARED"
         const val ACTION_TAG             = "com.gowthamg.automaton.ACTION_TAG"
         const val ACTION_STOP_ALARM      = "com.gowthamg.automaton.ACTION_STOP_ALARM"
+        const val ACTION_CALENDAR        = "com.gowthamg.automaton.ACTION_CALENDAR"
         const val ACTION_ANSWER          = "com.gowthamg.automaton.ACTION_ANSWER"
         const val EXTRA_AUTOMATION_ID    = "automation_id"
         private const val EXTRA_TEXT     = "text"

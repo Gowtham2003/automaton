@@ -1,0 +1,73 @@
+package com.gowthamg.automaton
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CalendarLogicTest {
+    private val min = 60_000L
+    private val t = 1_000 * min
+    private val starts = Trigger.CalendarEvent(atStart = true)
+    private val ends = Trigger.CalendarEvent(atStart = false)
+    private fun event(id: Long, from: Long, to: Long, title: String = "Standup") = Occurrence(id, from, to, title)
+    private fun due(trigger: Trigger.CalendarEvent, now: Long, vararg events: Occurrence, since: Long = 0, handled: Set<String> = emptySet()) =
+        dueEvents(trigger, events.toList(), since, handled, now).map { it.occurrence.eventId }
+
+    @Test fun startsAndEndsAtTheirMoments() {
+        val e = event(1, t, t + 30 * min)
+        assertEquals(listOf(1L), due(starts, t, e))
+        assertEquals(emptyList<Long>(), due(starts, t - 1, e))
+        assertEquals(listOf(1L), due(ends, t + 30 * min, e))
+    }
+    @Test fun runsOnceAndNotBeforeSince() {
+        val e = event(1, t, t + 30 * min)
+        assertEquals(emptyList<Long>(), due(starts, t, e, handled = setOf("1:$t")))
+        assertEquals(emptyList<Long>(), due(starts, t + min, e, since = t + 1))
+    }
+    @Test fun overdueByMoreThanFifteenMinutesIsMissed() {
+        val e = event(1, t, t + 60 * min)
+        assertEquals(listOf(1L), due(starts, t + 15 * min, e))
+        assertEquals(emptyList<Long>(), due(starts, t + 16 * min, e))
+    }
+    @Test fun anEarlyStartStillRunsUntilTheEventBegins() {
+        val early = Trigger.CalendarEvent(offset = 30)
+        val e = event(1, t, t + 30 * min)
+        assertEquals(listOf(1L), due(early, t - 10 * min, e))
+    }
+    @Test fun endWaitsForBackToBackAndOverlappingEvents() {
+        val first = event(1, t, t + 30 * min)
+        val second = event(2, t + 30 * min, t + 60 * min)
+        assertEquals(emptyList<Long>(), due(ends, t + 30 * min, first, second))
+        assertEquals(listOf(2L), due(ends, t + 60 * min, second))
+        val other = event(3, t + 30 * min, t + 60 * min, "Lunch")
+        assertEquals(listOf(1L), due(ends.copy(words = "stand"), t + 30 * min, first, other))
+    }
+    @Test fun ignoredAndUnmatchedEvents() {
+        val e = event(1, t, t + min)
+        listOf(e.copy(allDay = true), e.copy(cancelled = true), e.copy(declined = true), e.copy(free = true))
+            .forEach { assertFalse(starts.matches(it)) }
+        assertTrue(starts.copy(words = " STAND ").matches(e))
+        assertFalse(starts.copy(calendar = "Work", account = "a").matches(e.copy(calendar = "Work", account = "b")))
+    }
+    @Test fun nextMomentIsStrictlyAfterNow() {
+        val events = listOf(event(1, t, t + 30 * min))
+        assertEquals(t + 30 * min, nextMoment(listOf(starts, ends), events, t))
+        assertEquals(null, nextMoment(listOf(starts), events, t))
+    }
+
+    // Android saves an edited occurrence of a repeating event as another event
+    @Test fun anEditedOccurrenceDoesNotRunAgain() {
+        val before = event(1, t, t + 30 * min)
+        val edited = before.copy(eventId = 2, originalId = 1, title = "Standup, room 2")
+        assertEquals(emptyList<Long>(), due(starts, t + min, edited, handled = setOf(Due(before, t).key)))
+        assertEquals(listOf(2L), due(starts, t + 5 * min, edited.copy(begin = t + 5 * min), handled = setOf(Due(before, t).key)))
+    }
+
+    @Test fun dataOnlyWithThePermission() {
+        val e = Occurrence(1, t, t + min, "Standup", "Room 2")
+        assertEquals("Room 2", calendarData(e, null).getString("location"))
+        assertEquals(t, calendarData(e, Permissions(granted = setOf(Permission.CALENDAR))).getLong("start"))
+        assertEquals(0, calendarData(e, Permissions()).length())
+    }
+}

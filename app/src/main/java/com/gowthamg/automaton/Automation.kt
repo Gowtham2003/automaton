@@ -167,6 +167,26 @@ sealed class Trigger {
         fun isFor(shown: ShownNotification) = isChosen && (app.isEmpty() || app == shown.app) &&
             "${shown.title}\n${shown.text}".contains(words.trim(), ignoreCase = true)
     }
+
+    /**
+     * A calendar event starts, [offset] minutes early, or ends, [offset] minutes late. An empty [calendar]
+     * means any, and [words] have to be in the title, empty for any. A calendar is kept by its name and
+     * [account], since its ID differs from phone to phone.
+     */
+    data class CalendarEvent(
+        val atStart: Boolean = true,
+        val offset: Int = 0,
+        val calendar: String = "",
+        val account: String = "",
+        val words: String = ""
+    ) : Trigger() {
+        override val displayName = "calendar"
+        override val typeName    = "Calendar event"
+
+        companion object {
+            const val MAX_OFFSET = 30
+        }
+    }
 }
 
 enum class BatteryCondition(val label: String) {
@@ -189,6 +209,7 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.Wifi("", connected = true),
     Trigger.DailyTime(8, 0),
     Trigger.Sun(SunEvent.SUNSET, 0, null, null),
+    Trigger.CalendarEvent(),
     Trigger.Interval(60),
     Trigger.PhoneStart,
     Trigger.BatteryLevel(20, BatteryCondition.BELOW),

@@ -390,6 +390,7 @@ internal fun startedBy(event: String, isDaily: Boolean): String = when (event) {
     Trigger.PhoneStart.displayName -> "The phone starting"
     NFC_EVENT -> "An NFC tag"
     NOTIFICATION_EVENT -> "A notification"
+    CALENDAR_EVENT -> "A calendar event"
     EVENT_ROUTINE -> "Another routine"
     in REPEAT_EVENTS -> "Repeat: ${event.replaceFirstChar { it.lowercase() }}"
     // The event itself always has a 24-hour time
@@ -398,6 +399,7 @@ internal fun startedBy(event: String, isDaily: Boolean): String = when (event) {
 
 private val NFC_EVENT = Trigger.Nfc("", "").displayName
 private val NOTIFICATION_EVENT = Trigger.AppNotification("", "").displayName
+private val CALENDAR_EVENT = Trigger.CalendarEvent().displayName
 private val REPEAT_EVENTS = INTERVALS.map { Trigger.Interval(it).displayName }
 
 /** With seconds, and like [timeOfDay] in the phone's 12 or 24 hour setting. */

@@ -134,6 +134,7 @@ fun EditAutomationScreen(
             is Trigger.Nfc -> trigger.copy(name = trigger.name.trim())
             is Trigger.Sun -> trigger.rounded()
             is Trigger.AppNotification -> trigger.copy(words = trigger.words.trim())
+            is Trigger.CalendarEvent -> trigger.copy(words = trigger.words.trim())
             else -> trigger
         }
     }.distinct()

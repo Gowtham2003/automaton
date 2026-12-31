@@ -71,7 +71,10 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     var hosts by rememberSaveable { mutableStateOf(suggested.network.joinToString("\n")) }
     var granted by rememberSaveable {
         val reads = automation.triggers.any { it is Trigger.AppNotification }
-        mutableStateOf(if (reads) suggested.granted + Permission.READ_NOTIFICATIONS else suggested.granted)
+        var needed = suggested.granted
+        if (reads) needed = needed + Permission.READ_NOTIFICATIONS
+        if (automation.triggers.any { it is Trigger.CalendarEvent }) needed = needed + Permission.CALENDAR
+        mutableStateOf(needed)
     }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -201,6 +204,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             PermissionSwitch("Open apps and any website", Permission.OPEN)
             PermissionSwitch("Copy text", Permission.CLIPBOARD)
             PermissionSwitch("Read the notifications that start it", Permission.READ_NOTIFICATIONS)
+            PermissionSwitch("Read the calendar events that start it", Permission.CALENDAR)
             PermissionSwitch("See what's playing", Permission.NOW_PLAYING)
             PermissionSwitch("Change the screen's brightness and timeout", Permission.DISPLAY)
             PermissionSwitch("Replace the wallpaper", Permission.WALLPAPER)

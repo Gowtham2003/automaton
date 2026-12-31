@@ -8,6 +8,7 @@ internal class TriggerSources(host: TriggerHost, find: suspend (id: String) -> A
     private val alarms = AlarmSource(host, find)
     private val power = PowerSource(host)
     private val notifications = NotificationSource(host)
+    private val calendar = CalendarSource(host)
 
     /** Synced in this order. */
     private val sources = listOf(
@@ -16,6 +17,7 @@ internal class TriggerSources(host: TriggerHost, find: suspend (id: String) -> A
         UsbSource(host),
         wifi,
         alarms,
+        calendar,
         power,
         ScreenSource(host),
         HeadphonesSource(host),
@@ -28,11 +30,20 @@ internal class TriggerSources(host: TriggerHost, find: suspend (id: String) -> A
     /** Only the notification listener, which has to be told even if there are no automations. */
     fun syncNotifications() = notifications.sync()
 
-    fun syncAlarms() = alarms.sync()
+    /** The calendar's alarm is one of them. */
+    fun syncAlarms() {
+        alarms.sync()
+        calendar.sync()
+    }
+
+    fun syncCalendar() = calendar.sync()
 
     fun fireAlarm(id: String) = alarms.fire(id)
 
-    fun cancelAlarm(automation: Automation) = alarms.cancel(automation)
+    fun cancelAlarm(automation: Automation) {
+        alarms.cancel(automation)
+        calendar.forget(automation)
+    }
 
     /** Call when an automation is loaded, added or edited, so that an already met condition doesn't fire. */
     fun prime(automation: Automation) = power.prime(automation)

@@ -232,6 +232,7 @@ class TriggerManager(
     fun tryActions(actions: List<Action>, onDone: (List<JsBridge.OutputLine>) -> Unit) {
         val data = JSONObject()
             .put("app", "App").put("title", "Title").put("text", "Text").put("url", "https://example.com")
+            .put("location", "Location")
         val contextJson = JSONObject()
             .put("event", EVENT_MANUAL)
             .put("data", data)
@@ -291,6 +292,14 @@ class TriggerManager(
     fun syncAlarms() = sources.syncAlarms()
 
     fun fireAlarmById(id: String) = sources.fireAlarm(id)
+
+    /** For the calendar's alarm, which may have just created the service. */
+    fun fireCalendar() {
+        launchAwake(LOAD_WAKE_MS) {
+            loading.join()
+            sources.syncCalendar()
+        }
+    }
 
     // — Firing —
 

@@ -119,6 +119,12 @@ internal fun TriggerEditor(
             )
             is Trigger.Nfc -> NfcFields(trigger, showProblems) { draft.value = it }
             is Trigger.AppNotification -> NotificationFields(trigger, showProblems) { draft.value = it }
+            is Trigger.CalendarEvent -> CalendarFields(
+                trigger,
+                isAllowed = Access.CALENDAR !in missingAccess,
+                onAllow = { onAllow(Access.CALENDAR) },
+                onChange = { draft.value = it }
+            )
         }
     }
 

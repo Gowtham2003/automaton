@@ -24,6 +24,15 @@ class SuggestionsTest {
     }
 
     @Test
+    fun `an event's start is undone when it ends, without the early start`() {
+        val meeting = Trigger.CalendarEvent(true, 10, "Work", "me@example.com", "standup")
+        assertEquals(
+            Trigger.CalendarEvent(false, 0, "Work", "me@example.com", "standup"),
+            automation(meeting, Action.DoNotDisturb(true)).undoing(emptyList())!!.triggers[0]
+        )
+    }
+
+    @Test
     fun `the chosen network or device is kept`() {
         assertEquals(
             Trigger.Wifi("Office", false), automation(Trigger.Wifi("Office", true), silence).undoing(emptyList())!!.triggers[0]

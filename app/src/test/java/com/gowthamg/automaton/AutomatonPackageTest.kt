@@ -165,7 +165,7 @@ class AutomatonPackageTest {
             Trigger.Screen(ScreenState.OFF) + Trigger.Screen(ScreenState.UNLOCKED)
         val exported = AutomatonPackage.write(
             Automation(name = "All", triggers = triggers, script = ""), PluginInfo("a.b", 1),
-            Permissions(granted = setOf(Permission.READ_NOTIFICATIONS))
+            Permissions(granted = setOf(Permission.READ_NOTIFICATIONS, Permission.CALENDAR))
         )
         assertEquals(triggers, read(exported).triggers)
     }

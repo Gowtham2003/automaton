@@ -33,6 +33,11 @@ enum class Permission(
         "readNotifications", "Read the notifications that start it",
         isWarning = true, ifItCanSend = ", and send them to the places above"
     ),
+    /** The title, place and times of the calendar event that started the script. */
+    CALENDAR(
+        "readCalendar", "Read the calendar events that start it",
+        isWarning = true, ifItCanSend = ", and send them to the places above"
+    ),
     /** Which app is playing, and the title and artist. */
     NOW_PLAYING("nowPlaying", "See what's playing", isWarning = true, ifItCanSend = ", and send it to the places above")
 }

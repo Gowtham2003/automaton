@@ -12,6 +12,9 @@ enum class Access {
     /** "Nearby devices" on Android 12+, which older versions allow without asking. */
     BLUETOOTH,
 
+    /** Reading the calendar, for triggers on its events. */
+    CALENDAR,
+
     /** "Notification access": what other apps' notifications say, and what they are playing. */
     READ_NOTIFICATIONS,
 
@@ -30,13 +33,15 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
         Access.BACKGROUND in missing -> Access.BACKGROUND
         Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames } -> Access.WIFI_NAMES
         Access.BLUETOOTH in missing && enabled.any { a -> a.triggers.any { it is Trigger.Bluetooth } } -> Access.BLUETOOTH
+        Access.CALENDAR in missing && enabled.any { a -> a.triggers.any { it is Trigger.CalendarEvent } } ->
+            Access.CALENDAR
         Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications || it.readsNowPlaying } ->
             Access.READ_NOTIFICATIONS
         Access.DO_NOT_DISTURB in missing &&
             enabled.any { it.script.calls(*functionsNeeding(Access.DO_NOT_DISTURB)) } -> Access.DO_NOT_DISTURB
         Access.SYSTEM_SETTINGS in missing &&
             enabled.any { it.script.calls(*functionsNeeding(Access.SYSTEM_SETTINGS)) } -> Access.SYSTEM_SETTINGS
-        Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime || it is Trigger.Sun } } ->
+        Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime || it is Trigger.Sun || it is Trigger.CalendarEvent } } ->
             Access.EXACT_ALARMS
         Access.NOTIFICATIONS in missing &&
             enabled.any { (it.permissions ?: suggestPermissions(it.script)).usesNotifications } -> Access.NOTIFICATIONS
