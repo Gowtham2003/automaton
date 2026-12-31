@@ -13,7 +13,7 @@ class ConditionsTest {
 
     private val now = Situation(
         minuteOfDay = 10 * 60, dayOfWeek = Calendar.MONDAY, isPluggedIn = true, batteryLevel = 50, wifi = "Office",
-        isScreenOn = true
+        isScreenOn = true, isOnline = true
     )
     private val yes = Condition.Charger(true)
     private val no = Condition.Charger(false)
@@ -97,17 +97,25 @@ class ConditionsTest {
     }
 
     @Test
+    fun internetIsMetByTheConnection() {
+        assertTrue(Condition.Internet(true).isMet(now))
+        assertFalse(Condition.Internet(false).isMet(now))
+        assertTrue(Condition.Internet(false).isMet(now.copy(isOnline = false)))
+    }
+
+    @Test
     fun situationFollowsTheTimeZone() {
         // Thursday 1 January 1970, 00:00 UTC
-        val utc = Situation.at(0, false, 50, null, isScreenOn = true, TimeZone.getTimeZone("UTC"))
+        val utc = Situation.at(0, false, 50, null, isScreenOn = true, isOnline = true, zone = TimeZone.getTimeZone("UTC"))
         assertEquals(0 to Calendar.THURSDAY, utc.minuteOfDay to utc.dayOfWeek)
-        val newYork = Situation.at(0, false, 50, null, isScreenOn = true, TimeZone.getTimeZone("GMT-5"))
+        val newYork = Situation.at(0, false, 50, null, isScreenOn = true, isOnline = true, zone = TimeZone.getTimeZone("GMT-5"))
         assertEquals(19 * 60 to Calendar.WEDNESDAY, newYork.minuteOfDay to newYork.dayOfWeek)
     }
 
     private val everything = all(
         Condition.TimeRange(9 * 60 + 5, 0),
         Condition.Days(setOf(Calendar.SUNDAY, Calendar.SATURDAY)),
+        Condition.Internet(false),
         any(Condition.Battery(20, BatteryCondition.BELOW), all(yes, Condition.Wifi("Office", false)))
     )
 

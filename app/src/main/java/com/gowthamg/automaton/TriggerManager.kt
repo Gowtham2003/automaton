@@ -1,6 +1,8 @@
 package com.gowthamg.automaton
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
@@ -310,9 +312,16 @@ class TriggerManager(
         return automation.conditions.unmet(
             Situation.at(
                 System.currentTimeMillis(), context.isPluggedInNow(), context.currentBatteryLevel(),
-                sources.latestWifi, isScreenOn()
+                sources.latestWifi, isScreenOn(), isOnline()
             )
         )
+    }
+
+    /** A network stuck at a login page isn't validated. */
+    private fun isOnline(): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        return cm.getNetworkCapabilities(cm.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 
     private fun isScreenOn() = context.getSystemService(PowerManager::class.java).isInteractive

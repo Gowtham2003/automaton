@@ -39,6 +39,7 @@ private val CONDITION_TYPES = listOf(
     ConditionType("Charger", "Connected or not", Condition.Charger(connected = true)),
     ConditionType("Screen", "On or off", Condition.Screen(on = true)),
     ConditionType("Battery level", "Below or above a percentage", Condition.Battery(20, BatteryCondition.ABOVE)),
+    ConditionType("Internet", "Connected or not", Condition.Internet(connected = true)),
     ConditionType("Wi-Fi network", "Connected or not, any network or one", Condition.Wifi("", connected = true)),
     // Mostly wanted for "or" inside "and"
     ConditionType("Group", "Several conditions where any or all have to be met", Condition.Group(any = true))
@@ -56,6 +57,7 @@ private fun Condition.lookalike(): Trigger = when (this) {
     is Condition.Screen -> Trigger.Screen(if (on) ScreenState.ON else ScreenState.OFF)
     is Condition.Battery -> Trigger.BatteryLevel(threshold, condition)
     is Condition.Wifi -> Trigger.Wifi(ssid, connected)
+    is Condition.Internet -> Trigger.NetworkChange
 }
 
 /** Monday to Sunday, or as the phone's language orders them. */
@@ -78,6 +80,7 @@ internal fun Condition.sentence(): String = when (this) {
     is Condition.Screen -> if (on) "the screen is on" else "the screen is off"
     is Condition.Charger -> if (connected) "the charger is connected" else "the charger is disconnected"
     is Condition.Battery -> "the battery is ${condition.label} $threshold%"
+    is Condition.Internet -> if (connected) "the phone is online" else "the phone is offline"
     is Condition.Wifi -> when {
         connected -> "connected to ${ssid.ifEmpty { "Wi-Fi" }}"
         else -> "not connected to ${ssid.ifEmpty { "Wi-Fi" }}"
@@ -189,6 +192,7 @@ private fun ConditionCard(
                 BatteryLevelFields(Trigger.BatteryLevel(condition.threshold, condition.condition)) {
                     onChange(Condition.Battery(it.threshold, it.condition))
                 }
+            is Condition.Internet -> ConnectedChips(condition.connected) { onChange(Condition.Internet(it)) }
             is Condition.Wifi -> WifiFields(Trigger.Wifi(condition.ssid, condition.connected)) {
                 onChange(Condition.Wifi(it.ssid, it.connected))
             }

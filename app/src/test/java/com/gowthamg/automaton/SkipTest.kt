@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SkipTest {
-    private val now = Situation(minuteOfDay = 600, dayOfWeek = 2, isPluggedIn = false, batteryLevel = 50, wifi = null, isScreenOn = true)
+    private val now = Situation(minuteOfDay = 600, dayOfWeek = 2, isPluggedIn = false, batteryLevel = 50, wifi = null, isScreenOn = true, isOnline = true)
     private val charging = Condition.Charger(connected = true)
     private val unplugged = Condition.Charger(connected = false)
     private val onWifi = Condition.Wifi("", connected = true)

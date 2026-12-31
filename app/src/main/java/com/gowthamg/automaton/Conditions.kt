@@ -23,6 +23,9 @@ sealed class Condition {
     /** An empty [ssid] means any Wi-Fi network, which works without location access. */
     data class Wifi(val ssid: String, val connected: Boolean) : Condition()
 
+    /** Whether the internet can be reached, not only whether a network is joined. */
+    data class Internet(val connected: Boolean) : Condition()
+
     /** Met if [any] or else all of [conditions] are. An empty one is always met. */
     data class Group(val any: Boolean = false, val conditions: List<Condition> = emptyList()) : Condition()
 }
@@ -40,17 +43,18 @@ data class Situation(
     val batteryLevel: Int,
     /** The network's name, null for no Wi-Fi, or [WifiTracker.UNREADABLE]. */
     val wifi: String?,
-    val isScreenOn: Boolean
+    val isScreenOn: Boolean,
+    val isOnline: Boolean
 ) {
     companion object {
         fun at(
             nowMs: Long, isPluggedIn: Boolean, batteryLevel: Int, wifi: String?, isScreenOn: Boolean,
-            zone: TimeZone = TimeZone.getDefault()
+            isOnline: Boolean, zone: TimeZone = TimeZone.getDefault()
         ): Situation {
             val now = Calendar.getInstance(zone).apply { timeInMillis = nowMs }
             return Situation(
                 now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), now.get(Calendar.DAY_OF_WEEK),
-                isPluggedIn, batteryLevel, wifi, isScreenOn
+                isPluggedIn, batteryLevel, wifi, isScreenOn, isOnline
             )
         }
     }
@@ -72,6 +76,7 @@ fun Condition.isMet(now: Situation): Boolean = when (this) {
         now.wifi == WifiTracker.UNREADABLE -> false
         else -> (now.wifi == ssid) == connected
     }
+    is Condition.Internet -> now.isOnline == connected
     is Condition.Group -> conditions.isEmpty() ||
         if (any) conditions.any { it.isMet(now) } else conditions.all { it.isMet(now) }
 }
@@ -120,6 +125,7 @@ object ConditionJson {
         is Condition.Battery -> JSONObject().put("type", "battery")
             .put("condition", condition.condition.label)
             .put("threshold", condition.threshold)
+        is Condition.Internet -> JSONObject().put("type", "internet").put("connected", condition.connected)
         is Condition.Wifi -> JSONObject().put("type", "wifi").put("connected", condition.connected)
             .apply { if (condition.ssid.isNotEmpty()) put("ssid", condition.ssid) }
     }
@@ -150,6 +156,7 @@ object ConditionJson {
             }
             "charger" -> Condition.Charger(json.requireBoolean("connected"))
             "screen" -> Condition.Screen(json.requireBoolean("on"))
+            "internet" -> Condition.Internet(json.requireBoolean("connected"))
             "battery" ->
                 Condition.Battery(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
             "wifi" -> Condition.Wifi(json.optionalSsid(), json.requireBoolean("connected"))
