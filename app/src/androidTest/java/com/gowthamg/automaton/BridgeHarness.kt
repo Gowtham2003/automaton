@@ -21,7 +21,9 @@ fun runBridgeScript(
     script: String,
     permissions: Permissions? = null,
     reached: MutableList<String> = mutableListOf(),
-    details: MutableList<String> = mutableListOf()
+    details: MutableList<String> = mutableListOf(),
+    /** What keeps questions from being shown, if anything. */
+    askError: String? = null
 ): List<JsBridge.OutputLine> = runBlocking {
     withContext(Dispatchers.Main) {
         val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -30,7 +32,7 @@ fun runBridgeScript(
             onToast = { msg, _ -> reached.add("toast"); details.add("toast:$msg") },
             onNotify = { title, body -> reached.add("notify"); details.add("notify:$title|$body") },
             onAlarm = { _, _ -> reached.add("alarm") },
-            onAsk = { _, _, _, _ -> reached.add("ask"); null },
+            onAsk = { _, _, _, _ -> reached.add("ask"); askError?.let { error(it) }; null },
             onAskText = { _, _, _ -> reached.add("askText"); null }
         )
         try {

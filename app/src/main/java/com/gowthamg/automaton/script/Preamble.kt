@@ -8,6 +8,7 @@ internal val PREAMBLE_PREFIX = """
     const __port = await android.getNamedPort("bridge");
     const __pending = {};
     let __nextId = 0;
+    let __nextNode = 0;
 
     __port.onmessage = (event) => {
         const msg = JSON.parse(event.data);
@@ -36,15 +37,36 @@ internal val PREAMBLE_PREFIX = """
         __port.postMessage(message);
     }
 
-    // Tells the app when something is waiting for a failure, which it can't see by itself
-    function __track(id, promise) {
+    // Tells the app when something is waiting for a failure, which it can't see by itself. A promise made by
+    // then() that fails with nothing after it is reported too, as the app takes its call to be handled.
+    function __track(id, promise, derived) {
+        let followed = false;
+        let dropped;
+        if (derived) {
+            promise.catch((error) => Promise.resolve().then(() => {
+                if (followed || (error && error.__recorded)) return;
+                dropped = __nextNode++;
+                const message = String((error && error.message) || error).slice(0, 500);
+                const call = error && error.__call !== undefined ? error.__call : -1;
+                __post(call, '__dropped', { node: dropped, message });
+            }));
+        }
+        function follow() {
+            followed = true;
+            // Caught late after all
+            if (dropped !== undefined) __post(-1, '__followed', { node: dropped });
+        }
         return {
             then(onValue, onError) {
+                follow();
                 if (onError) __post(id, '__handled', {});
-                return __track(id, promise.then(onValue, onError));
+                return __track(id, promise.then(onValue, onError), true);
             },
             catch(onError) { return this.then(undefined, onError); },
-            finally(f) { return __track(id, promise.finally(f)); }
+            finally(f) {
+                follow();
+                return __track(id, promise.finally(f), true);
+            }
         };
     }
 
@@ -67,7 +89,10 @@ internal val PREAMBLE_PREFIX = """
 
     function __options(options) {
         if (options === undefined) return {};
-        if (options !== null && typeof options === 'object' && !Array.isArray(options)) return options;
+        if (options !== null && typeof options === 'object' && !Array.isArray(options)) {
+            // As if left out, so that the default applies
+            return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
+        }
         return { 'options (must be an object)': true };
     }
 

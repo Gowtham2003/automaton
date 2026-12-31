@@ -150,6 +150,93 @@ class ScriptFailuresTest {
         }
     }
 
+    @Test
+    fun anOptionThatIsUndefinedIsLeftOut() {
+        val details = mutableListOf<String>()
+        val lines = runBridgeScript("await atm.notify.show('a', { text: undefined });", details = details)
+        assertEquals(listOf("notify:a|"), details)
+        assertFalse(lines.toString(), lines.any { it.isError })
+    }
+
+    /** A bundled plugin's script, with what it would get from the app written in. */
+    private fun plugin(id: String, settings: String, trigger: String): String = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        OfficialPlugins.load(context).single { it.info.id == "com.gowthamg.automaton.$id" }.script
+            .replace("atm.context.settings", "($settings)").replace("atm.context.trigger", "($trigger)")
+    }
+
+    @Test
+    fun anUrgentMessageWithOnlyATitleStillRings() {
+        val reached = mutableListOf<String>()
+        runBridgeScript(
+            plugin("urgent-messages", "{showMessage: true}", "{type: 'notification', appName: 'Chat', title: 'Priya'}"),
+            reached = reached
+        )
+        assertEquals(listOf("alarm"), reached)
+    }
+
+    @Test
+    fun theReminderRingsAlsoWhenItCannotAsk() {
+        val reached = mutableListOf<String>()
+        val lines = runBridgeScript(
+            plugin("daily-reminder", "{message: 'm'}", "{}"), reached = reached, askError = "Questions are off"
+        )
+        assertEquals(listOf("ask", "alarm"), reached)
+        assertEquals(1, lines.count { it.isError })
+    }
+
+    @Test
+    fun aFailedActionThatWasWaitedForDoesNotStopThoseAfterIt() {
+        val reached = mutableListOf<String>()
+        val actions = listOf(Action.SetWallpaper("nowhere", WallpaperScreen.BOTH), Action.Notify("after", ""))
+        val lines = runBridgeScript(actions.toScript(), reached = reached)
+        assertEquals(listOf("notify"), reached)
+        assertEquals(lines.toString(), 1, lines.count { it.isError })
+    }
+
+    @Test
+    fun aFailureInAChainNobodyCatchesFailsTheRun() {
+        listOf(
+            "atm.time.sleep(1).then(() => atm.sound.setVolume(200)); await atm.time.sleep(500);",
+            "await atm.time.sleep(1).then(() => { atm.time.sleep(1).then(() => atm.sound.setVolume(200)) });" +
+                " await atm.time.sleep(500);",
+            "atm.time.sleep(1).then(() => { throw new Error('boom') }); await atm.time.sleep(500);",
+            "atm.sound.setVolume(200).catch(e => { throw e }); await atm.time.sleep(500);",
+            "atm.sound.setVolume(1).then(() => atm.sound.setVolume(200)); await atm.time.sleep(500);"
+        ).forEach { script ->
+            val lines = run(script)
+            assertEquals("$script: $lines", 1, lines.count { it.isError })
+            assertEquals("$script: $lines", 1, lines.size)
+        }
+    }
+
+    @Test
+    fun aChainThatIsCaughtOnlyLeavesAWarning() {
+        val line = run(
+            "await atm.time.sleep(1).then(() => atm.sound.setVolume(200)).then(x => x).catch(() => {});"
+        ).single()
+        assertFalse(line.text, line.isError)
+    }
+
+    @Test
+    fun whatFailedCallsSayIsKeptOnlySoFar() {
+        val long = run("await atm.notify.toast('a', 0); __post(99, 'notify.toast', { text: 'a', ['x'.repeat(100000)]: 1 });")
+        assertTrue(long.toString().length.toString(), long.sumOf { it.text.length } < 1_000)
+        val awaited = run("for (let i = 0; i < 110; i++) await atm.sound.setVolume(200).catch(() => {});")
+        assertEquals(100, awaited.count { it.text.startsWith("Warning") })
+        assertFalse(awaited.any { it.isError })
+        // Also a late catch counts for those of which only the ID is kept
+        val late = run(
+            "const all = []; for (let i = 0; i < 110; i++) all.push(atm.sound.setVolume(200)); " +
+                "await atm.time.sleep(500); all.forEach(call => call.catch(() => {}));"
+        )
+        assertEquals(100, late.count { !it.isError && it.text.startsWith("Warning") })
+        assertEquals(0, late.count { it.isError })
+        // Those nobody catches still fail the run, and only so many are spelled out
+        val never = run("for (let i = 0; i < 110; i++) atm.sound.setVolume(200);")
+        assertTrue(never.size.toString(), never.count { it.isError } in 1..101)
+    }
+
     private val warning = "Warning: sound.setVolume failed: "
 
     @Test

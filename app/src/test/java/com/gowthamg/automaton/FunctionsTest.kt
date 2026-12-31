@@ -544,10 +544,15 @@ class FunctionsTest {
         SCRIPT_FUNCTIONS.forEach { function ->
             val (area, verb) = function.name.split(".")
             val block = types.substringAfter("namespace $area {", "").substringBefore("\n    }")
-            assertTrue("${function.name} in atm.d.ts", Regex("function $verb[(<]").containsMatchIn(block))
+            assertTrue("${function.name} in atm.d.ts", Regex("function $verb[(<]| as $verb\\b").containsMatchIn(block))
             assertTrue("${function.name} in the format doc", "${function.name}" in format)
         }
         (TRIGGER_TYPES.map { it.scriptType } + "routine").forEach { assertTrue(it, "\"$it\"" in types) }
+    }
+
+    @Test fun theTypesDeclareNoFunctionByAReservedWord() {
+        val types = File("../docs/atm.d.ts").readText()
+        assertEquals(null, Regex("function (delete|new|default|export|import|in|do|if|for)\\b").find(types)?.value)
     }
 
     @Test fun noExampleUsesARemovedName() {

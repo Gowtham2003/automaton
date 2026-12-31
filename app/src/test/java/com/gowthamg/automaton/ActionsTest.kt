@@ -52,15 +52,15 @@ class ActionsTest {
         """
         const info = await atm.device.info();
         atm.notify.show((atm.context.trigger.appName || '') + ': ' + info.battery + '%', { text: '' });
-        await atm.speech.say(info.battery);
+        try { await atm.speech.say(info.battery); } catch (e) { console.error(e.message); }
         """.trimIndent(),
         listOf(Action.Notify("{app}: {battery}%", ""), Action.Speak("{battery}")).toScript()
     )
 
     @Test
     fun `the date is the phone's own, also inside a link`() = assertEquals(
-        "await atm.display.setWallpaper('https://example.com/?date=' + " +
-            "encodeURIComponent(new Date().toLocaleDateString('en-CA')), { screen: 'lock' });",
+        "try { await atm.display.setWallpaper('https://example.com/?date=' + " +
+            "encodeURIComponent(new Date().toLocaleDateString('en-CA')), { screen: 'lock' }); } catch (e) { console.error(e.message); }",
         listOf(Action.SetWallpaper("https://example.com/?date={date}", WallpaperScreen.LOCK)).toScript()
     )
 
@@ -147,7 +147,10 @@ class ActionsTest {
     fun `the wallpaper action`() {
         val action = Action.SetWallpaper("https://picsum.photos/1080/2400", WallpaperScreen.LOCK)
         val script = listOf(action).toScript()
-        assertEquals("await atm.display.setWallpaper('https://picsum.photos/1080/2400', { screen: 'lock' });", script)
+        assertEquals(
+            "try { await atm.display.setWallpaper('https://picsum.photos/1080/2400', { screen: 'lock' }); } " +
+                "catch (e) { console.error(e.message); }", script
+        )
         assertEquals(
             Permissions(network = setOf("picsum.photos"), granted = setOf(Permission.WALLPAPER)),
             suggestPermissions(script)

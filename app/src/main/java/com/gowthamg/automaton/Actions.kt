@@ -174,11 +174,13 @@ private fun Action.toCode(): Code {
         if (Placeholder.BATTERY.key in text) usesInfo = true
         return textCode(text, isLink)
     }
+    // One that fails mustn't stop those after it
+    fun waited(call: String) = "try { await $call; } catch (e) { console.error(e.message); }"
     // Only what has to be waited for is awaited, so that one that fails doesn't stop those after it
     val code = when (this) {
         is Action.Notify -> "atm.notify.show(${text(title)}, { text: ${text(text)} });"
         is Action.Alarm -> "atm.alarm.ring(${text(title)}, { text: ${text(text)} });"
-        is Action.Speak -> "await atm.speech.say(${text(text)});"
+        is Action.Speak -> waited("atm.speech.say(${text(text)})")
         is Action.Ask -> "if (await atm.ask.choice(${text(question)}) !== 'Yes') return;"
         is Action.ShowOnWidget -> "atm.widget.set(${text(text)});"
         is Action.SetSound -> "atm.sound.setMode('${mode.name.lowercase()}');"
@@ -192,8 +194,9 @@ private fun Action.toCode(): Code {
         is Action.OpenApp -> "atm.apps.open(${quoted(app)});"
         is Action.OpenLink -> "atm.apps.openUrl(${text(url, isLink = true)});"
         is Action.CopyText -> "atm.clipboard.copy(${text(text)});"
-        is Action.SetWallpaper ->
-            "await atm.display.setWallpaper(${text(url, isLink = true)}, { screen: '${screen.name.lowercase()}' });"
+        is Action.SetWallpaper -> waited(
+            "atm.display.setWallpaper(${text(url, isLink = true)}, { screen: '${screen.name.lowercase()}' })"
+        )
         is Action.Wait -> "await atm.time.sleep(${seconds * 1000});"
         is Action.RunRoutine -> "atm.routine.run(${quoted(routine)});"
         // In a block, so that its names can't clash with those of other actions. The last line can be a comment.

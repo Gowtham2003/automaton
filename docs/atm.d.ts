@@ -147,7 +147,9 @@ declare namespace atm {
     namespace storage {
         function get<T = any>(key: string, fallback?: T): Promise<T | null>;
         function set(key: string, value: unknown): Promise<void>;
-        function delete(key: string): Promise<void>;
+        // "delete" is a reserved word, so it is declared under another name
+        function remove(key: string): Promise<void>;
+        export { get, set, remove as delete };
     }
     namespace time {
         function sleep(ms: number): Promise<void>;

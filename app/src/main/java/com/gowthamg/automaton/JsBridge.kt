@@ -11,6 +11,7 @@ import com.gowthamg.automaton.script.RunContext
 import com.gowthamg.automaton.script.SCRIPT_FUNCTIONS
 import com.gowthamg.automaton.script.ScriptStorage
 import com.gowthamg.automaton.script.UnknownFunctionException
+import java.util.BitSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,11 @@ class JsBridge(
         val DISPATCHER = Dispatcher(SCRIPT_FUNCTIONS)
 
         const val MAX_MESSAGE = 10_000_000
+        const val MAX_ERROR = 500
+        /** How many failures are held until the end of a run. Later ones fail it at once. */
+        const val MAX_KEPT = 100
+        /** Above the number of calls a script can make in its time. */
+        const val MAX_ID = 1_000_000
         const val TOO_LONG = "The script sent a message over 10,000,000 characters"
         /** How a call's message starts, as the preamble writes it. */
         val CALL_ID = Regex("""^\{"id":(\d{1,9}),""")
@@ -55,24 +61,43 @@ class JsBridge(
 
     private class Failure(val method: String, val message: String)
 
-    // What became of failed calls is only known at the end: a script may attach its catch late
+    // What became of failed calls is only known at the end: a script may attach its catch late.
+    // All of this is kept in the app's memory, so a script can only put so much in it.
     private val failed = mutableMapOf<Int, Failure>()
-    private val handled = mutableSetOf<Int>()
+    private val handled = BitSet()
+    /** Failed calls past [MAX_KEPT], of which only the ID is kept. */
+    private val unheld = BitSet()
     /** Errors that reached the end of the script, which prints them itself. */
-    private val uncaught = mutableSetOf<Int>()
+    private val uncaught = BitSet()
+    /** Failures of promises made by then() with nothing after them, with the call each came from, or -1. */
+    private val dropped = mutableMapOf<Int, Pair<Int, String>>()
+
+    private fun BitSet.add(id: Int) {
+        if (id in 0 until MAX_ID) set(id)
+    }
 
     fun bind(p: MessagePort) { port = p }
 
     /** Adds what became of the failed calls, so only once the run is over. */
     fun getLines(): List<OutputLine> {
+        dropped.values.forEach { (call, message) ->
+            appendError(message)
+            uncaught.add(call)
+        }
+        dropped.clear()
         failed.forEach { (id, failure) ->
-            when (id) {
-                in uncaught -> {}
-                in handled -> appendOutput("Warning: ${failure.method} failed: ${failure.message}")
+            when {
+                id >= 0 && uncaught[id] -> {}
+                id >= 0 && handled[id] -> appendOutput("Warning: ${failure.method} failed: ${failure.message}")
                 else -> appendError(failure.message)
             }
         }
         failed.clear()
+        // Whether they were caught is still known, only not what they said
+        unheld.andNot(handled)
+        unheld.andNot(uncaught)
+        if (!unheld.isEmpty) appendError("More calls failed than Automaton keeps track of")
+        unheld.clear()
         return output.lines()
     }
 
@@ -105,8 +130,13 @@ class JsBridge(
 
         when {
             method == "__done" -> done.complete(Unit)
-            method == "__handled" -> handled += id
-            method == "__uncaught" -> uncaught += id
+            method == "__handled" -> handled.add(id)
+            method == "__uncaught" -> uncaught.add(id)
+            method == "__dropped" -> {
+                val message = args.optString("message").cutTo(MAX_ERROR)
+                if (dropped.size < MAX_KEPT) dropped[args.optInt("node")] = id to message else appendError(message)
+            }
+            method == "__followed" -> dropped.remove(args.optInt("node"))
             // Commands run at once, on this thread, so that they happen in the order they were made
             DISPATCHER.isCommand(method) -> try {
                 DISPATCHER.command(run, method, args)
@@ -128,10 +158,15 @@ class JsBridge(
     }
 
     private fun fail(id: Int, method: String, e: Throwable) {
-        val message = e.message ?: "$method() failed"
+        val message = (e.message ?: "$method() failed").cutTo(MAX_ERROR)
         // These fail the run whether or not the script catches them
         val recorded = e is PermissionDeniedException || e is LimitExceededException || e is UnknownFunctionException
-        if (recorded) appendError(message) else failed[id] = Failure(method, message)
+        when {
+            recorded -> appendError(message)
+            failed.size < MAX_KEPT -> failed[id] = Failure(method, message)
+            id in 0 until MAX_ID -> unheld.set(id)
+            else -> appendError(message)
+        }
         val answer = JSONObject().put("error", message).put("recorded", recorded)
         if (e is HttpStatusException) answer.put("response", e.response)
         reply(id, answer)
