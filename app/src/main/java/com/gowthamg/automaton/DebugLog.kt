@@ -56,8 +56,17 @@ data class RequestInfo(
     /** By name in lower case. */
     val headers: Map<String, String>,
     /** Tells whether two downloads got the same picture. */
-    val fingerprint: String?
+    val fingerprint: String?,
+    /** What the routine asked for, before any redirects. */
+    val asked: URL? = null
 )
+
+/** The whole link, and the one that was asked for if it led elsewhere. */
+fun requestDetail(info: RequestInfo): String {
+    val got = info.url.toString()
+    val asked = info.asked?.toString()
+    return if (asked == null || asked == got) got else "$asked -> $got"
+}
 
 /** Those that tell how old an answer is, and whether it came from a cache. */
 val LOGGED_HEADERS = listOf("date", "cache-control", "age", "x-cache", "x-vercel-cache", "cf-cache-status")

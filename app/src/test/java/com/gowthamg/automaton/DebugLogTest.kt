@@ -66,6 +66,14 @@ class DebugLogTest {
     )
 
     @Test
+    fun `the detail of a redirect has the link that was asked for`() {
+        fun detail(asked: String) =
+            requestDetail(RequestInfo(URL("https://b.c/2"), 200, null, emptyMap(), null, URL(asked)))
+        assertEquals("https://a.b/1?k=2 -> https://b.c/2", detail("https://a.b/1?k=2"))
+        assertEquals("https://b.c/2", detail("https://b.c/2"))
+    }
+
+    @Test
     fun `secrets are masked, also encoded`() {
         val log = log()
         log.hide(listOf("s3cr et"))

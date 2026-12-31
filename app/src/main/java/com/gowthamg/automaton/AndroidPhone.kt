@@ -82,7 +82,7 @@ class AndroidPhone(
     override suspend fun speak(text: String) = withContext(Dispatchers.Main) { actions.speak(text) }
 
     override fun logRequest(info: RequestInfo) {
-        Logs.get()?.add(logRoutine, "get", requestText(info), info.url.toString())
+        Logs.get()?.add(logRoutine, "get", requestText(info), requestDetail(info))
     }
 
     override suspend fun setWallpaper(url: String, screen: WallpaperScreen, permissions: Permissions?) {
