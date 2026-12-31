@@ -1,0 +1,78 @@
+package com.gowthamg.automaton
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.Executor
+
+class DebugLogTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val direct = Executor { it.run() }
+
+    private fun log(maxBytes: Long = 500 * 1024, dir: File = folder.root) =
+        DebugLog(dir, maxBytes, now = { 0L }, executor = direct)
+
+    @Test
+    fun `details are only in the detailed form`() {
+        val log = log()
+        log.add("3f9a1c2e-aaaa-bbbb", "get", "example.com 200", "https://example.com/?k=1")
+        val safe = log.export("head", withDetails = false)
+        assertTrue(safe.startsWith("head\n"))
+        assertTrue("[3f9a1c2e] get" in safe && "example.com 200" in safe && "k=1" !in safe)
+        assertTrue("k=1" in log.export("head", withDetails = true))
+    }
+
+    @Test
+    fun `links are cut to the host`() = assertEquals(
+        "failed: https://host:8080 and http://a.b",
+        cutLinks("failed: https://me:pw@host:8080/x?k=1 and http://a.b/y")
+    )
+
+    @Test
+    fun `secrets are masked, also encoded`() {
+        val log = log()
+        log.hide(listOf("s3cr et"))
+        log.add(null, "run", "s3cr et", "?k=s3cr%20et&j=s3cr+et")
+        val all = log.export("", withDetails = true)
+        assertTrue("***" in all && "s3cr" !in all)
+    }
+
+    @Test
+    fun `output of several lines stays one entry`() {
+        val log = log()
+        log.add("abc", "run", "ok", "a\n01-01 00:00:00  [x] run fake")
+        val lines = log.export("", withDetails = true).trim().lines()
+        assertEquals(2, lines.size)
+        assertTrue(lines[1].startsWith("    "))
+    }
+
+    @Test
+    fun `a broken line is skipped`() {
+        val log = log()
+        log.add(null, "a", "first")
+        folder.root.resolve("debug.log").appendText("{\"at\":1,\n")
+        log.add(null, "b", "second")
+        val out = log.export("", withDetails = false)
+        assertTrue("first" in out && "second" in out)
+    }
+
+    @Test
+    fun `old entries go when it is full`() {
+        val log = log(maxBytes = 300)
+        repeat(100) { log.add(null, "e", "entry $it;") }
+        val out = log.export("", withDetails = false)
+        assertTrue("entry 99;" in out && "entry 0;" !in out)
+        assertTrue(folder.root.listFiles()!!.size <= 2)
+    }
+
+    @Test
+    fun `a folder that can't be written is not an error`() {
+        val log = log(dir = folder.newFile("not-a-folder"))
+        log.add(null, "a", "b")
+        assertEquals("head\n", log.export("head", withDetails = false))
+    }
+}
