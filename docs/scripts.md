@@ -17,13 +17,13 @@ One action can do all of these:
 ```js
 if (new Date().getDay() === 0) return;    // Sunday: stop the routine
 
-const info = await getDeviceInfo();
+const info = await atm.device.info();
 if (info.battery < 20) {
-  toast('Battery low, skipping the check');    // the actions below still run
+  atm.notify.toast('Battery low, skipping the check');    // the actions below still run
 } else {
-  const response = await fetch('https://example.com');
-  if (response.error) throw new Error(response.error);    // the run fails
-  toast(response.ok ? 'The site is up' : 'The site is down');
+  // Without an answer, this throws and the run fails
+  const response = await atm.http.get('https://example.com', { throwOnError: false });
+  atm.notify.toast(response.ok ? 'The site is up' : 'The site is down');
 }
 ```
 
@@ -31,17 +31,31 @@ With several reasons to skip the rest, a block with a name is easier to read tha
 
 ```js
 check: {
-  const info = await getDeviceInfo();
+  const info = await atm.device.info();
   if (info.battery < 20) break check;
-  const response = await fetch('https://example.com');
-  if (response.error || !response.ok) break check;
-  toast('The site is up');
+  const response = await atm.http.get('https://example.com', { throwOnError: false });
+  if (!response.ok) break check;
+  atm.notify.toast('The site is up');
 }
 // The actions below still run
 ```
 
+## When something fails
+
+A function that can't do what you ask throws an error, which ends the run unless you catch it:
+
+```js
+try {
+  await atm.http.post('https://example.com/log', { json: { level: 5 } });
+} catch (e) {
+  console.log(e.message);    // the run goes on, with a warning in its output
+}
+```
+
+[`atm.d.ts`](atm.d.ts) lists every function, for an editor that reads TypeScript types.
+
 ## Good to know
 
 - Names made with `const` and `let` can only be used inside their own action.
-- Placeholders such as `{battery}` only work in the texts of other actions. In code, use `getDeviceInfo()`, `new Date().toLocaleDateString('en-CA')` for `{date}`, or `context.data` for what the trigger provides.
+- Placeholders such as `{battery}` only work in the texts of other actions. In code, use `atm.device.info()`, `new Date().toLocaleDateString('en-CA')` for `{date}`, or `atm.context.trigger` for what the trigger provides.
 - All actions of a routine run as one script, so Automaton doesn't save one while an action's code has a typing mistake such as a missing bracket. Other mistakes, such as a wrong name, only show when the code runs: tap **Try** to find them and to see what `console.log` prints.

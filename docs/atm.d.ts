@@ -1,0 +1,155 @@
+/**
+ * The script API of Automaton, for editors and tools. Scripts are JavaScript; these types only describe `atm`.
+ * Version 1 (the manifest's "minApi").
+ *
+ * A call that fails throws. An error that is caught only leaves a warning in the output, except for a missing
+ * permission, a passed limit and an unknown function, which fail the run either way. Commands, which give nothing
+ * back, don't need to be awaited.
+ */
+declare namespace atm {
+    /** What this run is about. It can't be changed. */
+    const context: {
+        readonly trigger: Trigger;
+        /** The values of a plugin's settings. */
+        readonly settings: Readonly<Record<string, string | number | boolean>>;
+        /** Whether Automaton was open when the script started. */
+        readonly appOpen: boolean;
+    };
+
+    /** Times are in milliseconds since 1970. What has no value is left out. */
+    interface Started<T extends string> {
+        readonly type: T;
+        /** The trigger in words, as Activity shows it. */
+        readonly label: string;
+        readonly time: number;
+        /** When a timed or calendar trigger was due. */
+        readonly scheduledTime?: number;
+    }
+
+    interface Connection<T extends string> extends Started<T> {
+        readonly connected: boolean;
+    }
+
+    type Trigger =
+        | Started<"manual">
+        | Started<"routine">
+        | Started<"start">
+        | Started<"share"> & { readonly text: string; readonly url?: string; readonly title?: string }
+        | Connection<"network"> & { readonly network: "wifi" | "cellular" | "other" | "none" }
+        | Connection<"wifi"> & { readonly name?: string }
+        | Connection<"bluetooth"> & { readonly name?: string }
+        | Connection<"headphones">
+        | Connection<"vpn">
+        | Connection<"usb"> & { readonly name?: string; readonly vendorId: number; readonly productId: number }
+        | Connection<"charger"> & { readonly level: number; readonly source?: "ac" | "usb" | "wireless" | "dock" }
+        | Started<"battery"> & { readonly level: number; readonly threshold: number; readonly direction: "below" | "above" }
+        | Started<"screen"> & { readonly state: "on" | "off" | "unlocked" }
+        | Started<"nfc"> & { readonly name?: string }
+        | Started<"notification"> & {
+              readonly appName?: string;
+              readonly packageName?: string;
+              readonly title?: string;
+              readonly text?: string;
+          }
+        | Started<"dailyTime"> & { readonly hour: number; readonly minute: number }
+        | Started<"interval"> & { readonly intervalMinutes: number }
+        | Started<"sun"> & { readonly sunEvent: "sunrise" | "sunset"; readonly offsetMinutes: number; readonly sunTime?: number }
+        | Started<"calendar"> & {
+              readonly on: "start" | "end";
+              /** Negative is early. */
+              readonly offsetMinutes: number;
+              readonly title?: string;
+              readonly location?: string;
+              readonly startTime?: number;
+              readonly endTime?: number;
+          };
+
+    namespace notify {
+        function show(title: string, options?: { text?: string }): Promise<void>;
+        function toast(text: string): Promise<void>;
+    }
+    namespace alarm {
+        function ring(title: string, options?: { text?: string }): Promise<void>;
+    }
+    namespace speech {
+        function say(text: string): Promise<void>;
+    }
+    namespace ask {
+        function choice(question: string, options?: { buttons?: string[]; text?: string }): Promise<string | null>;
+        function text(question: string, options?: { text?: string }): Promise<string | null>;
+    }
+    namespace widget {
+        function set(text: string): Promise<void>;
+        function clear(): Promise<void>;
+    }
+    namespace sound {
+        function setVolume(percent: number, options?: { stream?: "media" | "ring" | "notification" | "alarm" }): Promise<void>;
+        function setMode(mode: "silent" | "vibrate" | "normal"): Promise<void>;
+        function setDoNotDisturb(on: boolean): Promise<void>;
+    }
+    namespace display {
+        function setBrightness(percent: number | "auto"): Promise<void>;
+        function setTimeout(seconds: number): Promise<void>;
+        function setWallpaper(url: string, options?: { screen?: "both" | "home" | "lock" }): Promise<void>;
+    }
+    namespace device {
+        function info(): Promise<{ battery: number; network: "wifi" | "cellular" | "other" | "none" }>;
+        function setTorch(on: boolean): Promise<void>;
+        function vibrate(ms?: number): Promise<void>;
+    }
+    namespace media {
+        function play(): Promise<void>;
+        function pause(): Promise<void>;
+        function next(): Promise<void>;
+        function previous(): Promise<void>;
+        function nowPlaying(): Promise<{ app: string; title: string; artist: string; playing: boolean } | null>;
+    }
+    namespace apps {
+        function open(name: string): Promise<void>;
+        function openUrl(url: string): Promise<void>;
+    }
+    namespace clipboard {
+        function copy(text: string): Promise<void>;
+    }
+    namespace routine {
+        function run(routine: string): Promise<void>;
+    }
+    namespace http {
+        interface Options {
+            headers?: Record<string, string>;
+            body?: string | object;
+            /** Sent as JSON, instead of body. */
+            json?: unknown;
+            /** "manual" returns a redirect instead of following it. */
+            redirect?: "follow" | "manual";
+            /** Up to 5, 10 seconds apart, only while nothing answers. */
+            attempts?: number;
+            /** Whether an answer of 400 or more is an error, which it is unless this is false. */
+            throwOnError?: boolean;
+        }
+        interface Response {
+            status: number;
+            ok: boolean;
+            /** Names in lower case. */
+            headers: Record<string, string>;
+            text: string;
+            json(): any;
+        }
+        /** The error for an answer of 400 or more. */
+        interface StatusError extends Error {
+            status: number;
+            response: Response;
+        }
+        function request(url: string, options?: Options & { method?: string }): Promise<Response>;
+        function get(url: string, options?: Options): Promise<Response>;
+        function post(url: string, options?: Options): Promise<Response>;
+    }
+    namespace storage {
+        function get<T = any>(key: string, fallback?: T): Promise<T | null>;
+        function set(key: string, value: unknown): Promise<void>;
+        function delete(key: string): Promise<void>;
+    }
+    namespace time {
+        function sleep(ms: number): Promise<void>;
+    }
+}

@@ -29,21 +29,19 @@ val SCRIPT_EXAMPLES = listOf(
         "Battery and network",
         "Reads the phone's status and prints it.",
         """
-        const info = await getDeviceInfo();
+        const info = await atm.device.info();
         console.log('Battery: ' + info.battery + '%');
         console.log('Network: ' + info.network);
         """.trimIndent()
     ),
     ScriptExample(
         "Get data from the internet",
-        "Asks a web service where a city is, and checks for errors.",
+        "Asks a web service where a city is.",
         """
         const url = 'https://geocoding-api.open-meteo.com/v1/search?count=1&name=';
-        const response = await fetch(url + encodeURIComponent('London'));
-        if (response.error) throw new Error(response.error);
-        if (!response.ok) throw new Error('The service answered ' + response.status);
+        const response = await atm.http.get(url + encodeURIComponent('London'));
 
-        const place = JSON.parse(response.body).results[0];
+        const place = response.json().results[0];
         console.log(place.name + ', ' + place.country);
         console.log(place.latitude + ', ' + place.longitude);
         """.trimIndent()
@@ -52,8 +50,8 @@ val SCRIPT_EXAMPLES = listOf(
         "Remember something",
         "Counts its own runs with storage.",
         """
-        const runs = Number(await storage.get('runs') || 0) + 1;
-        await storage.set('runs', runs);
+        const runs = await atm.storage.get('runs', 0) + 1;
+        await atm.storage.set('runs', runs);
         console.log('Runs so far: ' + runs);
         """.trimIndent()
     ),
@@ -61,17 +59,17 @@ val SCRIPT_EXAMPLES = listOf(
         "Show a notification",
         "Waits three seconds, then notifies you.",
         """
-        await sleep(3000);
-        notify('Hello from Automaton', 'This was sent by a script');
+        await atm.time.sleep(3000);
+        atm.notify.show('Hello from Automaton', { text: 'This was sent by a script' });
         """.trimIndent()
     ),
     ScriptExample(
         "Ask before doing something",
         "Asks in a notification, and only turns the sound off if you say yes. Try it with a Time of day or Wi-Fi trigger.",
         """
-        const answer = await ask('Turn the sound off?', ['Yes', 'Only media', 'No']);
-        if (answer === 'Yes') setVolume(0, 'ring');
-        if (answer === 'Yes' || answer === 'Only media') setVolume(0, 'media');
+        const answer = await atm.ask.choice('Turn the sound off?', { buttons: ['Yes', 'Only media', 'No'] });
+        if (answer === 'Yes') atm.sound.setVolume(0, { stream: 'ring' });
+        if (answer === 'Yes' || answer === 'Only media') atm.sound.setVolume(0, { stream: 'media' });
         console.log(answer || 'No answer');
         """.trimIndent()
     ),
@@ -79,25 +77,23 @@ val SCRIPT_EXAMPLES = listOf(
         "Show the weather on a widget",
         "Puts the temperature on the routine's widget. Save it as a routine with a Repeat trigger.",
         """
-        const response = await fetch('https://api.open-meteo.com/v1/forecast' +
+        const response = await atm.http.get('https://api.open-meteo.com/v1/forecast' +
             '?latitude=51.5&longitude=-0.13&current=temperature_2m');
-        if (response.error) throw new Error(response.error);
-        if (!response.ok) throw new Error('The service answered ' + response.status);
 
-        const temperature = JSON.parse(response.body).current.temperature_2m;
-        showOnWidget(Math.round(temperature) + '°C');
+        const temperature = response.json().current.temperature_2m;
+        atm.widget.set(Math.round(temperature) + '°C');
         """.trimIndent()
     ),
     ScriptExample(
         "Collect shared links",
         "Keeps a list of what you share. Save it as a routine with the Shared to Automaton trigger.",
         """
-        const { text, url } = context.data;
-        const list = JSON.parse(await storage.get('list') || '[]');
+        const { text, url } = atm.context.trigger;
+        const list = await atm.storage.get('list', []);
         if (text) {
             list.push(url || text);
-            await storage.set('list', JSON.stringify(list));
-            toast('Saved. ' + list.length + ' in the list');
+            await atm.storage.set('list', list);
+            atm.notify.toast('Saved. ' + list.length + ' in the list');
         }
         console.log(list.join('\n') || 'Nothing shared yet');
         """.trimIndent()
@@ -106,23 +102,20 @@ val SCRIPT_EXAMPLES = listOf(
         "Send data to a web address",
         "Posts the battery level as JSON to a test service, which sends it back. Use your own address instead.",
         """
-        const info = await getDeviceInfo();
-        const response = await fetch('https://httpbin.org/post', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ battery: info.battery })
+        const info = await atm.device.info();
+        const response = await atm.http.post('https://httpbin.org/post', {
+            json: { battery: info.battery }
         });
-        if (response.error) throw new Error(response.error);
-        console.log(response.status + ': ' + JSON.parse(response.body).data);
+        console.log(response.status + ': ' + response.json().data);
         """.trimIndent()
     ),
     ScriptExample(
         "Turn the torch on and off",
         "Each run does the opposite of the last. Save it as a routine and add it to Quick Settings.",
         """
-        const on = await storage.get('on') !== 'true';
-        torch(on);
-        await storage.set('on', on);
+        const on = !await atm.storage.get('on', false);
+        atm.device.setTorch(on);
+        await atm.storage.set('on', on);
         console.log(on ? 'Torch on' : 'Torch off');
         """.trimIndent()
     ),
@@ -130,11 +123,11 @@ val SCRIPT_EXAMPLES = listOf(
         "Shorten a shared link",
         "Copies a link without what follows its question mark. Save it as a routine with the Shared to Automaton trigger.",
         """
-        const { url } = context.data;
+        const { url } = atm.context.trigger;
         if (url) {
             const short = url.split('?')[0];
-            copyText(short);
-            toast('Copied ' + short);
+            atm.clipboard.copy(short);
+            atm.notify.toast('Copied ' + short);
         }
         console.log(url || 'Nothing shared yet');
         """.trimIndent()
@@ -143,29 +136,22 @@ val SCRIPT_EXAMPLES = listOf(
         "React to the trigger",
         "Does something different for each kind of trigger. Save it as a routine to see it work.",
         """
-        const { event, data } = context;
-        if (event === 'manual') {
-            console.log('Started by hand, so there is no trigger data');
-        } else if (event === 'share') {
-            notify('Shared to Automaton', data.url || data.text);
-        } else if (event === 'nfc') {
-            toast('Tag: ' + data.tag);
-        } else if (event === 'start') {
-            notify('Welcome back', 'The phone has started');
-        } else if (event === 'notification') {
-            console.log(data.app + ': ' + data.title);
-        } else if ('type' in data) {
-            notify('Network changed', 'Now on: ' + data.type);
-        } else if ('ssid' in data) {
-            notify('Wi-Fi', event);
-        } else if ('threshold' in data) {
-            notify('Battery', data.level + '% is ' + data.condition + ' ' + data.threshold + '%');
-        } else if ('level' in data) {
-            notify(event, 'The battery is at ' + data.level + '%');
-        } else if ('connected' in data) {
-            notify(event, 'Headphones or a Bluetooth device');
-        } else {
-            notify('Scheduled run', event);
+        const { trigger } = atm.context;
+        switch (trigger.type) {
+            case 'manual':
+                console.log('Started by hand, so there is no trigger data');
+                break;
+            case 'share':
+                atm.notify.show('Shared to Automaton', { text: trigger.url || trigger.text });
+                break;
+            case 'battery':
+                atm.notify.show('Battery', { text: trigger.level + '% is ' + trigger.direction + ' ' + trigger.threshold + '%' });
+                break;
+            case 'notification':
+                console.log(trigger.appName + ': ' + trigger.title);
+                break;
+            default:
+                atm.notify.show(trigger.label, { text: 'Started by ' + trigger.type });
         }
         """.trimIndent()
     )
@@ -177,24 +163,24 @@ internal val FUNCTIONS = listOf(
     HelpEntry("console.log(text)", "Adds a line to the output, of which about 10,000 characters are kept. Use JSON.stringify(value) to print an object."),
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
     HelpEntry("atm.notify.toast(text)", "Shows a short message on screen if you started the script or Automaton is open. Otherwise it only appears in Automaton's own notification. Up to 50 a run, each cut to 500 characters."),
-    HelpEntry("atm.notify.show(title, text)", "Shows a notification. Up to 20 a run, with each text cut to 5,000 characters."),
+    HelpEntry("atm.notify.show(title, {text})", "Shows a notification. The text can be left out. Up to 20 a run, with each text cut to 5,000 characters."),
     HelpEntry(
-        "await atm.ask.choice(question, buttons, text)",
+        "await atm.ask.choice(question, {buttons, text})",
         "Asks you in a notification and returns the button you tapped, such as \"Yes\". " +
             "Returns null if you dismiss it, or just before the script's 5 minutes are over.\n" +
             "The buttons are [\"Yes\", \"No\"] if you leave them out, and there can be up to 3. The text below the question is optional. Up to 20 questions a run, counting atm.ask.text(), with each text cut to 5,000 characters."
     ),
     HelpEntry(
-        "await atm.ask.text(question, text)",
+        "await atm.ask.text(question, {text})",
         "Asks you in a notification and returns what you type as a reply, up to 1,000 characters. " +
             "Returns null if you send nothing or dismiss it, or just before the script's 5 minutes are over. " +
             "On Android 12 and newer, replying needs the phone unlocked. The text below the question is optional. " +
             "Up to 20 questions a run, counting atm.ask.choice(), with each text cut to 5,000 characters."
     ),
-    HelpEntry("atm.alarm.ring(title, text)", "Rings the phone's alarm sound, even in silent mode, until you tap Stop in its notification or 5 minutes pass. If Automaton can't show notifications, it stops after 20 seconds. Up to 3 a run, with each text cut to 5,000 characters."),
-    HelpEntry("atm.widget.set(text)", "Shows a short text on this routine's widgets instead of its last run, until the script changes it. An empty text removes it."),
-    HelpEntry("atm.apps.openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Automaton then shows a notification to tap. openUrl and openApp work 3 times a run between them, and an address can be up to 100,000 characters."),
-    HelpEntry("atm.apps.open(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like openUrl."),
+    HelpEntry("atm.alarm.ring(title, {text})", "Rings the phone's alarm sound, even in silent mode, until you tap Stop in its notification or 5 minutes pass. If Automaton can't show notifications, it stops after 20 seconds. Up to 3 a run, with each text cut to 5,000 characters."),
+    HelpEntry("atm.widget.set(text), atm.widget.clear()", "Shows a short text on this routine's widgets instead of its last run, until the script changes or clears it."),
+    HelpEntry("atm.apps.openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Automaton then shows a notification to tap. atm.apps.openUrl() and atm.apps.open() work 3 times a run between them, and an address can be up to 100,000 characters."),
+    HelpEntry("atm.apps.open(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like atm.apps.openUrl()."),
     HelpEntry("atm.routine.run(name)", "Starts another routine, by its name or ID, and doesn't wait for it. It has to be on, and its conditions are checked. Routines can run each other 3 deep and can't loop. Up to 10 a run. Not for plugins."),
     HelpEntry("atm.clipboard.copy(text)", "Copies text of up to 100,000 characters, ready to paste in any app."),
     HelpEntry("atm.media.play(), atm.media.pause(), atm.media.next(), atm.media.previous()", "Controls the app that played last."),
@@ -203,17 +189,17 @@ internal val FUNCTIONS = listOf(
         "Returns app (its name), title, artist and playing (true or false) of what is playing or paused, or null " +
             "if no app has either. Needs notification access, which Automaton asks for in the list of routines."
     ),
-    HelpEntry("atm.sound.setVolume(percent, type)", "Sets a volume from 0 to 100. The type is \"media\" if you leave it out, or \"ring\", \"notification\" or \"alarm\"."),
+    HelpEntry("atm.sound.setVolume(percent, {stream})", "Sets a volume from 0 to 100. The stream is \"media\" if you leave it out, or \"ring\", \"notification\" or \"alarm\"."),
     HelpEntry("atm.sound.setMode(mode)", "Sets the phone to \"silent\", \"vibrate\" or \"normal\". Android turns Do Not Disturb on with \"silent\" and off with the others. Needs Do Not Disturb access, which Automaton asks for in the list of routines."),
     HelpEntry(
         "atm.sound.setDoNotDisturb(on)",
         "Turns Do Not Disturb on with true and off with false. Who can still reach you is up to your phone's settings. " +
-            "On Android 15 and newer, it can't turn off what you turned on yourself. Needs the same access as setSoundMode."
+            "On Android 15 and newer, it can't turn off what you turned on yourself. Needs the same access as atm.sound.setMode()."
     ),
     HelpEntry("atm.display.setBrightness(percent)", "Puts the screen's brightness slider at 0 to 100 and turns automatic brightness off, or turns it on with \"auto\". Needs permission to modify system settings, which Automaton asks for in the list of routines."),
-    HelpEntry("atm.display.setTimeout(seconds)", "Sets how long the screen stays on when you don't touch it. Your phone may limit it. Needs the same permission as setBrightness."),
+    HelpEntry("atm.display.setTimeout(seconds)", "Sets how long the screen stays on when you don't touch it. Your phone may limit it. Needs the same permission as atm.display.setBrightness()."),
     HelpEntry(
-        "await atm.display.setWallpaper(url, screen)",
+        "await atm.display.setWallpaper(url, {screen})",
         "Downloads the image at the address and makes it the wallpaper of \"both\" screens, or of \"home\" or \"lock\". " +
             "The middle of the picture is used. The old wallpaper isn't kept. The image can be 20 MB at most, 3 times a run."
     ),
@@ -264,11 +250,14 @@ private val CONTEXT_VALUES = listOf(
     HelpEntry("atm.context.appOpen", "true if Automaton was open when the script started.")
 )
 
-/** Describes the script API. Keep it in step with the preamble in ScriptRunner. */
+/** Describes the script API. Keep it in step with script/Preamble.kt. */
 @Composable
 fun ScriptHelpSheet(onDismiss: () -> Unit) {
     ScriptSheet("Script help", onDismiss) {
-        SecondaryText("Scripts are written in JavaScript. Functions shown with await take time; without it, the script carries on before they finish.")
+        SecondaryText(
+            "Scripts are written in JavaScript. Functions shown with await take time; without it, the script carries " +
+                "on before they finish. A function that fails throws an error, which try and catch can handle."
+        )
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionTitle("Functions")

@@ -28,12 +28,13 @@ Automaton is tested on an emulator and used every day on my own phones.
 
 ## Scripts
 
-A script is JavaScript with a few extra functions. This one tells you when a website is down:
+A script is JavaScript with a few extra functions, all under `atm`. This one tells you when a website is down:
 
 ```js
-const response = await fetch('https://example.com');
-if (response.error || !response.ok) {
-    notify('Website down', response.error || 'It answered ' + response.status);
+try {
+    await atm.http.get('https://example.com');
+} catch (e) {
+    atm.notify.show('Website down', { text: e.message });
 }
 ```
 

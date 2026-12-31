@@ -47,14 +47,20 @@ Authors keep these as normal files in a Git repository and zip them to release. 
 `main.js`:
 
 ```js
-const { latitude, longitude, threshold } = context.settings;
-const r = await fetch(
+const { latitude, longitude, threshold } = atm.context.settings;
+const response = await atm.http.get(
   `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
   `&daily=precipitation_probability_max&forecast_days=1&timezone=auto`
 );
-const chance = JSON.parse(r.body).daily.precipitation_probability_max[0];
-if (chance >= threshold) notify('Rain likely', `${chance}% chance of rain today`);
+const chance = response.json().daily.precipitation_probability_max[0];
+if (chance >= threshold) atm.notify.show('Rain likely', { text: `${chance}% chance of rain today` });
 ```
+
+## The script
+
+A script uses `console` and `atm`. [`atm.d.ts`](atm.d.ts) lists every function with its arguments and results, and the app explains them under **Help** in the Playground. `atm.context` has `trigger` (what started the run), `settings` and `appOpen`, and can't be changed.
+
+A function that fails throws an error. A script that catches it goes on, and only a warning is kept in the output. A missing permission, a passed limit and an unknown function fail the run even if caught. A request answered with 400 or more is an error too, unless `throwOnError` is `false`.
 
 ## Manifest
 
@@ -88,28 +94,30 @@ A package can come from anyone, so Automaton:
 
 ## Triggers
 
-| `type` | Fields | `context.data` |
+Every run has `type`, `label` (the trigger in words) and `time` in `atm.context.trigger`. Times are in milliseconds since 1970, and what has no value is left out. Each type adds:
+
+| `type` | Fields | `atm.context.trigger` |
 |---|---|---|
-| `manual` | none. For routines that only run when the user starts them | empty |
-| `share` | none. Runs when the user shares text or a link to Automaton from another app and chooses the routine; `context.event` is `"share"` | `text`, `url` (the first link in the text, or empty), `title` (often empty) |
-| `network` | none | `type`, `connected` |
-| `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `ssid` (empty for any network), `connected` |
-| `dailyTime` | `hour`, `minute`, optional `exact` (`true` to run on time on phones that delay alarms; Android then shows it as the user's next alarm) | `hour`, `minute` |
-| `sun` | `event` (`"sunrise"` or `"sunset"`), optional `offset` (minutes after it, negative for before, from -720 to 720). The location is not part of the package: the user adds theirs before turning it on | `event`, `offset`, `hour`, `minute` (of the sunrise or sunset) |
-| `interval` | `minutes`: 15, 30, 60, 120, 180, 240, 360, 480 or 720. Counted from midnight, so 30 runs at :00 and :30 | `minutes` |
-| `start` | none. Runs after the phone was turned on or restarted, once the user has unlocked it; `context.event` is `"start"` | empty |
-| `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `condition` |
+| `manual` | none. For routines that only run when the user starts them | nothing more |
+| `share` | none. Runs when the user shares text or a link to Automaton from another app and chooses the routine | `text`, `url` (the first link in the text), `title` |
+| `network` | none | `connected`, `network`: `"wifi"`, `"cellular"`, `"other"` or `"none"` |
+| `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `connected`, `name` (the network set in the trigger) |
+| `dailyTime` | `hour`, `minute`, optional `exact` (`true` to run on time on phones that delay alarms; Android then shows it as the user's next alarm) | `hour`, `minute` (as set), `scheduledTime` |
+| `sun` | `event` (`"sunrise"` or `"sunset"`), optional `offset` (minutes after it, negative for before, from -720 to 720). The location is not part of the package: the user adds theirs before turning it on | `sunEvent`, `offsetMinutes`, `sunTime` (of the sunrise or sunset), `scheduledTime` |
+| `interval` | `minutes`: 15, 30, 60, 120, 180, 240, 360, 480 or 720. Counted from midnight, so 30 runs at :00 and :30 | `intervalMinutes`, `scheduledTime` |
+| `start` | none. Runs after the phone was turned on or restarted, once the user has unlocked it | nothing more |
+| `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `direction`: `"below"` or `"above"` |
 | `usb` | `connected` (`true` when a USB device is plugged into the phone, `false` when unplugged; not for plain keyboards and mice) | `connected`, `name`, `vendorId`, `productId` |
 | `vpn` | `connected` (`true` when any VPN connects, `false` when the last one disconnects) | `connected` |
 | `charger` | `connected` (`true` when plugged in, `false` when unplugged), optional `source`: `any` (default), `ac`, `usb`, `wireless` or `dock` (Android 13+). Versions of Automaton without it read any source | `connected`, `level`, `source` (the one connected or lost, if known) |
-| `screen` | `state`: `"on"`, `"off"` or `"unlocked"`. Not started again while the routine is still running. A phone without a screen lock may not report `"unlocked"` | empty |
+| `screen` | `state`: `"on"`, `"off"` or `"unlocked"`. Not started again while the routine is still running. A phone without a screen lock may not report `"unlocked"` | `state`: `"on"`, `"off"` or `"unlocked"` |
 | `headphones` | `connected`. Wired, USB or Bluetooth, including Bluetooth speakers and cars | `connected` |
-| `bluetooth` | `connected`. For any device until the user chooses one | `name` (of the chosen device, empty for any), `connected` |
-| `nfc` | None. The user scans their own tag before turning it on | `tag` (the name the user gave it, may be empty) |
-| `notification` | Optional `app` (a package name, such as `com.whatsapp`) and `words` (text the title or text must contain, ignoring case). Without either, the user has to choose before turning it on. Needs the `readNotifications` permission; `context.event` is `"notification"` | `app` (its name), `package`, `title`, `text` |
-| `calendar` | `on`: `"start"` or `"end"`. Optional `minutes` (0 to 30: early for a start, late for an end), `words` (text the title must contain, ignoring case), `calendar` and `account` (its name and account on the phone; any calendar if missing). All-day, declined, cancelled and free events are ignored. Needs the `readCalendar` permission; `context.event` is `"calendar"` | `title`, `location`, `start`, `end` (milliseconds since 1970) |
+| `bluetooth` | `connected`. For any device until the user chooses one | `connected`, `name` (of the chosen device) |
+| `nfc` | None. The user scans their own tag before turning it on | `name` (the one the user gave the tag) |
+| `notification` | Optional `app` (a package name, such as `com.whatsapp`) and `words` (text the title or text must contain, ignoring case). Without either, the user has to choose before turning it on. Needs the `readNotifications` permission | `appName`, `packageName`, `title`, `text` |
+| `calendar` | `on`: `"start"` or `"end"`. Optional `minutes` (0 to 30: early for a start, late for an end), `words` (text the title must contain, ignoring case), `calendar` and `account` (its name and account on the phone; any calendar if missing). All-day, declined, cancelled and free events are ignored. Needs the `readCalendar` permission | `on`, `offsetMinutes` (negative is early), `scheduledTime`, `title`, `location`, `startTime`, `endTime` |
 
-The user can start any routine with "Run now", a Quick Settings tile or a widget, whatever its triggers. Those with the `manual` trigger can also appear when the user presses and holds the Automaton icon. Then `context.event` is `"manual"` and `context.data` is empty, so scripts should handle missing fields.
+The user can start any routine with "Run now", a Quick Settings tile or a widget, whatever its triggers. Those with the `manual` trigger can also appear when the user presses and holds the Automaton icon. Then the `type` is `"manual"` and there is nothing more, so scripts should check the `type`. It is `"routine"` when another routine ran this one.
 
 These are defaults: the user can change times, thresholds and network names after installing. Recognising a Wi-Fi network by name needs location access, so leave out `ssid` unless the plugin is for one well-known network, such as `eduroam`. New trigger types are added to this table.
 
@@ -146,7 +154,7 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 
 | Key | Value | Allows |
 |---|---|---|
-| `network` | list of hosts, or `"setting:<key>"` | `fetch` and `setWallpaper` downloads from those hosts |
+| `network` | list of hosts, or `"setting:<key>"` | `http` requests and `display.setWallpaper()` downloads from those hosts |
 | `notify` | `true` | `notify.show()`, `ask.choice()` and `ask.text()` |
 | `deviceInfo` | `true` | `device.info()` |
 | `sound` | `true` | `alarm.ring()`, `speech.say()`, `media.play()`, `media.pause()`, `media.next()`, `media.previous()`, `sound.setVolume()`, `sound.setMode()` and `sound.setDoNotDisturb()` |
@@ -154,11 +162,11 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | `clipboard` | `true` | `clipboard.copy()` |
 | `display` | `true` | `display.setBrightness()` and `display.setTimeout()`. The user also has to let Automaton modify system settings |
 | `wallpaper` | `true` | `display.setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
-| `readNotifications` | `true` | What the notification that started the script says, in `context.data`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, `context.data` is empty |
-| `readCalendar` | `true` | Calendar conditions, and the event that started the script, in `context.data`. Always shown as a warning. A package with the calendar trigger or condition must declare it. If the user adds a calendar trigger to a plugin without this, `context.data` is empty |
+| `readNotifications` | `true` | What the notification that started the script says, in `atm.context.trigger`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, it has none of what the notification says |
+| `readCalendar` | `true` | Calendar conditions, and the event that started the script, in `atm.context.trigger`. Always shown as a warning. A package with the calendar trigger or condition must declare it. If the user adds a calendar trigger to a plugin without this, it has none of what the event says |
 | `nowPlaying` | `true` | `media.nowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
 
-`notify.toast`, `device.vibrate`, `device.setTorch`, `widget.set`, `time.sleep` and `storage` need no permission. These names, like those in the table, follow `atm.`.
+`notify.toast`, `device.vibrate`, `device.setTorch`, `widget.set`, `time.sleep` and `storage` (`storage.get`, `storage.set` and `storage.delete`) need no permission. These names, like those in the table, follow `atm.`.
 
 - Hosts match exactly, on any port. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
 - Hosts are `https` only. `"http://192.168.1.5"` also allows plain `http`, which others on the network can read, and is shown as a warning.
@@ -166,7 +174,7 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 - `"setting:server"` allows only the host of the address the user enters in the `url` setting `server`. Use it for a user's own server, such as Home Assistant. Plain `http` works if the user's address starts with `http://`, with a warning next to the field.
 - Every redirect is checked against the list too. `atm.http.request(url, { redirect: 'manual' })` returns the redirect (status 301, for example) instead of following it.
 - Calling something that wasn't declared fails with an error naming the missing permission, and marks the run as failed.
-- `fetch` can't set the `Host` header or use URLs containing a user name or backslash.
+- A request can't set the `Host` header or use URLs containing a user name or backslash.
 - Permissions are enforced in the Kotlin bridge, which is the only way out of the sandbox.
 
 Routines written in the app are not restricted. An installed plugin's script can't be edited in place, because an update would overwrite the changes. "Duplicate and edit" makes a separate copy that no longer updates and stays restricted.
@@ -192,7 +200,7 @@ These apply to every script, including ones written in the app. Using a function
 
 ## Settings
 
-Settings let people use a routine without editing code. Automaton shows them as a form, and the script reads them from `context.settings`.
+Settings let people use a routine without editing code. Automaton shows them as a form, and the script reads them from `atm.context.settings`.
 
 | `type` | Input |
 |---|---|

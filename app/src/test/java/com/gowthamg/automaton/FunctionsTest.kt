@@ -1,5 +1,6 @@
 package com.gowthamg.automaton
 
+import com.gowthamg.automaton.ui.SCRIPT_EXAMPLES
 import com.gowthamg.automaton.script.Args
 import com.gowthamg.automaton.script.Call
 import com.gowthamg.automaton.script.Command
@@ -535,6 +536,26 @@ class FunctionsTest {
             val error = assertThrows(IllegalArgumentException::class.java) { request(run, "nowhere", options) }
             assertEquals(message, error.message)
         }
+    }
+
+    @Test fun theTypesDeclareEveryFunctionAndTriggerType() {
+        val types = File("../docs/atm.d.ts").readText()
+        val format = File("../docs/automation-format.md").readText()
+        SCRIPT_FUNCTIONS.forEach { function ->
+            val (area, verb) = function.name.split(".")
+            val block = types.substringAfter("namespace $area {", "").substringBefore("\n    }")
+            assertTrue("${function.name} in atm.d.ts", Regex("function $verb[(<]").containsMatchIn(block))
+            assertTrue("${function.name} in the format doc", "${function.name}" in format)
+        }
+        (TRIGGER_TYPES.map { it.scriptType } + "routine").forEach { assertTrue(it, "\"$it\"" in types) }
+    }
+
+    @Test fun noExampleUsesARemovedName() {
+        val removed = Regex(
+            "(?<![.\\w])(fetch|notify|alarm|toast|speak|ask|askText|sleep|torch|vibrate|setVolume|setSoundMode|" +
+                "showOnWidget|copyText|getDeviceInfo)\\s*\\(|(?<!atm\\.)context\\b\\.|= context;|(?<!atm\\.)\\bstorage\\."
+        )
+        SCRIPT_EXAMPLES.forEach { assertEquals(it.title, null, removed.find(it.code)?.value) }
     }
 
     @Test fun helpNamesEveryFunction() {
