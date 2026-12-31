@@ -68,5 +68,5 @@ private val Automation.readsNowPlaying
 /** An alarm is stopped from its notification, and what can't be opened from the background is offered in one. */
 private val Permissions.usesNotifications get() = Permission.NOTIFY in this || Permission.SOUND in this || Permission.OPEN in this
 
-/** What this automation itself lacks, or null. Running in the background is left out: all of them need it. */
+/** What this automation itself lacks, or null. Running in the background is left out: the home screen asks for it once, for all. */
 fun Automation.ownNeededAccess(missing: Set<Access>): Access? = listOf(this).neededAccess(missing - Access.BACKGROUND)
