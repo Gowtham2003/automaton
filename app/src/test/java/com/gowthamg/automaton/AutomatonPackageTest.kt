@@ -104,6 +104,15 @@ class AutomatonPackageTest {
     }
 
     @Test
+    fun `a package can ask for this version of the script API, but not a newer one`() {
+        val asks = read(zip("manifest.json" to manifest { put("minApi", 1) }, "main.js" to byteArrayOf()))
+        val plain = read(zip("manifest.json" to manifest(), "main.js" to byteArrayOf()))
+        assertEquals(emptyList<String>(), asks.warnings)
+        assertEquals(emptyList<String>(), plain.warnings)
+        assertEquals("This package needs a newer version of Automaton", errorOf { put("minApi", 2) })
+    }
+
+    @Test
     fun `broken archives are refused`() {
         assertMentions("no manifest.json", errorOf("not a zip".toByteArray()))
         assertMentions("not in a folder", errorOf(zip("rain/manifest.json" to manifest())))

@@ -67,6 +67,7 @@ if (chance >= threshold) notify('Rain likely', `${chance}% chance of rain today`
 | `triggers` | yes | One or more; the script runs when any of them fires |
 | `conditions` | no | What must also be true when a trigger fires. See below |
 | `main` | no | The script to run, `main.js` by default |
+| `minApi` | no | The version of the script API the script needs, 1 today. An older Automaton refuses the package |
 | `summary` | no | What it does in a few words, at most 40 characters on one line. Shown in Explore instead of the start of `description` |
 | `description`, `author`, `license`, `homepage` | no | Shown before installing |
 | `permissions` | no | What the script may use. Missing means none |

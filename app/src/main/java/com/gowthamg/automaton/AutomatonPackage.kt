@@ -58,6 +58,8 @@ class AutomatonPackage(
 
     companion object {
         const val FORMAT = 1
+        /** Raised when the script API gets something new, which a package can then ask for with "minApi". */
+        const val API_VERSION = 1
         const val MAX_BYTES = 1024 * 1024
 
         const val MAX_SUMMARY_LENGTH = 40
@@ -68,7 +70,7 @@ class AutomatonPackage(
         private val SCRIPT_NAME = Regex("[A-Za-z0-9._-]+\\.js")
         private val FIELDS = setOf(
             "format", "id", "name", "version", "triggers", "conditions", "main", "summary", "description",
-            "author", "license", "homepage", "permissions", "settings"
+            "author", "license", "homepage", "permissions", "settings", "minApi"
         )
 
         /** Reads in memory and never uses names from the archive as paths. Doesn't close [input]. */
@@ -172,6 +174,10 @@ class AutomatonPackage(
         private fun parse(json: JSONObject, files: Map<String, ByteArray>): AutomatonPackage {
             val format = json.requireInt("format")
             require(format == FORMAT) { "This package uses format $format; this version of Automaton supports $FORMAT" }
+
+            require(!json.has("minApi") || json.requireInt("minApi") <= API_VERSION) {
+                "This package needs a newer version of Automaton"
+            }
 
             val id = json.requireString("id")
             require(ID.matches(id)) { "\"id\" must look like io.github.you.name, in lowercase" }
