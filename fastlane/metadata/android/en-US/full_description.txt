@@ -4,14 +4,15 @@ Make a routine from a list of actions, write it in JavaScript, or install a read
 
 <b>What can start a routine</b>
 <ul>
-<li>A time of day, a repeat, or the phone starting</li>
-<li>The network, a Wi-Fi network, the battery level or the charger</li>
-<li>Headphones, a Bluetooth device or an NFC tag</li>
+<li>A time of day, sunrise or sunset, a repeat, or the phone starting</li>
+<li>A calendar event starting or ending</li>
+<li>The network, a Wi-Fi network, a VPN, the battery level or the charger</li>
+<li>Headphones, a USB or Bluetooth device, or an NFC tag</li>
 <li>A notification from another app</li>
 <li>You: in the app, or with a Quick Settings tile, a widget, the app icon or the share menu</li>
 </ul>
 
-Add conditions, such as the time, the day or the battery level, to run it only when it makes sense.
+Add conditions, such as the time, the day, the battery level or whether you have a calendar event, to run it only when it makes sense.
 
 <b>What a routine can do</b>
 <ul>

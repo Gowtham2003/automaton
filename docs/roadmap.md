@@ -31,8 +31,26 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - `ask()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Automaton was stopped work on an Android 17 emulator.
 - Conditions on a real phone, and a Wi-Fi condition with a chosen network. Groups, battery, days, any Wi-Fi network and an alarm that restarts Automaton work on an Android 17 emulator.
 - Routines made from actions on a real phone. Making, trying, reordering, saving and running them, and the offer to undo them, work on an Android 17 emulator.
+- The Run JavaScript action on a real phone: writing code in its card with the keyboard open, dragging it, and its error after "Try".
 - Backup: restoring on another phone, saving to a cloud folder such as Drive, and entering a plugin's keys again after a restore. Saving to and restoring from Downloads work on an Android 17 emulator, including over routines that are already there.
+- Answering `ask()` from a locked phone, which should need an unlock on Android 12+. The buttons are marked for it, but nobody has tapped one on a locked screen.
+- Moving to a new phone with Android's own transfer, which should bring routines and what they stored, but no run history. An Android 17 emulator includes the right files.
+- Screen on, off and unlocked triggers on a real phone, particularly MIUI, and unlocked on a phone with no lock screen.
+- `askText()` on a real phone, and replying from a locked screen. Replying works on an Android 17 emulator.
+- The routine page's "ran N min late" line, and a skip shown above an earlier run.
+- `mediaControl()` and `getNowPlaying()` with real music apps on a real phone. They work with a test player on an Android 17 emulator.
+- `setBrightness()` on a real phone: check that 50% puts the slider near the middle, because makers use different scales.
+- Sunrise and sunset triggers over several days on a real phone, and "Use my location" there.
+- A release build with the updated dependencies on a real phone.
 - App icon shortcuts: one dragged to the home screen, after its routine is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).
+- Power source on the Charger trigger: what real wall chargers, computers, wireless pads and docks report. Simulated power sources work on Android 15 and 17 emulators.
+- VPN trigger with a real VPN app, an always-on VPN, a work profile, and Android 10 and 11. A test VPN, also one that leaves Automaton out, works on an Android 17 emulator.
+- USB device trigger with real accessories on a real phone. A virtual drive works on an Android 15 emulator, but its data for scripts was never read there, because that image can't run scripts.
+- Widget previews in the picker on a real phone with Android 15+, after a restart of it, and in dark theme. They work on an Android 17 emulator.
+- HTTP to a server at home from a real phone. Plain HTTP to the computer works from an Android 17 emulator.
+- Calendar trigger on a real phone: a synced calendar such as Google's, an event moved or added without opening Automaton, an alarm while the phone is asleep, and MIUI.
+- Calendar event condition on a real phone: a synced calendar, a chosen calendar, and an all-day event such as a holiday. An all-day event works on an Android 17 emulator.
+- Internet condition on a real phone: a Wi-Fi login page, and an alarm while the phone is asleep.
 
 ## Before publishing
 
