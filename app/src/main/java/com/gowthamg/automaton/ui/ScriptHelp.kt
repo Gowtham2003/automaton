@@ -223,12 +223,12 @@ internal val FUNCTIONS = listOf(
     HelpEntry("await atm.time.sleep(ms)", "Waits. A script can run for 5 minutes in total."),
     HelpEntry("await atm.device.info()", "Returns battery (0 to 100) and network: \"wifi\", \"cellular\", \"other\" or \"none\"."),
     HelpEntry(
-        "await atm.http.request(url, options)",
-        "Sends a web request. Returns status, ok (true for 200 to 299) and body, which is always text: " +
-            "use JSON.parse(response.body) for JSON. If the request itself failed, it returns only error.\n" +
-            "The options are method, headers, body and redirect, and can be left out. " +
-            "With redirect: \"manual\", a redirect is returned instead of followed. A response can be up to 5 MB.\n" +
-            "A run can send 500 requests, 6 at a time; the others wait their turn."
+        "await atm.http.get(url, options), atm.http.post(url, options), atm.http.request(url, options)",
+        "Sends a web request. Returns status, ok (true for 200 to 299), headers (names in lower case), text and " +
+            "json(), which reads the text as JSON. An answer of 400 or more is an error with status and response, " +
+            "unless throwOnError is false.\n" +
+            "The options are method, headers, body, json (sent as JSON), redirect, throwOnError and attempts " +
+            "(up to 5, 10 seconds apart, only while nothing answers), and can be left out."
     ),
     HelpEntry("await atm.storage.get(key, fallback)", "Returns the saved value, or the fallback, which is null if you leave it out."),
     HelpEntry(

@@ -82,7 +82,7 @@ class ScriptFailuresTest {
     fun fetchHasATimeLimit() = silentServer { url ->
         val started = System.nanoTime()
         val result = runBlocking { runCatching { cancellableFetch(url, null, null, maxMs = 500) } }
-        assertTrue(result.exceptionOrNull() is IllegalStateException)
+        assertTrue(result.exceptionOrNull() is java.io.IOException)
         assertTrue(System.nanoTime() - started < 5_000_000_000)
     }
 

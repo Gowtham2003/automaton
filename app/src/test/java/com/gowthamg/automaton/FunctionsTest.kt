@@ -5,6 +5,8 @@ import com.gowthamg.automaton.script.Call
 import com.gowthamg.automaton.script.Command
 import com.gowthamg.automaton.script.Dispatcher
 import com.gowthamg.automaton.script.Gate
+import com.gowthamg.automaton.script.HttpStatusException
+import com.gowthamg.automaton.script.retryDelayMs
 import com.gowthamg.automaton.script.PREAMBLE_PREFIX
 import com.gowthamg.automaton.script.LimitExceededException
 import com.gowthamg.automaton.script.Phone
@@ -427,6 +429,112 @@ class FunctionsTest {
         assertEquals("plain text", dispatcher.call(run, "storage.get", key).getString("value"))
         dispatcher.call(run, "storage.delete", JSONObject().put("key", "k"))
         assertTrue(values.isEmpty())
+    }
+
+    /** Answers every request with [head], and counts them. */
+    private fun server(head: String, block: (url: String, requests: () -> Int) -> Unit) {
+        ServerSocket(0, 10, InetAddress.getLoopbackAddress()).use { server ->
+            val requests = java.util.concurrent.atomic.AtomicInteger()
+            kotlin.concurrent.thread(isDaemon = true) {
+                while (true) {
+                    val socket = runCatching { server.accept() }.getOrNull() ?: break
+                    socket.use {
+                        val reader = it.getInputStream().bufferedReader()
+                        while (!reader.readLine().isNullOrEmpty()) Unit
+                        requests.incrementAndGet()
+                        it.getOutputStream().write(
+                            "HTTP/1.1 $head\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".toByteArray()
+                        )
+                    }
+                }
+            }
+            block("http://127.0.0.1:${server.localPort}/", requests::get)
+        }
+    }
+
+    /** An address that nothing listens on. */
+    private fun silent() = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { "http://127.0.0.1:${it.localPort}/" }
+
+    private fun request(run: RunContext, url: String, options: String = "{}") = runBlocking {
+        dispatcher.call(run, "http.request", JSONObject().put("url", url).put("opts", JSONObject(options)))
+    }
+
+    private fun <T> withoutDelay(block: () -> T): T {
+        retryDelayMs = 0
+        return try { block() } finally { retryDelayMs = 10_000 }
+    }
+
+    @Test fun aFailedAnswerIsAnErrorUnlessAskedFor() = server("404 X") { url, _ ->
+        val run = runOn(Recorder().phone)
+        val error = assertThrows(HttpStatusException::class.java) { request(run, url) }
+        assertEquals("The server answered 404", error.message)
+        assertEquals(404, error.response.getInt("status"))
+        assertEquals("hi", error.response.getString("body"))
+        assertEquals(404, request(run, url, "{throwOnError: false}").getInt("status"))
+    }
+
+    @Test fun aRedirectLeftToTheScriptIsNoError() = server("302 X\r\nLocation: /next\r\nX-Two: a\r\nX-Two: b") { url, _ ->
+        val answer = request(runOn(Recorder().phone), url, "{redirect: 'manual'}")
+        assertEquals(302, answer.getInt("status"))
+        assertEquals("/next", answer.getJSONObject("headers").getString("location"))
+        assertEquals("a, b", answer.getJSONObject("headers").getString("x-two"))
+    }
+
+    @Test fun onlyARequestWithoutAnAnswerIsTriedAgain() = withoutDelay {
+        val recorder = Recorder()
+        assertThrows(java.io.IOException::class.java) { request(runOn(recorder.phone), silent(), "{attempts: 3}") }
+        assertEquals(3, recorder.reached.count { it.startsWith("logRequest") })
+        server("500 X") { url, requests ->
+            assertThrows(HttpStatusException::class.java) { request(runOn(recorder.phone), url, "{attempts: 3}") }
+            assertEquals(1, requests())
+        }
+    }
+
+    @Test fun aRedirectThatFailsIsNotSentAgain() = withoutDelay {
+        server("302 X\r\nLocation: ${silent()}") { url, requests ->
+            assertThrows(IllegalStateException::class.java) { request(runOn(Recorder().phone), url, "{attempts: 3}") }
+            assertEquals(1, requests())
+        }
+    }
+
+    @Test fun jsonIsSentAsTheBody() {
+        val sent = java.util.concurrent.atomic.AtomicReference<String>()
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            kotlin.concurrent.thread(isDaemon = true) {
+                server.accept().use {
+                    val reader = it.getInputStream().bufferedReader()
+                    val head = generateSequence { reader.readLine() }.takeWhile { line -> line.isNotEmpty() }.toList()
+                    val body = CharArray(7).also { chars -> var n = 0
+                        while (n < 7) n += reader.read(chars, n, 7 - n)
+                    }
+                    sent.set(head.single { line -> line.startsWith("Content-Type", true) } + " " + String(body))
+                    it.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                }
+            }
+            request(runOn(Recorder().phone), "http://127.0.0.1:${server.localPort}/", "{method: 'POST', json: {a: 1}}")
+        }
+        assertEquals("Content-Type: application/json {\"a\":1}", sent.get())
+    }
+
+    @Test fun eachAttemptCountsAsARequest() = withoutDelay {
+        val run = runOn(Recorder().phone)
+        val url = silent()
+        repeat(100) { assertThrows(java.io.IOException::class.java) { request(run, url, "{attempts: 5}") } }
+        limitReached("http.request() can be used 500 times in a run") { request(run, url) }
+    }
+
+    @Test fun badOptionsAreRefused() {
+        val run = runOn(Recorder().phone)
+        for ((options, message) in listOf(
+            "{attempts: 6}" to "\"attempts\" must be from 1 to 5",
+            "{attempts: 0}" to "\"attempts\" must be from 1 to 5",
+            "{timeout: 5}" to "Unknown option: \"timeout\"",
+            "{body: 'a', json: 1}" to "Use \"body\" or \"json\", not both",
+            "{throwOnError: 'no'}" to "\"throwOnError\" must be true or false"
+        )) {
+            val error = assertThrows(IllegalArgumentException::class.java) { request(run, "nowhere", options) }
+            assertEquals(message, error.message)
+        }
     }
 
     @Test fun helpNamesEveryFunction() {

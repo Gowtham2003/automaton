@@ -1,5 +1,7 @@
 package com.gowthamg.automaton.script
 
+import kotlinx.coroutines.delay
+import java.io.IOException
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.MediaCommand
 import com.gowthamg.automaton.Permission
@@ -81,8 +83,7 @@ private val COMMANDS: List<Command<*>> = listOf(
 
 private val CALLS: List<Call<*>> = listOf(
     call("http.request", Gate.ByAddress, { anyText("url") to objectOrNull("opts") }, limit = FETCHES) { (url, opts) ->
-        // The time a request may take starts when it does
-        fetches.withPermit { cancellableFetch(url, opts, permissions, onAnswer = phone::logRequest) }
+        send(url, RequestOptions(opts))
     },
     call("device.info", Gate.Needs(Permission.DEVICE_INFO), {}) { phone.deviceInfo() },
     call("time.sleep", Gate.Free("Only waits"), { long("ms") }) { ms ->
@@ -178,5 +179,59 @@ private suspend fun RunContext.untilEnded(ask: suspend () -> String?): String? =
     select {
         answer.onAwait { it }
         ended.onAwait { answer.cancel(); null }
+    }
+}
+
+/** How long to wait before a request that got no answer is sent again. */
+internal var retryDelayMs = 10_000L
+
+/** An answer that isn't a success, with all of it. */
+class HttpStatusException(val response: JSONObject) : Exception("The server answered ${response.getInt("status")}")
+
+/** The options of a request, apart from those that are about sending it. */
+private class RequestOptions(options: JSONObject?) {
+    val sent: JSONObject? = options?.let { JSONObject(it.toString()) }
+    val attempts: Int
+    val throwOnError: Boolean
+
+    init {
+        sent?.keys()?.forEach { require(it in REQUEST_OPTIONS) { "Unknown option: \"$it\"" } }
+        val count = sent?.remove("attempts") ?: 1
+        require(count is Int && count in 1..MAX_ATTEMPTS) { "\"attempts\" must be from 1 to $MAX_ATTEMPTS" }
+        attempts = count
+        val strict = sent?.remove("throwOnError") ?: true
+        require(strict is Boolean) { "\"throwOnError\" must be true or false" }
+        throwOnError = strict
+        if (sent?.has("json") == true) {
+            require(!sent.has("body")) { "Use \"body\" or \"json\", not both" }
+            val value = sent.remove("json")
+            sent.put("body", if (value is String) JSONObject.quote(value) else value.toString())
+            val headers = sent.optJSONObject("headers") ?: JSONObject().also { sent.put("headers", it) }
+            if (headers.keys().asSequence().none { it.equals("Content-Type", ignoreCase = true) }) {
+                headers.put("Content-Type", "application/json")
+            }
+        }
+    }
+}
+
+private const val MAX_ATTEMPTS = 5
+private val REQUEST_OPTIONS = setOf("method", "headers", "body", "json", "redirect", "attempts", "throwOnError")
+
+private suspend fun RunContext.send(url: String, options: RequestOptions): JSONObject {
+    var attempt = 1
+    while (true) {
+        try {
+            // The time a request may take starts when it does
+            val response = fetches.withPermit {
+                cancellableFetch(url, options.sent, permissions, onAnswer = phone::logRequest)
+            }
+            // A redirect is only seen when the script asked for it
+            if (options.throwOnError && response.getInt("status") >= 400) throw HttpStatusException(response)
+            return response
+        } catch (e: IOException) {
+            if (attempt++ >= options.attempts) throw e
+            delay(retryDelayMs)
+            if (!use(FETCHES)) throw LimitExceededException("http.request() can be used ${FETCHES.max} times in a run")
+        }
     }
 }

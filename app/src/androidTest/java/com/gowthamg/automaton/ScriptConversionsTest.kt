@@ -55,4 +55,13 @@ class ScriptConversionsTest {
         )
         assertEquals(listOf("(no output)"), output)
     }
+
+    @Test
+    fun aRequestTakesAnObjectAsItsBody() {
+        val output = run(
+            "await atm.http.post('https://example.invalid', {body:{a:1}, headers:{n:1}})" +
+                ".catch(e => console.log(e.message.includes('example.invalid')));"
+        )
+        assertEquals("true", output.first())
+    }
 }

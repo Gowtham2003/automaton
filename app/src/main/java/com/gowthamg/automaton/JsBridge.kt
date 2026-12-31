@@ -3,6 +3,7 @@ package com.gowthamg.automaton
 import androidx.javascriptengine.Message
 import androidx.javascriptengine.MessagePort
 import androidx.javascriptengine.MessagePortClient
+import com.gowthamg.automaton.script.HttpStatusException
 import com.gowthamg.automaton.script.Dispatcher
 import com.gowthamg.automaton.script.LimitExceededException
 import com.gowthamg.automaton.script.Phone
@@ -131,7 +132,9 @@ class JsBridge(
         // These fail the run whether or not the script catches them
         val recorded = e is PermissionDeniedException || e is LimitExceededException || e is UnknownFunctionException
         if (recorded) appendError(message) else failed[id] = Failure(method, message)
-        reply(id, JSONObject().put("error", message).put("recorded", recorded))
+        val answer = JSONObject().put("error", message).put("recorded", recorded)
+        if (e is HttpStatusException) answer.put("response", e.response)
+        reply(id, answer)
     }
 
     private fun reply(id: Int, answer: JSONObject) = port.postMessage(

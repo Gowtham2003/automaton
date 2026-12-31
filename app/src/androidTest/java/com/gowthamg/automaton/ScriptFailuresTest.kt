@@ -8,6 +8,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,6 +92,35 @@ class ScriptFailuresTest {
     fun aValueJsonCannotHoldIsRefused() {
         val line = run("await atm.storage.set('b', undefined);").single()
         assertTrue(line.text, line.isError && "value" in line.text)
+    }
+
+    @Test
+    fun aRequestGivesItsAnswerAndAFailedOneCarriesIt() {
+        ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { server ->
+            thread(isDaemon = true) {
+                while (true) {
+                    val socket = runCatching { server.accept() }.getOrNull() ?: break
+                    socket.use {
+                        val reader = it.getInputStream().bufferedReader()
+                        val first = reader.readLine()
+                        while (!reader.readLine().isNullOrEmpty()) Unit
+                        val status = if ("/gone" in first) "404 X" else "200 OK"
+                        it.getOutputStream().write(
+                            "HTTP/1.1 $status\r\nX-Kind: a\r\nContent-Length: 7\r\nConnection: close\r\n\r\n{\"n\":1}".toByteArray()
+                        )
+                    }
+                }
+            }
+            val url = "http://127.0.0.1:${server.localPort}"
+            val output = run(
+                "const r = await atm.http.get('$url/'); console.log(r.status, r.ok, r.headers['x-kind'], r.text, r.json().n); " +
+                    "try { await atm.http.get('$url/gone') } catch (e) { console.log(e.status, e.response.json().n) }"
+            )
+            assertEquals(
+                listOf("200 true a {\"n\":1} 1", "404 1", "Warning: http.request failed: The server answered 404"),
+                output.map { it.text }
+            )
+        }
     }
 
     private val warning = "Warning: sound.setVolume failed: "

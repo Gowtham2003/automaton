@@ -9,11 +9,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 private const val MAX_REDIRECTS = 10
@@ -27,15 +30,28 @@ private const val MAX_BODY_MB = 5
 private const val MAX_IMAGE_MB = 20
 private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
-/** [httpFetch] that ends when it is cancelled or takes too long, by closing the connection it is blocked on. */
+/**
+ * [httpFetch] that ends when it is cancelled or takes too long, by closing the connection it is blocked on.
+ * It throws an [IOException] only if nothing answered, so only then is it safe to send the request again.
+ */
 internal suspend fun cancellableFetch(
     url: String,
     opts: JSONObject?,
     permissions: Permissions?,
     maxMs: Long = MAX_FETCH_MS,
     onAnswer: (RequestInfo) -> Unit = {}
-): JSONObject = logged(url, onAnswer) { answer ->
-    cancellable("http.request()", maxMs) { httpFetch(url, opts, permissions, onConnection = it, onAnswer = answer) }
+): JSONObject {
+    val isAnswered = AtomicBoolean()
+    return try {
+        logged(url, onAnswer) { answer ->
+            cancellable("http.request()", maxMs) {
+                httpFetch(url, opts, permissions, it, answer) { isAnswered.set(true) }
+            }
+        }
+    } catch (e: IOException) {
+        if (!isAnswered.get()) throw e
+        throw IllegalStateException(e.message, e)
+    }
 }
 
 /** Runs [block], and also tells [onAnswer] of a request to [url] that got no answer. */
@@ -79,9 +95,9 @@ private suspend fun <T> cancellable(
         }
     }
     try {
-        checkNotNull(withTimeoutOrNull(maxMs) { result.await() }) {
-            "$function took longer than ${maxMs / 1000} seconds"
-        }.getOrThrow()
+        val answer = withTimeoutOrNull(maxMs) { result.await() }
+            ?: throw SocketTimeoutException("$function took longer than ${maxMs / 1000} seconds")
+        answer.getOrThrow()
     } finally {
         if (!result.isCompleted) {
             result.cancel()
@@ -126,13 +142,29 @@ internal fun httpFetch(
     opts: JSONObject?,
     permissions: Permissions?,
     onConnection: (HttpURLConnection) -> Unit = {},
-    onAnswer: (RequestInfo) -> Unit = {}
-): JSONObject = request(url, opts, permissions, "http.request()", onConnection) { conn ->
+    onAnswer: (RequestInfo) -> Unit = {},
+    onStatus: () -> Unit = {}
+): JSONObject = request(url, opts, permissions, "http.request()", onConnection, onStatus) { conn ->
     val code = conn.responseCode
     // errorStream is null when an error response has no body
     val text = (if (code < 400) conn.inputStream else conn.errorStream)?.use { it.readBody() } ?: ""
     onAnswer(conn.answer(url, text.toByteArray().size.toLong(), null))
-    JSONObject().put("status", code).put("ok", code in 200..299).put("body", text)
+    JSONObject().put("status", code).put("ok", code in 200..299).put("headers", conn.headers()).put("body", text)
+}
+
+/** By their names in lower case, with the values of a repeated one joined. */
+private fun HttpURLConnection.headers(): JSONObject {
+    val headers = JSONObject()
+    // By number: the map of all of them lists repeated values backwards on some Java versions
+    var index = 0
+    while (true) {
+        val value = getHeaderField(index) ?: return headers
+        // The status line has no name
+        getHeaderFieldKey(index)?.lowercase()?.let { name ->
+            headers.put(name, if (headers.has(name)) "${headers.getString(name)}, $value" else value)
+        }
+        index++
+    }
 }
 
 /**
@@ -145,6 +177,7 @@ private fun <T> request(
     permissions: Permissions?,
     function: String,
     onConnection: (HttpURLConnection) -> Unit,
+    onStatus: () -> Unit = {},
     read: (HttpURLConnection) -> T
 ): T {
     var method = (opts?.optString("method", "GET") ?: "GET").uppercase()
@@ -188,6 +221,7 @@ private fun <T> request(
             }
 
             val code = conn.responseCode
+            onStatus()
             val location = if (code in REDIRECT_CODES && redirect == "follow") conn.getHeaderField("Location") else null
             if (location == null) return read(conn)
 

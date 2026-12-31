@@ -18,6 +18,10 @@ internal val PREAMBLE_PREFIX = """
         const error = new Error(msg.error);
         error.__call = msg.id;
         error.__recorded = msg.recorded;
+        if (msg.response) {
+            error.status = msg.response.status;
+            error.response = __response(msg.response);
+        }
         call.reject(error);
     };
 
@@ -53,6 +57,12 @@ internal val PREAMBLE_PREFIX = """
         if (map) promise = promise.then(map);
         promise.catch(() => {});
         return __track(id, promise);
+    }
+
+    function __response(r) {
+        return {
+            status: r.status, ok: r.ok, headers: r.headers, text: r.body, json: () => JSON.parse(r.body)
+        };
     }
 
     function __options(options) {
@@ -118,7 +128,11 @@ internal val PREAMBLE_PREFIX = """
             run: (routine) => __call('routine.run', { routine })
         }),
         http: Object.freeze({
-            request: (url, options) => __call('http.request', { url, opts: __options(options) })
+            request: (url, options) => __call('http.request', { url, opts: __options(options) }, __response),
+            get: (url, options) =>
+                __call('http.request', { url, opts: { ...__options(options), method: 'GET' } }, __response),
+            post: (url, options) =>
+                __call('http.request', { url, opts: { ...__options(options), method: 'POST' } }, __response)
         }),
         storage: Object.freeze({
             get: (key, fallback = null) => __call('storage.get', { key }, (r) => {

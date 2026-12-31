@@ -183,7 +183,7 @@ These apply to every script, including ones written in the app. Using a function
 - `atm.routine.run()`: 10 a run.
 - `atm.display.setWallpaper()`: 3 a run, each image at most 20 MB.
 - `atm.notify.toast()`: 50 a run, each cut to 500 characters.
-- `atm.http.request()`: 500 a run, 6 at once. The others wait their turn.
+- `atm.http.request()`, `atm.http.get()` and `atm.http.post()`: 500 a run between them, each attempt counted, 6 at once. The others wait their turn.
 - The texts of `atm.notify.show()`, `atm.alarm.ring()`, `atm.ask.choice()` and `atm.ask.text()` are cut to 5,000 characters.
 - `atm.device.vibrate()` is cut to 10 seconds.
 - The address for `atm.apps.openUrl()` and the text for `atm.clipboard.copy()` can be up to 100,000 characters.
