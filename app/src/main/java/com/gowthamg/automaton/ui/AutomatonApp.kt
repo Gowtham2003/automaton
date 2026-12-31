@@ -78,8 +78,9 @@ fun AutomatonApp(
         val route = navigator.currentRoute
         if (waiting.isNotEmpty() && (route == AutomationsRoute || route is AutomationRoute)) navigator.open(SetupRoute)
     }
-    // The offer to undo comes after setup
-    triggerManager.automations.firstOrNull { it.id == undoForId && waiting.isEmpty() }?.let { saved ->
+    // The offer to undo comes after setup, which stays open when everything on it has been allowed
+    val isSettingUp = waiting.isNotEmpty() || navigator.currentRoute == SetupRoute
+    triggerManager.automations.firstOrNull { it.id == undoForId && !isSettingUp }?.let { saved ->
         val undo = saved.undoing(triggerManager.automations) ?: return@let
         UndoDialog(
             name = saved.name,
