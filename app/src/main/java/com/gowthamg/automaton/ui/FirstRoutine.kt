@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Idea
-import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.STARTER_IDEAS
 
 /** The home screen while there are no routines: a few to start from, each drawn like the row it becomes. */
@@ -46,9 +45,6 @@ internal fun FirstRoutine(
 
 @Composable
 private fun IdeaRow(idea: Idea, onClick: () -> Unit) {
-    // Without triggers, this is only what it does, and never the text the user would write themselves
-    val what = suggestedName(emptyList(), idea.actions).orEmpty().replaceFirstChar { it.lowercase() }
-    val conditions = if (idea.conditions == NO_CONDITIONS) "" else ", with conditions"
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -60,7 +56,7 @@ private fun IdeaRow(idea: Idea, onClick: () -> Unit) {
         TriggerTile(idea.trigger)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(idea.name, style = MaterialTheme.typography.titleMedium)
-            SecondaryText("${idea.trigger.sentence()}, $what$conditions")
+            SecondaryText(idea.summary.orEmpty())
         }
     }
 }

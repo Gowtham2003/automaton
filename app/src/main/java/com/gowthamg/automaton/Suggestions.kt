@@ -5,11 +5,18 @@ class Idea(
     val name: String,
     val trigger: Trigger,
     val actions: List<Action>,
-    val conditions: Condition.Group = NO_CONDITIONS
+    val conditions: Condition.Group = NO_CONDITIONS,
+    /** What it does in plain words, for the ideas on the empty home screen. */
+    val summary: String? = null
 )
 
 val IDEAS = listOf(
-    Idea("Silence at night", Trigger.DailyTime(22, 0), listOf(Action.DoNotDisturb(true))),
+    Idea(
+        "Silence at night",
+        Trigger.DailyTime(22, 0),
+        listOf(Action.DoNotDisturb(true)),
+        summary = "Turns Do Not Disturb on every night"
+    ),
     Idea(
         "A new wallpaper every morning",
         Trigger.DailyTime(7, 0),
@@ -21,7 +28,8 @@ val IDEAS = listOf(
         "Unplug reminder",
         Trigger.BatteryLevel(80, BatteryCondition.ABOVE),
         listOf(Action.Alarm("Battery at {battery}%", "You can unplug the charger")),
-        Condition.Group(conditions = listOf(Condition.Charger(connected = true)))
+        Condition.Group(conditions = listOf(Condition.Charger(connected = true))),
+        summary = "Rings when your charging phone passes 80%"
     ),
     Idea(
         "Start music with headphones",
@@ -31,7 +39,8 @@ val IDEAS = listOf(
     Idea(
         "Torch for a minute",
         Trigger.Manual,
-        listOf(Action.Torch(true), Action.Wait(60), Action.Torch(false))
+        listOf(Action.Torch(true), Action.Wait(60), Action.Torch(false)),
+        summary = "Turns the torch on, then off again"
     ),
     Idea(
         "Find my phone",
@@ -55,7 +64,12 @@ val IDEAS = listOf(
         listOf(Action.SetVolume(VolumeType.MEDIA, 80), Action.OpenApp(""))
     ),
     Idea("Vibrate at work", Trigger.Wifi("", connected = true), listOf(Action.SetSound(SoundMode.VIBRATE))),
-    Idea("Read shared text aloud", Trigger.Share, listOf(Action.Speak("{text}")))
+    Idea(
+        "Read shared text aloud",
+        Trigger.Share,
+        listOf(Action.Speak("{text}")),
+        summary = "Reads out text you share to Automaton"
+    )
 )
 
 /**
