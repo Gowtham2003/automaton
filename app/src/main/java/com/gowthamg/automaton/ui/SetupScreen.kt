@@ -30,11 +30,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Access
+import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.ui.theme.LocalPanelColors
 
-/** Shown once, before anything else, to explain what Android will ask. */
+/** Why Android has to be asked, naming the routine if there is only one. */
+internal fun setupReason(routines: List<Automation>): String {
+    val what = routines.singleOrNull()?.let { "“${it.name}”" } ?: "your routines"
+    return "To run $what while the app is closed, Android needs your permission."
+}
+
+/** Shown once, when there is first a routine that runs on its own. */
 @Composable
-fun SetupScreen(missing: Set<Access>, onAllow: (Access) -> Unit, onDone: () -> Unit) {
+fun SetupScreen(routines: List<Automation>, missing: Set<Access>, onAllow: (Access) -> Unit, onDone: () -> Unit) {
     val allAllowed = Access.BACKGROUND !in missing && Access.NOTIFICATIONS !in missing
 
     LightStatusBarIcons()
@@ -59,7 +66,7 @@ fun SetupScreen(missing: Set<Access>, onAllow: (Access) -> Unit, onDone: () -> U
                         color = LocalPanelColors.current.content
                     )
                     Text(
-                        "Routines run on their own, even when the app is closed. Android needs your permission for that.",
+                        setupReason(routines),
                         style = MaterialTheme.typography.bodyLarge,
                         color = LocalPanelColors.current.secondary
                     )

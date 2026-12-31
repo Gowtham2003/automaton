@@ -1,6 +1,7 @@
 package com.gowthamg.automaton.ui
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,6 +39,7 @@ import com.gowthamg.automaton.OfficialPlugins
 import com.gowthamg.automaton.PluginImport
 import com.gowthamg.automaton.Tiles
 import com.gowthamg.automaton.TriggerManager
+import com.gowthamg.automaton.awaitingSetup
 import com.gowthamg.automaton.duplicated
 import com.gowthamg.automaton.freeTileSlot
 import com.gowthamg.automaton.missingSettings
@@ -55,7 +58,9 @@ private val TABS = listOf(
 fun AutomatonApp(
     triggerManager: TriggerManager,
     missingAccess: Set<Access>,
-    onAllow: (Access) -> Unit
+    onAllow: (Access) -> Unit,
+    isSetupDone: Boolean,
+    onSetupDone: () -> Unit
 ) {
     val navigator = rememberNavigator(TABS.map { it.route })
     // Kept here because the Playground's own state is lost when it is closed
@@ -66,7 +71,15 @@ fun AutomatonApp(
 
     /** The automation that was just saved, if Automaton should offer to undo it. */
     var undoForId by rememberSaveable { mutableStateOf<String?>(null) }
-    triggerManager.automations.firstOrNull { it.id == undoForId }?.let { saved ->
+    // The routines that need setup first, until it has been explained once
+    val waiting = if (isSetupDone) emptyList() else triggerManager.automations.awaitingSetup(missingAccess)
+    LaunchedEffect(waiting.isNotEmpty(), navigator.currentRoute) {
+        // Only from these: a restore adds routines while Backup is still open, and then leaves for home
+        val route = navigator.currentRoute
+        if (waiting.isNotEmpty() && (route == AutomationsRoute || route is AutomationRoute)) navigator.open(SetupRoute)
+    }
+    // The offer to undo comes after setup
+    triggerManager.automations.firstOrNull { it.id == undoForId && waiting.isEmpty() }?.let { saved ->
         val undo = saved.undoing(triggerManager.automations) ?: return@let
         UndoDialog(
             name = saved.name,
@@ -233,6 +246,16 @@ fun AutomatonApp(
                             onBack = navigator::goBack
                         )
                     }
+                }
+                entry<SetupRoute> {
+                    fun done() {
+                        onSetupDone()
+                        navigator.goBack()
+                    }
+                    BackHandler { done() }
+                    // Also the routines it was opened for once everything is allowed, so the text stays
+                    val routines = triggerManager.automations.awaitingSetup(setOf(Access.BACKGROUND))
+                    SetupScreen(routines, missingAccess, onAllow = onAllow, onDone = ::done)
                 }
                 entry<SettingsRoute> {
                     SettingsScreen(

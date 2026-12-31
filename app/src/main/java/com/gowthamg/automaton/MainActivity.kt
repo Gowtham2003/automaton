@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
 import com.gowthamg.automaton.ui.AutomatonApp
-import com.gowthamg.automaton.ui.SetupScreen
 import com.gowthamg.automaton.ui.theme.AutomatonTheme
 import com.gowthamg.automaton.ui.theme.ThemeChoice
 import kotlinx.coroutines.launch
@@ -42,7 +41,7 @@ class MainActivity : ComponentActivity() {
 
     private var service by mutableStateOf<AutomationService.LocalBinder?>(null)
     private var missingAccess by mutableStateOf(emptySet<Access>())
-    private var showSetup by mutableStateOf(false)
+    private var isSetupDone by mutableStateOf(false)
     private val prefs by lazy { getSharedPreferences("setup", MODE_PRIVATE) }
 
     // The result is read in onResume, which follows the dialog
@@ -81,24 +80,21 @@ class MainActivity : ComponentActivity() {
         bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
 
         missingAccess = findMissingAccess()
-        showSetup = !prefs.getBoolean(KEY_SETUP_DONE, false) &&
-            (Access.BACKGROUND in missingAccess || Access.NOTIFICATIONS in missingAccess)
+        isSetupDone = prefs.getBoolean(KEY_SETUP_DONE, false)
 
         enableEdgeToEdge()
         setContent {
             AutomatonTheme {
                 val tm = service?.triggerManager
-                if (showSetup) {
-                    SetupScreen(missingAccess, onAllow = ::ask, onDone = {
-                        prefs.edit { putBoolean(KEY_SETUP_DONE, true) }
-                        showSetup = false
-                    })
-                } else if (tm == null) {
+                if (tm == null) {
                     Surface {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Starting…") }
                     }
                 } else {
-                    AutomatonApp(tm, missingAccess, onAllow = ::ask)
+                    AutomatonApp(tm, missingAccess, onAllow = ::ask, isSetupDone = isSetupDone, onSetupDone = {
+                        prefs.edit { putBoolean(KEY_SETUP_DONE, true) }
+                        isSetupDone = true
+                    })
                 }
             }
         }

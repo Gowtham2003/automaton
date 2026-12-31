@@ -1,5 +1,6 @@
 package com.gowthamg.automaton
 
+import com.gowthamg.automaton.ui.setupReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -84,5 +85,14 @@ class AccessTest {
         assertEquals(emptyList<Automation>(), listOf(manual, shared, off).awaitingSetup(missing))
         assertEquals(listOf(atNight), listOf(atNight).awaitingSetup(setOf(Access.NOTIFICATIONS)))
         assertEquals(emptyList<Automation>(), listOf(atNight).awaitingSetup(setOf(Access.EXACT_ALARMS)))
+    }
+
+    @Test fun setupNamesASingleRoutine() {
+        val one = routine(Trigger.PhoneStart)
+        assertEquals("To run “r” while the app is closed, Android needs your permission.", setupReason(listOf(one)))
+        assertEquals(
+            "To run your routines while the app is closed, Android needs your permission.",
+            setupReason(listOf(one, one))
+        )
     }
 }

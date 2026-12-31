@@ -37,6 +37,10 @@ data object SettingsRoute : NavKey
 @Serializable
 data object DebugLogRoute : NavKey
 
+/** Explains, once, what Android will ask. */
+@Serializable
+data object SetupRoute : NavKey
+
 @Serializable
 data class AutomationRoute(val id: String) : NavKey
 

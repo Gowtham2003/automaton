@@ -51,6 +51,7 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - Calendar trigger on a real phone: a synced calendar such as Google's, an event moved or added without opening Automaton, an alarm while the phone is asleep, and MIUI.
 - Calendar event condition on a real phone: a synced calendar, a chosen calendar, and an all-day event such as a holiday. An all-day event works on an Android 17 emulator.
 - Internet condition on a real phone: a Wi-Fi login page, and an alarm while the phone is asleep.
+- The first run on a real phone: picking an idea, and the setup screen after saving it, particularly the battery request on MIUI.
 
 ## Before publishing
 
