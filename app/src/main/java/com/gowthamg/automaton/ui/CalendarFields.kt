@@ -39,7 +39,9 @@ internal fun CalendarFields(
         FilterChip(trigger.atStart, onClick = { onChange(trigger.copy(atStart = true)) }, label = { Text("Starts") })
         FilterChip(!trigger.atStart, onClick = { onChange(trigger.copy(atStart = false)) }, label = { Text("Ends") })
     }
-    if (isAllowed) CalendarPicker(trigger, onChange)
+    if (isAllowed) CalendarPicker(trigger.calendar, trigger.account) { calendar, account ->
+        onChange(trigger.copy(calendar = calendar, account = account))
+    }
     else {
         SecondaryText("To run this and let you choose a calendar, Automaton needs to read your calendar.")
         TextButton(onClick = onAllow) { Text("Allow") }
@@ -66,34 +68,33 @@ internal fun CalendarFields(
 }
 
 @Composable
-private fun CalendarPicker(trigger: Trigger.CalendarEvent, onChange: (Trigger.CalendarEvent) -> Unit) {
+internal fun CalendarPicker(calendar: String, account: String, onPick: (calendar: String, account: String) -> Unit) {
     val context = LocalContext.current
     var isOpen by remember { mutableStateOf(false) }
     // Null until read
     val calendars by produceState<List<Pair<String, String>>?>(null) {
         value = withContext(Dispatchers.IO) { context.readCalendars() }
     }
-    val isMissing = trigger.calendar.isNotEmpty() &&
-        calendars?.contains(trigger.calendar to trigger.account) == false
+    val isMissing = calendar.isNotEmpty() && calendars?.contains(calendar to account) == false
 
     Box {
         OutlinedButton(onClick = { isOpen = true }) {
-            Text(if (trigger.calendar.isEmpty()) "Any calendar" else trigger.calendar)
+            Text(calendar.ifEmpty { "Any calendar" })
         }
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             DropdownMenuItem(
                 text = { Text("Any calendar") },
-                onClick = { isOpen = false; onChange(trigger.copy(calendar = "", account = "")) }
+                onClick = { isOpen = false; onPick("", "") }
             )
-            calendars.orEmpty().forEach { (name, account) ->
+            calendars.orEmpty().forEach { (name, owner) ->
                 DropdownMenuItem(
                     text = {
                         Column {
                             Text(name)
-                            if (account != name) SecondaryText(account)
+                            if (owner != name) SecondaryText(owner)
                         }
                     },
-                    onClick = { isOpen = false; onChange(trigger.copy(calendar = name, account = account)) }
+                    onClick = { isOpen = false; onPick(name, owner) }
                 )
             }
         }

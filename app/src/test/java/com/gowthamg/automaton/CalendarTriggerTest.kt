@@ -38,4 +38,18 @@ class CalendarTriggerTest {
         assertEquals(Access.CALENDAR, listOf(automation).neededAccess(setOf(Access.CALENDAR, Access.EXACT_ALARMS)))
         assertEquals(Access.EXACT_ALARMS, listOf(automation).neededAccess(setOf(Access.EXACT_ALARMS)))
     }
+
+    private val conditional = Automation(
+        name = "c", triggers = listOf(Trigger.Manual), script = "",
+        conditions = Condition.Group(conditions = listOf(Condition.Group(any = true, listOf(Condition.CalendarEvent()))))
+    )
+
+    @Test fun conditionNeedsAccessButNoAlarms() {
+        assertEquals(Access.CALENDAR, listOf(conditional).neededAccess(setOf(Access.CALENDAR, Access.EXACT_ALARMS)))
+        assertEquals(null, listOf(conditional).neededAccess(setOf(Access.EXACT_ALARMS)))
+    }
+
+    @Test fun packageWithTheConditionNeedsThePermission() {
+        assertThrows(InvalidPackageException::class.java) { AutomatonPackage.write(conditional, info, Permissions()) }
+    }
 }

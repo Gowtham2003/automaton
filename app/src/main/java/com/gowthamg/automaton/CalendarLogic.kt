@@ -1,6 +1,8 @@
 package com.gowthamg.automaton
 
 import org.json.JSONObject
+import java.util.Calendar
+import java.util.TimeZone
 
 // What calendar triggers run and when, kept free of system services so it can be unit tested on the JVM.
 
@@ -30,10 +32,25 @@ data class Due(val occurrence: Occurrence, val moment: Long) {
 /** A moment this much overdue still runs. */
 const val CALENDAR_OVERDUE_MS = 15 * 60_000L
 
-fun Trigger.CalendarEvent.matches(o: Occurrence): Boolean =
-    !(o.allDay || o.cancelled || o.declined || o.free) &&
-        (calendar.isEmpty() || calendar == o.calendar && account == o.account) &&
-        o.title.contains(words.trim(), ignoreCase = true)
+fun Trigger.CalendarEvent.matches(o: Occurrence): Boolean = o.counts(calendar, account, words, allDay = false)
+
+/**
+ * Whether a trigger or condition with these choices looks at this occurrence. An empty [calendar] is any.
+ * All-day events count only if [allDay], and then also ones marked free, as holidays often are.
+ */
+fun Occurrence.counts(calendar: String, account: String, words: String, allDay: Boolean): Boolean =
+    !cancelled && !declined && (if (this.allDay) allDay else !free) &&
+        (calendar.isEmpty() || calendar == this.calendar && account == this.account) &&
+        title.contains(words.trim(), ignoreCase = true)
+
+/** Android gives an all-day event as midnight UTC. This is midnight of the same date in [zone]. */
+fun localDate(utcMidnight: Long, zone: TimeZone = TimeZone.getDefault()): Long {
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMidnight }
+    return Calendar.getInstance(zone).apply {
+        clear()
+        set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}
 
 private fun Trigger.CalendarEvent.momentOf(o: Occurrence): Long =
     if (atStart) o.begin - offset * 60_000L else o.end + offset * 60_000L

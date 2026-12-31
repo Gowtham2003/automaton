@@ -364,7 +364,12 @@ fun EditAutomationScreen(
 
             SectionTitle("Only if")
             SecondaryText("Optional. Checked when a trigger fires, but not when you start it yourself.")
-            ConditionsEditor(conditions, onChange = { conditions = it })
+            ConditionsEditor(
+                conditions,
+                onChange = { conditions = it },
+                isCalendarAllowed = Access.CALENDAR !in missingAccess,
+                onAllowCalendar = { onAllow(Access.CALENDAR) }
+            )
 
             if (automation?.plugin == null) {
                 FlowRow(

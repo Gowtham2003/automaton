@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 class CalendarLogicTest {
     private val min = 60_000L
@@ -84,5 +85,18 @@ class CalendarLogicTest {
         assertEquals(setOf("1:$t"), kept.handled)
         assertEquals(t + min, null.at(t + min).since)
         assertEquals(t, CalendarProgress(t + min, emptySet()).at(t).since)
+    }
+
+    @Test fun allDayEventsCountOnlyWhenAsked() {
+        val holiday = Occurrence(1, t, t + min, "Holiday", allDay = true, free = true)
+        assertFalse(holiday.counts("", "", "", allDay = false))
+        assertTrue(holiday.counts("", "", "holi", allDay = true))
+        assertFalse(holiday.copy(declined = true).counts("", "", "", allDay = true))
+        assertFalse(holiday.copy(allDay = false).counts("", "", "", allDay = true))
+    }
+    @Test fun anAllDayDateIsItsMidnightHere() {
+        val day = 24 * 60 * min
+        assertEquals(10 * day - 330 * min, localDate(10 * day, TimeZone.getTimeZone("GMT+05:30")))
+        assertEquals(10 * day + 300 * min, localDate(10 * day, TimeZone.getTimeZone("GMT-05:00")))
     }
 }

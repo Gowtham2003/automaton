@@ -26,6 +26,15 @@ sealed class Condition {
     /** Whether the internet can be reached, not only whether a network is joined. */
     data class Internet(val connected: Boolean) : Condition()
 
+    /** Whether an event is going on. Empty values mean any calendar and any title. */
+    data class CalendarEvent(
+        val during: Boolean = true,
+        val calendar: String = "",
+        val account: String = "",
+        val words: String = "",
+        val allDay: Boolean = false
+    ) : Condition()
+
     /** Met if [any] or else all of [conditions] are. An empty one is always met. */
     data class Group(val any: Boolean = false, val conditions: List<Condition> = emptyList()) : Condition()
 }
@@ -44,17 +53,20 @@ data class Situation(
     /** The network's name, null for no Wi-Fi, or [WifiTracker.UNREADABLE]. */
     val wifi: String?,
     val isScreenOn: Boolean,
-    val isOnline: Boolean
+    val isOnline: Boolean,
+    val nowMs: Long = 0,
+    /** The calendar's events around now, or null if they weren't or couldn't be read. */
+    val events: List<Occurrence>? = null
 ) {
     companion object {
         fun at(
             nowMs: Long, isPluggedIn: Boolean, batteryLevel: Int, wifi: String?, isScreenOn: Boolean,
-            isOnline: Boolean, zone: TimeZone = TimeZone.getDefault()
+            isOnline: Boolean, zone: TimeZone = TimeZone.getDefault(), events: List<Occurrence>? = null
         ): Situation {
             val now = Calendar.getInstance(zone).apply { timeInMillis = nowMs }
             return Situation(
                 now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), now.get(Calendar.DAY_OF_WEEK),
-                isPluggedIn, batteryLevel, wifi, isScreenOn, isOnline
+                isPluggedIn, batteryLevel, wifi, isScreenOn, isOnline, nowMs, events
             )
         }
     }
@@ -77,6 +89,10 @@ fun Condition.isMet(now: Situation): Boolean = when (this) {
         else -> (now.wifi == ssid) == connected
     }
     is Condition.Internet -> now.isOnline == connected
+    // Without the calendar, don't claim either
+    is Condition.CalendarEvent -> now.events != null && during == now.events.any {
+        it.counts(calendar, account, words, allDay) && now.nowMs >= it.begin && now.nowMs < it.end
+    }
     is Condition.Group -> conditions.isEmpty() ||
         if (any) conditions.any { it.isMet(now) } else conditions.all { it.isMet(now) }
 }
@@ -91,17 +107,19 @@ fun Condition.Group.cleaned(): Condition.Group = copy(
         when (it) {
             is Condition.Group -> it.cleaned().takeIf { group -> group.conditions.isNotEmpty() }
             is Condition.Wifi -> it.copy(ssid = it.ssid.trim())
+            is Condition.CalendarEvent -> it.copy(words = it.words.trim())
             else -> it
         }
     }
 )
 
-/** Without the names of networks, which can reveal where the user lives. */
+/** Without the names of networks, which can reveal where the user lives, and of calendars and events. */
 fun Condition.Group.withoutNames(): Condition.Group = copy(
     conditions = conditions.map {
         when (it) {
             is Condition.Group -> it.withoutNames()
             is Condition.Wifi -> it.copy(ssid = "")
+            is Condition.CalendarEvent -> it.copy(calendar = "", account = "", words = "")
             else -> it
         }
     }
@@ -128,6 +146,12 @@ object ConditionJson {
         is Condition.Internet -> JSONObject().put("type", "internet").put("connected", condition.connected)
         is Condition.Wifi -> JSONObject().put("type", "wifi").put("connected", condition.connected)
             .apply { if (condition.ssid.isNotEmpty()) put("ssid", condition.ssid) }
+        is Condition.CalendarEvent -> JSONObject().put("type", "calendar").put("during", condition.during).apply {
+            if (condition.words.isNotEmpty()) put("words", condition.words)
+            if (condition.calendar.isNotEmpty()) put("calendar", condition.calendar)
+            if (condition.account.isNotEmpty()) put("account", condition.account)
+            if (condition.allDay) put("allDay", true)
+        }
     }
 
     /** Throws, naming the problem, on anything it doesn't understand. */
@@ -160,6 +184,13 @@ object ConditionJson {
             "battery" ->
                 Condition.Battery(json.requireInt("threshold", 1..99), json.requireBatteryCondition())
             "wifi" -> Condition.Wifi(json.optionalSsid(), json.requireBoolean("connected"))
+            "calendar" -> {
+                fun text(key: String) = if (json.has(key)) json.requireString(key) else ""
+                Condition.CalendarEvent(
+                    json.requireBoolean("during"), text("calendar"), text("account"), text("words").trim(),
+                    json.has("allDay") && json.requireBoolean("allDay")
+                )
+            }
             else -> throw IllegalArgumentException("Unknown condition type: $type")
         }
     }

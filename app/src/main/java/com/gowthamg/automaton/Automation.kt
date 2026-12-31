@@ -256,6 +256,10 @@ data class Automation(
     /** Needs [Access.READ_NOTIFICATIONS]. */
     val readsNotifications get() = triggers.any { it is Trigger.AppNotification && it.isChosen }
 
+    val usesCalendar
+        get() = triggers.any { it is Trigger.CalendarEvent } ||
+            conditions.flatten().any { it is Condition.CalendarEvent }
+
     val usesWifi get() = triggers.any { it is Trigger.Wifi } || conditions.flatten().any { it is Condition.Wifi }
 
     /** Needs [Access.WIFI_NAMES]. */

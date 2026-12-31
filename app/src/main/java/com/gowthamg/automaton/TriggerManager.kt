@@ -318,10 +318,16 @@ class TriggerManager(
             loading.join()
             sources.awaitWifi()
         }
+        val now = System.currentTimeMillis()
+        val needsEvents = automation.conditions.flatten().any { it is Condition.CalendarEvent }
+        // A day each side, as all-day events are stored by their date in UTC
+        val events = if (!needsEvents || !context.canReadCalendar()) null else withContext(Dispatchers.IO) {
+            context.readOccurrences(now - DAY_MS, now + DAY_MS)
+        }
         return automation.conditions.unmet(
             Situation.at(
-                System.currentTimeMillis(), context.isPluggedInNow(), context.currentBatteryLevel(),
-                sources.latestWifi, isScreenOn(), isOnline()
+                now, context.isPluggedInNow(), context.currentBatteryLevel(),
+                sources.latestWifi, isScreenOn(), isOnline(), events = events
             )
         )
     }
@@ -418,6 +424,8 @@ class TriggerManager(
     }
 
     private companion object {
+        const val DAY_MS = 24 * 60 * 60_000L
+
         const val MAX_WAITING_RUNS = 20
     }
 }

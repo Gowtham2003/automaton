@@ -177,4 +177,26 @@ class ConditionsTest {
         assertEquals(Access.WIFI_NAMES, listOf(automation("Office")).neededAccess(missing))
         assertEquals(null, listOf(automation("")).neededAccess(missing))
     }
+
+    @Test
+    fun calendarEvent() {
+        val event = Occurrence(1, begin = 100, end = 200, title = "Standup")
+        fun met(c: Condition.CalendarEvent, at: Long, events: List<Occurrence>? = listOf(event)) =
+            c.isMet(now.copy(nowMs = at, events = events))
+        val during = Condition.CalendarEvent()
+        val notDuring = Condition.CalendarEvent(during = false)
+        assertTrue(met(during, 100))
+        assertFalse(met(during, 200))
+        assertTrue(met(notDuring, 200))
+        assertFalse(met(during, 150, null))
+        assertFalse(met(notDuring, 150, null))
+        assertFalse(met(Condition.CalendarEvent(words = "gym"), 150))
+    }
+
+    @Test
+    fun calendarEventIsSavedAndExportedWithoutNames() {
+        val group = Condition.Group(conditions = listOf(Condition.CalendarEvent(false, "Work", "me@example.com", "leave", true)))
+        assertEquals(group, ConditionJson.decode(ConditionJson.encode(group)))
+        assertEquals(listOf(Condition.CalendarEvent(during = false, allDay = true)), group.withoutNames().conditions)
+    }
 }

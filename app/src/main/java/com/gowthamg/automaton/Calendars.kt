@@ -33,16 +33,18 @@ fun Context.readOccurrences(from: Long, to: Long): List<Occurrence> {
     return contentResolver.query(uri, columns, "${Calendars.VISIBLE} = 1", null, null)?.use { cursor ->
         buildList {
             while (cursor.moveToNext()) {
+                val allDay = cursor.getInt(7) == 1
+                fun time(column: Int) = cursor.getLong(column).let { if (allDay) localDate(it) else it }
                 add(
                     Occurrence(
                         eventId = cursor.getLong(0),
-                        begin = cursor.getLong(1),
-                        end = cursor.getLong(2),
+                        begin = time(1),
+                        end = time(2),
                         title = cursor.getString(3).orEmpty(),
                         location = cursor.getString(4).orEmpty(),
                         calendar = cursor.getString(5).orEmpty(),
                         account = cursor.getString(6).orEmpty(),
-                        allDay = cursor.getInt(7) == 1,
+                        allDay = allDay,
                         cancelled = !cursor.isNull(8) && cursor.getInt(8) == Events.STATUS_CANCELED,
                         declined = cursor.getInt(9) == Attendees.ATTENDEE_STATUS_DECLINED,
                         free = cursor.getInt(10) == Events.AVAILABILITY_FREE,

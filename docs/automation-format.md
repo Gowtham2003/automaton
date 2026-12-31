@@ -137,6 +137,7 @@ These are defaults: the user can change times, thresholds and network names afte
 | `battery` | `condition`, `threshold`, as in the trigger | The battery is below or above the level |
 | `internet` | `connected` | The phone can reach the internet, over Wi-Fi, mobile data or a VPN, or with `false` can't. A network stuck at a login page doesn't count |
 | `wifi` | `connected`, optional `ssid` | The phone is on this network (any if `ssid` is missing), or with `false` isn't. If Android doesn't let Automaton read the name, a condition with `ssid` isn't met either way |
+| `calendar` | `during`, optional `words`, `calendar`, `account` (as in the trigger) and `allDay` | An event is going on, or with `false` none is. Declined, cancelled and "free" events don't count. With `allDay` true, all-day events count too, also free ones. Needs the `readCalendar` permission. Without calendar access it isn't met either way |
 
 They are checked once, when a trigger fires; if they aren't met, nothing runs and nothing is logged. Runs the user starts ignore them. Like triggers, they are defaults that the user can change and that updates keep.
 
@@ -153,7 +154,7 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | `display` | `true` | `setBrightness()` and `setScreenTimeout()`. The user also has to let Automaton modify system settings |
 | `wallpaper` | `true` | `setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
 | `readNotifications` | `true` | What the notification that started the script says, in `context.data`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, `context.data` is empty |
-| `readCalendar` | `true` | The calendar event that started the script, in `context.data`. Always shown as a warning. Without it `context.data` is empty |
+| `readCalendar` | `true` | Calendar conditions, and the event that started the script, in `context.data`. Always shown as a warning. The calendar trigger and condition need it |
 | `nowPlaying` | `true` | `getNowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
 
 `toast`, `vibrate`, `torch`, `showOnWidget`, `sleep` and `storage` need no permission.
@@ -209,4 +210,4 @@ Each has a `key`, a `label` and an optional `default`. A setting without a defau
 - **One copy:** a plugin can be installed once, since updates are matched by `id`.
 - **Update:** a package with the same `id` and a higher `version` replaces the script and keeps the user's settings, trigger and condition changes, and storage. If it asks for new permissions, including a new default address for a setting that the network permission refers to, Automaton shows them and turns the routine off until they are accepted. It also turns it off if a new setting has to be filled in. A setting whose `type` changed loses its value.
 - **Impersonation:** an `id` proves nothing about who made a package, so Automaton always asks before replacing an installed routine and shows the script changes. A package from a file or link can't use the `id` of an official plugin.
-- **Export:** routines written in the app, and copies of plugins, can be saved as a package. Setting values, Wi-Fi network names, Bluetooth devices, NFC tags, sunrise and sunset locations and the words to look for in notifications are left out. Automaton suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.
+- **Export:** routines written in the app, and copies of plugins, can be saved as a package. Setting values, Wi-Fi network names, Bluetooth devices, NFC tags, sunrise and sunset locations and the words to look for in notifications are left out, as are the calendar and title words of calendar triggers and conditions. Automaton suggests permissions from the script and remembers the `id`, so the next export is a new version of the same plugin. `README.md`, `icon.png` and `LICENSE` aren't added; put them in the zip yourself if you want them.

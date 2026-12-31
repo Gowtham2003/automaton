@@ -204,8 +204,10 @@ class AutomatonPackage(
             require(Permission.READ_NOTIFICATIONS in permissions || triggers.none { it is Trigger.AppNotification }) {
                 "The notification trigger needs the \"readNotifications\" permission"
             }
-            require(Permission.CALENDAR in permissions || triggers.none { it is Trigger.CalendarEvent }) {
-                "The calendar trigger needs the \"readCalendar\" permission"
+            val readsCalendar = triggers.any { it is Trigger.CalendarEvent } ||
+                conditions.flatten().any { it is Condition.CalendarEvent }
+            require(Permission.CALENDAR in permissions || !readsCalendar) {
+                "Calendar triggers and conditions need the \"readCalendar\" permission"
             }
             val badKeys = permissions.settingKeys - urlKeys
             require(badKeys.isEmpty()) {

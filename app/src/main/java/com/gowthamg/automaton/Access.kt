@@ -12,7 +12,7 @@ enum class Access {
     /** "Nearby devices" on Android 12+, which older versions allow without asking. */
     BLUETOOTH,
 
-    /** Reading the calendar, for triggers on its events. */
+    /** Reading the calendar, for triggers and conditions on its events. */
     CALENDAR,
 
     /** "Notification access": what other apps' notifications say, and what they are playing. */
@@ -33,7 +33,7 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
         Access.BACKGROUND in missing -> Access.BACKGROUND
         Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames } -> Access.WIFI_NAMES
         Access.BLUETOOTH in missing && enabled.any { a -> a.triggers.any { it is Trigger.Bluetooth } } -> Access.BLUETOOTH
-        Access.CALENDAR in missing && enabled.any { a -> a.triggers.any { it is Trigger.CalendarEvent } } ->
+        Access.CALENDAR in missing && enabled.any { it.usesCalendar } ->
             Access.CALENDAR
         Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications || it.readsNowPlaying } ->
             Access.READ_NOTIFICATIONS
