@@ -57,6 +57,23 @@ fun dueEvents(
         .sortedBy { it.moment }
 }
 
+/** What a routine's calendar triggers have run: moments from [since] on that aren't in [handled] are still to run. */
+data class CalendarProgress(val since: Long, val handled: Set<String>)
+
+/** The progress to go by at [now]. There is none for a new routine, and nothing before [now] is run for it. */
+fun CalendarProgress?.at(now: Long) =
+    // Also if the clock was set back
+    CalendarProgress(minOf(this?.since ?: now, now), this?.handled.orEmpty())
+
+/** Adds what [ran] now. Moments are forgotten after a day, and [since] moves along, or a clock set back would run them again. */
+fun CalendarProgress.after(ran: List<String>, now: Long) = CalendarProgress(
+    maxOf(since, now - HANDLED_MS),
+    // A key ends in its time
+    (handled + ran).filter { it.substringAfter(':').toLong() > now - HANDLED_MS }.toSet()
+)
+
+private const val HANDLED_MS = 24 * 60 * 60_000L
+
 /** The first moment after [now] that any of these triggers has, or null. */
 fun nextMoment(triggers: List<Trigger.CalendarEvent>, events: List<Occurrence>, now: Long): Long? =
     triggers.flatMap { trigger -> events.filter { trigger.matches(it) }.map { trigger.momentOf(it) } }

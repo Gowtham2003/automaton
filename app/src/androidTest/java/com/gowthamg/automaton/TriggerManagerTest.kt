@@ -1,5 +1,7 @@
 package com.gowthamg.automaton
 
+import android.Manifest
+import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.datastore.preferences.core.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -176,6 +179,20 @@ class TriggerManagerTest {
     }
 
     private var automationId = ""
+
+    @Test
+    fun removingACalendarTriggerForgetsWhatItRan() = onMain {
+        val context = instrumentation.targetContext
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.READ_CALENDAR)
+        val state = context.getSharedPreferences("calendar", Context.MODE_PRIVATE)
+        addAutomation(listOf(Trigger.CalendarEvent()), "")
+        delay(2_000)
+        assertTrue(state.contains(automationId))
+
+        manager.update(manager.automations.single { it.id == automationId }.copy(triggers = listOf(Trigger.Manual)))
+        delay(2_000)
+        assertFalse(state.contains(automationId))
+    }
 
     private fun addAutomation(triggers: List<Trigger>, script: String) {
         val automation = Automation(name = "test", triggers = triggers, script = script)

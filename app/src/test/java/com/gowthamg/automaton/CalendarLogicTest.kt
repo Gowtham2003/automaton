@@ -70,4 +70,19 @@ class CalendarLogicTest {
         assertEquals(t, calendarData(e, Permissions(granted = setOf(Permission.CALENDAR))).getLong("start"))
         assertEquals(0, calendarData(e, Permissions()).length())
     }
+
+    @Test fun aClockMovedAheadAndBackDoesNotRunAgain() {
+        val day = 24 * 60 * min
+        val e = event(1, t, t + 30 * min)
+        val ran = CalendarProgress(0, emptySet()).after(listOf(Due(e, t).key), t)
+        val ahead = ran.after(emptyList(), t + 2 * day)
+        val back = ahead.at(t + min)
+        assertEquals(emptyList<Long>(), due(starts, t + min, e, since = back.since, handled = back.handled))
+    }
+    @Test fun progressKeepsAMomentForADay() {
+        val kept = CalendarProgress(0, emptySet()).after(listOf("1:$t"), t + min)
+        assertEquals(setOf("1:$t"), kept.handled)
+        assertEquals(t + min, null.at(t + min).since)
+        assertEquals(t, CalendarProgress(t + min, emptySet()).at(t).since)
+    }
 }

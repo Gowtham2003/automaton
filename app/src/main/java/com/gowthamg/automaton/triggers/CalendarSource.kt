@@ -9,8 +9,11 @@ import android.provider.CalendarContract
 import androidx.core.content.edit
 import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.AutomationJson
+import com.gowthamg.automaton.CalendarProgress
 import com.gowthamg.automaton.LOAD_WAKE_MS
 import com.gowthamg.automaton.Trigger
+import com.gowthamg.automaton.after
+import com.gowthamg.automaton.at
 import com.gowthamg.automaton.calendarData
 import com.gowthamg.automaton.canReadCalendar
 import com.gowthamg.automaton.dueEvents
@@ -76,19 +79,20 @@ internal class CalendarSource(private val host: TriggerHost) : TriggerSource {
             val encoded = AutomationJson.encodeTriggers(automation.triggers)
             val saved = state.getString(automation.id, null)?.let(::JSONObject)
                 ?.takeIf { it.getString("triggers") == encoded }
-            // Also if the clock was set back
-            val since = minOf(saved?.getLong("since") ?: now, now)
-            val handled = saved?.getJSONArray("handled")
-                ?.let { array -> List(array.length()) { array.getString(it) } }.orEmpty().toSet()
+            val progress = saved?.let {
+                val handled = it.getJSONArray("handled")
+                CalendarProgress(it.getLong("since"), List(handled.length()) { i -> handled.getString(i) }.toSet())
+            }.at(now)
             val due = triggers.flatMap { trigger ->
-                dueEvents(trigger, events, since, handled, now).map { trigger to it }
+                dueEvents(trigger, events, progress.since, progress.handled, now).map { trigger to it }
             }.distinctBy { it.second.key }.sortedBy { it.second.moment }
-            // Saved before running, so that a crash can't run a moment again. A key ends in its time.
-            val kept = (handled + due.map { it.second.key }).filter { it.substringAfter(':').toLong() > now - DAY_MS }
+            // Saved before running, so that a crash can't run a moment again
+            val after = progress.after(due.map { it.second.key }, now)
             state.edit {
                 putString(
                     automation.id,
-                    JSONObject().put("triggers", encoded).put("since", since).put("handled", JSONArray(kept)).toString()
+                    JSONObject().put("triggers", encoded).put("since", after.since)
+                        .put("handled", JSONArray(after.handled)).toString()
                 )
             }
             due.forEach { (trigger, found) ->
@@ -101,7 +105,8 @@ internal class CalendarSource(private val host: TriggerHost) : TriggerSource {
     }
 
     private fun active(): List<Automation> {
-        host.automations.filter { !it.enabled && it.calendarTriggers.isNotEmpty() }.forEach(::forget)
+        // Also one whose calendar trigger was removed, or adding it back would take up where it left off
+        host.automations.filter { !it.enabled || it.calendarTriggers.isEmpty() }.forEach(::forget)
         return host.automations.filter { it.enabled && it.calendarTriggers.isNotEmpty() }
     }
 
