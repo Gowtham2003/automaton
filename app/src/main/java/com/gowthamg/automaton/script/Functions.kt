@@ -123,7 +123,7 @@ private val CALLS: List<Call<*>> = listOf(
         JSONObject().put("value", storage?.get(key))
     },
     call(
-        "storage.set", Gate.Free("Only the routine's own storage"), { anyText("key") to text("value") }
+        "storage.set", Gate.Free("Only the routine's own storage"), { anyText("key") to json("value") }
     ) { (key, value) ->
         storage?.set(key, value)
         JSONObject()

@@ -16,11 +16,11 @@ import org.json.JSONArray
 /** Android shows no more than this in a notification. */
 private const val MAX_BUTTONS = 3
 
-/** The labels a script passed to `ask`. */
+/** The labels a script passed to `atm.ask.choice`. */
 fun questionButtons(labels: JSONArray): List<String> {
     val buttons = List(labels.length()) { labels.optString(it).trim() }
-    require(buttons.size in 1..MAX_BUTTONS) { "ask() needs 1 to $MAX_BUTTONS buttons" }
-    require(buttons.none { it.isEmpty() }) { "ask() can't have an empty button" }
+    require(buttons.size in 1..MAX_BUTTONS) { "ask.choice() needs 1 to $MAX_BUTTONS buttons" }
+    require(buttons.none { it.isEmpty() }) { "ask.choice() can't have an empty button" }
     return buttons
 }
 
@@ -46,7 +46,7 @@ class Questions(private val context: Context) {
      * [maxMs]. Removes the notification if it is cancelled.
      */
     suspend fun ask(question: String, text: String, buttons: List<String>, maxMs: Long): String? =
-        post("ask", maxMs) { id ->
+        post("ask.choice", maxMs) { id ->
             notification(id, question, text, maxMs, buttons.mapIndexed { index, label ->
                 Notification.Action.Builder(null, label, answerIntent(id, index + 1, label))
             })
@@ -54,7 +54,7 @@ class Questions(private val context: Context) {
 
     /** Like [ask], but returns what the user typed as a reply. */
     suspend fun askText(question: String, text: String, maxMs: Long): String? =
-        post("askText", maxMs) { id ->
+        post("ask.text", maxMs) { id ->
             val reply = Notification.Action.Builder(null, "Reply", replyIntent(id))
                 .addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel("Reply").build())
             notification(id, question, text, maxMs, listOf(reply))

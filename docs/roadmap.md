@@ -19,27 +19,27 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - The one-routine widgets (2x1 and 1x1): a failed run, making the 2x1 wider, a long name, and one whose routine was turned off or deleted. Adding and running them works on Android 13 (MIUI 14).
 - The list widget: resizing, a restart of the phone, and a tap after Automaton was stopped on a phone where it isn't exempt from battery optimisation. The rest works on Android 13 (MIUI 14).
 - "Share to Automaton": the sheet in light theme, and refusing text that is too long. The rest works on Android 13 (MIUI 14).
-- `alarm()`, `openUrl()`, `openApp()`, `copyText()`, `setVolume()`, `torch()`, `speak()` and `showOnWidget()` on a real phone. They work on an Android 17 emulator. On Xiaomi, check opening apps from the background, which MIUI has its own permission for.
-- `alarm()`: vibration, and stopping it from a locked screen.
-- `setWallpaper()` on a real phone, particularly the lock screen on MIUI, which older versions are reported to leave unchanged without an error. It works on an emulator.
-- `setSoundMode()` and `setDoNotDisturb()` on a real phone, particularly MIUI, which has its own silent mode. They work on an Android 17 emulator.
-- `setVolume()` while Do Not Disturb is on.
+- `atm.alarm.ring()`, `atm.apps.openUrl()`, `atm.apps.open()`, `atm.clipboard.copy()`, `atm.sound.setVolume()`, `atm.device.setTorch()`, `atm.speech.say()` and `atm.widget.set()` on a real phone. They work on an Android 17 emulator. On Xiaomi, check opening apps from the background, which MIUI has its own permission for.
+- `atm.alarm.ring()`: vibration, and stopping it from a locked screen.
+- `atm.display.setWallpaper()` on a real phone, particularly the lock screen on MIUI, which older versions are reported to leave unchanged without an error. It works on an emulator.
+- `atm.sound.setMode()` and `atm.sound.setDoNotDisturb()` on a real phone, particularly MIUI, which has its own silent mode. They work on an Android 17 emulator.
+- `atm.sound.setVolume()` while Do Not Disturb is on.
 - Phone start trigger on a real phone, particularly MIUI, which may need its "Autostart" permission for Automaton. It works on an Android 17 emulator, where Quiet nights also caught up with a time missed while the phone was off.
 - The plugins Quiet nights, Urgent message alarm, Website check, Exchange rate, Quiet at work and Morning briefing on a real phone, the alarms of Battery alert, and Quiet at work with a chosen network. Their scripts work on an Android 17 emulator.
 - The plugins Reminder that insists, Clean link, Tally, Send to my server, Reading list, Countdown and Release watch on a real phone. Their scripts ran in the sandbox of an Android 17 emulator, but none was installed and started by its own triggers, widgets or the share sheet. Sending to a server on a home network.
 - The ideas Find my phone, Plug in before bed, In the car, Vibrate at work and Read shared text aloud, saved and fired by their triggers.
-- `ask()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Automaton was stopped work on an Android 17 emulator.
+- `atm.ask.choice()` on a real phone, on a locked screen, and with notifications turned off. Answering, dismissing, no answer with the screen off, and a tap after Automaton was stopped work on an Android 17 emulator.
 - Conditions on a real phone, and a Wi-Fi condition with a chosen network. Groups, battery, days, any Wi-Fi network and an alarm that restarts Automaton work on an Android 17 emulator.
 - Routines made from actions on a real phone. Making, trying, reordering, saving and running them, and the offer to undo them, work on an Android 17 emulator.
 - The Run JavaScript action on a real phone: writing code in its card with the keyboard open, dragging it, and its error after "Try".
 - Backup: restoring on another phone, saving to a cloud folder such as Drive, and entering a plugin's keys again after a restore. Saving to and restoring from Downloads work on an Android 17 emulator, including over routines that are already there.
-- Answering `ask()` from a locked phone, which should need an unlock on Android 12+. The buttons are marked for it, but nobody has tapped one on a locked screen.
+- Answering `atm.ask.choice()` from a locked phone, which should need an unlock on Android 12+. The buttons are marked for it, but nobody has tapped one on a locked screen.
 - Moving to a new phone with Android's own transfer, which should bring routines and what they stored, but no run history. An Android 17 emulator includes the right files.
 - Screen on, off and unlocked triggers on a real phone, particularly MIUI, and unlocked on a phone with no lock screen.
-- `askText()` on a real phone, and replying from a locked screen. Replying works on an Android 17 emulator.
+- `atm.ask.text()` on a real phone, and replying from a locked screen. Replying works on an Android 17 emulator.
 - The routine page's "ran N min late" line, and a skip shown above an earlier run.
-- `mediaControl()` and `getNowPlaying()` with real music apps on a real phone. They work with a test player on an Android 17 emulator.
-- `setBrightness()` on a real phone: check that 50% puts the slider near the middle, because makers use different scales.
+- `atm.media.play()` and its neighbours and `atm.media.nowPlaying()` with real music apps on a real phone. They work with a test player on an Android 17 emulator.
+- `atm.display.setBrightness()` on a real phone: check that 50% puts the slider near the middle, because makers use different scales.
 - Sunrise and sunset triggers over several days on a real phone, and "Use my location" there.
 - A release build with the updated dependencies on a real phone.
 - App icon shortcuts: one dragged to the home screen, after its routine is renamed, turned off ("… is turned off") or deleted. MIUI 14 doesn't let shortcuts be dragged out, so this needs another launcher. The rest works on Android 13 (MIUI 14).

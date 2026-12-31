@@ -213,7 +213,7 @@ internal val FUNCTIONS = listOf(
         "Sends a web request. Returns status, ok (true for 200 to 299), headers (names in lower case), text and " +
             "json(), which reads the text as JSON. An answer of 400 or more is an error with status and response, " +
             "unless throwOnError is false.\n" +
-            "The options are method, headers, body, json (sent as JSON), redirect, throwOnError and attempts " +
+            "The options are method (request only), headers, body, json (sent as JSON), redirect, throwOnError and attempts " +
             "(up to 5, 10 seconds apart, only while nothing answers), and can be left out."
     ),
     HelpEntry("await atm.storage.get(key, fallback)", "Returns the saved value, or the fallback, which is null if you leave it out."),

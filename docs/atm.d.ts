@@ -145,7 +145,8 @@ declare namespace atm {
         function post(url: string, options?: Options): Promise<Response>;
     }
     namespace storage {
-        function get<T = any>(key: string, fallback?: T): Promise<T | null>;
+        /** The saved value, else the fallback, else null. */
+        function get(key: string, fallback?: unknown): Promise<any>;
         function set(key: string, value: unknown): Promise<void>;
         // "delete" is a reserved word, so it is declared under another name
         function remove(key: string): Promise<void>;

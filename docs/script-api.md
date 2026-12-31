@@ -138,7 +138,7 @@ A response has `status`, `ok` (200 to 299), `headers` (names in lower case), `te
 
 | Option | |
 |---|---|
-| `method` | For `request` only, `GET` if left out |
+| `method` | For `request` only, `GET` if left out. `get` and `post` refuse it |
 | `headers` | An object of names and values |
 | `body` | Text, or an object sent as JSON text |
 | `json` | A value to send as JSON, with its `Content-Type`. Not together with `body` |

@@ -45,7 +45,7 @@ All the JavaScript that a **Run** executes. The user writes it, a **Plugin** bri
 _Avoid_: Code (except in the app, where "Write code" is the alternative to choosing **Actions**)
 
 **Script function**:
-Something a **Script** can call to reach outside itself, such as `notify`.
+Something a **Script** can call to reach outside itself, such as `atm.notify.show`.
 _Avoid_: Method, API call, command
 
 **Permission**:

@@ -383,7 +383,7 @@ private fun DetailRow(label: String, value: String) {
 /** Alarms always arrive a moment late, which isn't worth mentioning. */
 internal const val NOTABLE_DELAY_MS = 60_000L
 
-/** In words, what the script gets as `context.event`. */
+/** In words, what the script gets as `atm.context.trigger.label`. */
 internal fun startedBy(event: String, isDaily: Boolean): String = when (event) {
     Trigger.Manual.displayName -> "You"
     Trigger.Share.displayName -> "Something you shared"

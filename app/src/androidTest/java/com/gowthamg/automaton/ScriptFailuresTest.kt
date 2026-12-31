@@ -237,6 +237,25 @@ class ScriptFailuresTest {
         assertTrue(never.size.toString(), never.count { it.isError } in 1..101)
     }
 
+    @Test
+    fun getAndPostRefuseAMethod() {
+        listOf("get", "post").forEach { verb ->
+            val line = run("await atm.http.$verb('https://example.invalid', { method: 'PUT' });").single()
+            assertTrue(line.text, line.isError && "Unknown option" in line.text && "method" in line.text)
+        }
+    }
+
+    @Test
+    fun aValueThatCannotBeSavedIsAnErrorThatCanBeCaught() {
+        val output = run(
+            "const loop = {}; loop.self = loop; " +
+                "for (const value of [loop, undefined, 1n, () => 1]) " +
+                "await atm.storage.set('k', value).catch(e => console.log(e.message));"
+        )
+        val refused = "\"value\" must be something JSON can hold"
+        assertEquals(List(4) { refused }, output.map { it.text }.filterNot { it.startsWith("Warning") })
+    }
+
     private val warning = "Warning: sound.setVolume failed: "
 
     @Test

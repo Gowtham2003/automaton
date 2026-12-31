@@ -81,6 +81,21 @@ internal val PREAMBLE_PREFIX = """
         return __track(id, promise);
     }
 
+    // For get and post, which have their method in their name. A "method" option is refused like any unknown one.
+    function __verb(method, options) {
+        const given = __options(options);
+        return 'method' in given ? { "method (only for atm.http.request)": true } : { ...given, method };
+    }
+
+    // What JSON can't hold becomes undefined, which the app refuses
+    function __json(value) {
+        try {
+            return JSON.stringify(value);
+        } catch (e) {
+            return undefined;
+        }
+    }
+
     function __response(r) {
         return {
             status: r.status, ok: r.ok, headers: r.headers, text: r.body, json: () => JSON.parse(r.body)
@@ -161,9 +176,9 @@ internal val PREAMBLE_PREFIX = """
         http: Object.freeze({
             request: (url, options) => __call('http.request', { url, opts: __options(options) }, __response),
             get: (url, options) =>
-                __call('http.request', { url, opts: { ...__options(options), method: 'GET' } }, __response),
+                __call('http.request', { url, opts: __verb('GET', options) }, __response),
             post: (url, options) =>
-                __call('http.request', { url, opts: { ...__options(options), method: 'POST' } }, __response)
+                __call('http.request', { url, opts: __verb('POST', options) }, __response)
         }),
         storage: Object.freeze({
             get: (key, fallback = null) => __call('storage.get', { key }, (r) => {
@@ -174,8 +189,7 @@ internal val PREAMBLE_PREFIX = """
                     return r.value;
                 }
             }),
-            // What JSON can't hold becomes undefined, which the app refuses
-            set: (key, value) => __call('storage.set', { key, value: JSON.stringify(value) }),
+            set: (key, value) => __call('storage.set', { key, value: __json(value) }),
             delete: (key) => __call('storage.delete', { key })
         }),
         time: Object.freeze({

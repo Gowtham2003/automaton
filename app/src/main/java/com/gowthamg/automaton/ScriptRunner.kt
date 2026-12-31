@@ -262,7 +262,7 @@ internal class ScriptRunner(
         /** The longest a script may run. */
         const val TIMEOUT_MS = 5 * 60_000L
         private const val SYNTAX_TIMEOUT_MS = 5_000L
-        /** Far more than a script needs, such as for the largest response fetch() accepts. */
+        /** Far more than a script needs, such as for the largest response atm.http accepts. */
         private const val MAX_HEAP_MB = 128
         private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer
     }

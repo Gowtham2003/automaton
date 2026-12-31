@@ -23,6 +23,9 @@ class Args(private val json: JSONObject) {
     fun textUpTo(key: String, max: Int): String =
         text(key).also { if (it.length > max) refuse(key, "can be at most ${"%,d".format(Locale.US, max)} characters") }
 
+    /** A value as the preamble wrote it in JSON, which it leaves out if JSON can't hold it. */
+    fun json(key: String): String = value(key) as? String ?: refuse(key, "must be something JSON can hold")
+
     /** Whatever is there, as text, so JSON null is "null". */
     fun anyText(key: String): String = value(key)?.toString() ?: refuse(key, "is missing")
 

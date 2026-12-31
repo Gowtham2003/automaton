@@ -108,7 +108,7 @@ private suspend fun <T> cancellable(
 
 /**
  * Writes what [url] answers with to [file], for `setWallpaper`. Redirects are followed and checked against
- * [permissions] like those of `fetch`. Throws unless the answer is a success of at most [maxBytes].
+ * [permissions] like those of `atm.http`. Throws unless the answer is a success of at most [maxBytes].
  */
 internal suspend fun downloadImage(
     url: String,
@@ -133,7 +133,7 @@ internal suspend fun downloadImage(
 }
 
 /**
- * The script API's `fetch`. Follows redirects itself so that every hop is checked against
+ * A request of `atm.http`. Follows redirects itself so that every hop is checked against
  * [permissions]; null permissions allow any host. With the option `redirect: 'manual'` it returns
  * the redirect itself instead.
  */
