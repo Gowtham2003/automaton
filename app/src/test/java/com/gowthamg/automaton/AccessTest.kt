@@ -95,4 +95,10 @@ class AccessTest {
             setupReason(listOf(one, one))
         )
     }
+
+    @Test fun routinesYouStartYourselfNeedNoBackgroundRunning() {
+        val missing = setOf(Access.BACKGROUND)
+        assertNull(listOf(routine(Trigger.Manual), routine(Trigger.Share)).neededAccess(missing))
+        assertEquals(Access.BACKGROUND, listOf(routine(Trigger.Manual, Trigger.PhoneStart)).neededAccess(missing))
+    }
 }

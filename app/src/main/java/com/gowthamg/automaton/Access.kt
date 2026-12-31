@@ -30,7 +30,7 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
     val enabled = filter { it.enabled }
     return when {
         enabled.isEmpty() -> null
-        Access.BACKGROUND in missing -> Access.BACKGROUND
+        Access.BACKGROUND in missing && enabled.any { it.runsOnItsOwn } -> Access.BACKGROUND
         Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames } -> Access.WIFI_NAMES
         Access.BLUETOOTH in missing && enabled.any { a -> a.triggers.any { it is Trigger.Bluetooth } } -> Access.BLUETOOTH
         Access.CALENDAR in missing && enabled.any { it.usesCalendar } ->
@@ -55,8 +55,11 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
  */
 fun List<Automation>.awaitingSetup(missing: Set<Access>): List<Automation> {
     if (Access.BACKGROUND !in missing && Access.NOTIFICATIONS !in missing) return emptyList()
-    return filter { it.enabled && it.triggers.any { t -> t !is Trigger.Manual && t !is Trigger.Share } }
+    return filter { it.enabled && it.runsOnItsOwn }
 }
+
+/** Has a trigger other than the user starting it, so Android must not stop Automaton. */
+private val Automation.runsOnItsOwn get() = triggers.any { it !is Trigger.Manual && it !is Trigger.Share }
 
 /** A restricted script without the permission can't, whatever it contains. */
 private val Automation.readsNowPlaying
