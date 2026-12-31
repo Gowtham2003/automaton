@@ -3,13 +3,15 @@ package com.gowthamg.automaton
 import com.gowthamg.automaton.ui.setupReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class AccessTest {
     private val all = Access.entries.toSet()
     private val network = Automation(name = "Log", triggers = listOf(Trigger.NetworkChange), script = "console.log(1)")
     private val daily = network.copy(triggers = listOf(Trigger.DailyTime(7, 0)))
-    private val notifying = network.copy(script = "notify('a', 'b')")
+    private val notifying = network.copy(script = "atm.notify.show('a')")
 
     @Test fun nothingIsNeededWhileEverythingIsOff() {
         assertNull(emptyList<Automation>().neededAccess(all))
@@ -49,7 +51,7 @@ class AccessTest {
 
     @Test fun notificationAccessIsNeededByScriptsThatReadWhatIsPlaying() {
         val missing = setOf(Access.READ_NOTIFICATIONS)
-        val script = network.copy(script = "await getNowPlaying()")
+        val script = network.copy(script = "await atm.media.nowPlaying()")
         assertEquals(Access.READ_NOTIFICATIONS, listOf(script).neededAccess(missing))
         assertNull(listOf(script.copy(permissions = Permissions())).neededAccess(missing))
         assertNull(listOf(script.copy(enabled = false)).neededAccess(missing))
@@ -57,9 +59,9 @@ class AccessTest {
 
     @Test fun doNotDisturbIsOnlyNeededByScriptsThatSilenceThePhone() {
         val missing = setOf(Access.DO_NOT_DISTURB)
-        assertEquals(Access.DO_NOT_DISTURB, listOf(network.copy(script = "setSoundMode('silent')")).neededAccess(missing))
-        assertEquals(Access.DO_NOT_DISTURB, listOf(network.copy(script = "setDoNotDisturb(true)")).neededAccess(missing))
-        assertNull(listOf(network.copy(script = "setVolume(0); alarm('a')")).neededAccess(missing))
+        assertEquals(Access.DO_NOT_DISTURB, listOf(network.copy(script = "atm.sound.setMode('silent')")).neededAccess(missing))
+        assertEquals(Access.DO_NOT_DISTURB, listOf(network.copy(script = "atm.sound.setDoNotDisturb(true)")).neededAccess(missing))
+        assertNull(listOf(network.copy(script = "atm.sound.setVolume(0); atm.alarm.ring('a')")).neededAccess(missing))
     }
 
     @Test fun notificationsAreOnlyNeededByAutomationsThatShowThem() {
@@ -100,5 +102,11 @@ class AccessTest {
         val missing = setOf(Access.BACKGROUND)
         assertNull(listOf(routine(Trigger.Manual), routine(Trigger.Share)).neededAccess(missing))
         assertEquals(Access.BACKGROUND, listOf(routine(Trigger.Manual, Trigger.PhoneStart)).neededAccess(missing))
+    }
+
+    @Test
+    fun `calls are found through a destructured area, and only there`() {
+        assertTrue("const { sound } = atm; sound.setMode('silent')".calls("sound.setMode"))
+        assertFalse("soundXsetMode(1)".calls("sound.setMode"))
     }
 }

@@ -31,7 +31,6 @@ class DispatcherTest {
     }
 
     private inner class Echo : Call<String>("echo", Gate.Needs(Permission.NOTIFY)) {
-        override val failsRun = true
         override fun read(args: Args): String { reads++; return args.text("text") }
         override suspend fun answer(run: RunContext, args: String) = JSONObject().put("said", args)
     }
@@ -39,7 +38,7 @@ class DispatcherTest {
     private val dispatcher = Dispatcher(listOf(
         Say("say", Gate.Needs(Permission.NOTIFY)),
         Say("free", Gate.Free("harmless")),
-        Say("fetch", Gate.ByAddress),
+        Say("http.request", Gate.ByAddress),
         Say("own", Gate.OwnScriptsOnly),
         Echo()
     ))
@@ -73,14 +72,14 @@ class DispatcherTest {
         val run = run(Permissions(granted = setOf(Permission.NOTIFY)))
         dispatcher.command(run, "say", args())
         dispatcher.command(run, "free", args())
-        dispatcher.command(run, "fetch", args())
+        dispatcher.command(run, "http.request", args())
         assertEquals(listOf("hi", "hi", "hi"), performed)
         assertEquals("hi", runBlocking { dispatcher.call(run, "echo", args()) }.getString("said"))
     }
 
     @Test fun unrestrictedScriptsPassEveryGate() {
         val run = run(null)
-        listOf("say", "free", "fetch", "own").forEach { dispatcher.command(run, it, args()) }
+        listOf("say", "free", "http.request", "own").forEach { dispatcher.command(run, it, args()) }
         assertEquals(4, performed.size)
         assertEquals("hi", runBlocking { dispatcher.call(run, "echo", args()) }.getString("said"))
     }
@@ -111,10 +110,10 @@ class DispatcherTest {
         assertEquals(emptyList<String>(), performed)
     }
 
-    @Test fun onlyCallsCanFailTheRunOnTheirOwn() {
-        assertTrue(dispatcher.failsRun("echo"))
-        assertFalse(dispatcher.failsRun("say"))
-        assertFalse(dispatcher.failsRun("nope"))
+    @Test fun tellsCommandsFromCalls() {
+        assertTrue(dispatcher.isCommand("say"))
+        assertFalse(dispatcher.isCommand("echo"))
+        assertFalse(dispatcher.isCommand("nope"))
     }
 
     @Test fun twoFunctionsCantShareAName() {

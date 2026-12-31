@@ -146,47 +146,47 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | Key | Value | Allows |
 |---|---|---|
 | `network` | list of hosts, or `"setting:<key>"` | `fetch` and `setWallpaper` downloads from those hosts |
-| `notify` | `true` | `notify()`, `ask()` and `askText()` |
-| `deviceInfo` | `true` | `getDeviceInfo()` |
-| `sound` | `true` | `alarm()`, `speak()`, `mediaControl()`, `setVolume()`, `setSoundMode()` and `setDoNotDisturb()` |
-| `open` | `true` | `openUrl()` and `openApp()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
-| `clipboard` | `true` | `copyText()` |
-| `display` | `true` | `setBrightness()` and `setScreenTimeout()`. The user also has to let Automaton modify system settings |
-| `wallpaper` | `true` | `setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
+| `notify` | `true` | `notify.show()`, `ask.choice()` and `ask.text()` |
+| `deviceInfo` | `true` | `device.info()` |
+| `sound` | `true` | `alarm.ring()`, `speech.say()`, `media.play()`, `media.pause()`, `media.next()`, `media.previous()`, `sound.setVolume()`, `sound.setMode()` and `sound.setDoNotDisturb()` |
+| `open` | `true` | `apps.openUrl()` and `apps.open()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
+| `clipboard` | `true` | `clipboard.copy()` |
+| `display` | `true` | `display.setBrightness()` and `display.setTimeout()`. The user also has to let Automaton modify system settings |
+| `wallpaper` | `true` | `display.setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
 | `readNotifications` | `true` | What the notification that started the script says, in `context.data`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, `context.data` is empty |
 | `readCalendar` | `true` | Calendar conditions, and the event that started the script, in `context.data`. Always shown as a warning. A package with the calendar trigger or condition must declare it. If the user adds a calendar trigger to a plugin without this, `context.data` is empty |
-| `nowPlaying` | `true` | `getNowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
+| `nowPlaying` | `true` | `media.nowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
 
-`toast`, `vibrate`, `torch`, `showOnWidget`, `sleep` and `storage` need no permission.
+`notify.toast`, `device.vibrate`, `device.setTorch`, `widget.set`, `time.sleep` and `storage` need no permission. These names, like those in the table, follow `atm.`.
 
 - Hosts match exactly, on any port. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
 - Hosts are `https` only. `"http://192.168.1.5"` also allows plain `http`, which others on the network can read, and is shown as a warning.
 - A wildcard under an ending that anyone can register under, such as `*.com` or `*.co.uk`, is shown as a warning.
 - `"setting:server"` allows only the host of the address the user enters in the `url` setting `server`. Use it for a user's own server, such as Home Assistant. Plain `http` works if the user's address starts with `http://`, with a warning next to the field.
-- Every redirect is checked against the list too. `fetch(url, { redirect: 'manual' })` returns the redirect (status 301, for example) instead of following it.
+- Every redirect is checked against the list too. `atm.http.request(url, { redirect: 'manual' })` returns the redirect (status 301, for example) instead of following it.
 - Calling something that wasn't declared fails with an error naming the missing permission, and marks the run as failed.
 - `fetch` can't set the `Host` header or use URLs containing a user name or backslash.
 - Permissions are enforced in the Kotlin bridge, which is the only way out of the sandbox.
 
 Routines written in the app are not restricted. An installed plugin's script can't be edited in place, because an update would overwrite the changes. "Duplicate and edit" makes a separate copy that no longer updates and stays restricted.
 
-No permission allows `runRoutine()`: an imported script that calls it fails, since the other routine may not be restricted.
+No permission allows `atm.routine.run()`: an imported script that calls it fails, since the other routine may not be restricted.
 
 ### Limits
 
 These apply to every script, including ones written in the app. Using a function more often than one run may, or passing an address or text to copy that is too long, fails the run; the script itself goes on.
 
-- `notify()`: 20 a run.
-- `ask()` and `askText()`: 20 a run between them.
-- `alarm()`: 3 a run.
-- `openUrl()` and `openApp()`: 3 a run between them.
-- `runRoutine()`: 10 a run.
-- `setWallpaper()`: 3 a run, each image at most 20 MB.
-- `toast()`: 50 a run, each cut to 500 characters.
-- `fetch()`: 500 a run, 6 at once. The others wait their turn.
-- The texts of `notify()`, `alarm()`, `ask()` and `askText()` are cut to 5,000 characters.
-- `vibrate()` is cut to 10 seconds.
-- The address for `openUrl()` and the text for `copyText()` can be up to 100,000 characters.
+- `atm.notify.show()`: 20 a run.
+- `atm.ask.choice()` and `atm.ask.text()`: 20 a run between them.
+- `atm.alarm.ring()`: 3 a run.
+- `atm.apps.openUrl()` and `atm.apps.open()`: 3 a run between them.
+- `atm.routine.run()`: 10 a run.
+- `atm.display.setWallpaper()`: 3 a run, each image at most 20 MB.
+- `atm.notify.toast()`: 50 a run, each cut to 500 characters.
+- `atm.http.request()`: 500 a run, 6 at once. The others wait their turn.
+- The texts of `atm.notify.show()`, `atm.alarm.ring()`, `atm.ask.choice()` and `atm.ask.text()` are cut to 5,000 characters.
+- `atm.device.vibrate()` is cut to 10 seconds.
+- The address for `atm.apps.openUrl()` and the text for `atm.clipboard.copy()` can be up to 100,000 characters.
 - A function's arguments can be about 10 million characters in all.
 
 ## Settings

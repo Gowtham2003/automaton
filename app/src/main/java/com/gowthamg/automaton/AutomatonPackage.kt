@@ -93,7 +93,7 @@ class AutomatonPackage(
          * values, Wi-Fi names, Bluetooth devices and the words to look for in notifications. Throws [InvalidPackageException] if it couldn't be installed again.
          */
         fun write(automation: Automation, info: PluginInfo, permissions: Permissions): ByteArray {
-            if (automation.script.calls("runRoutine")) {
+            if (automation.script.calls("routine.run")) {
                 throw InvalidPackageException("This routine runs another routine, which plugins can't do. Remove that to export it.")
             }
             val manifest = JSONObject()

@@ -19,8 +19,8 @@ class ScriptConversionsTest {
     @Test
     fun storageKeysAreConverted() {
         val output = run(
-            "await storage.set(1,'a'); await storage.set(null,'b'); " +
-                "console.log(await storage.get(1), await storage.get(null))"
+            "await atm.storage.set(1,'a'); await atm.storage.set(null,'b'); " +
+                "console.log(await atm.storage.get(1), await atm.storage.get(null))"
         )
         assertEquals(listOf("a b"), output)
     }
@@ -28,32 +28,31 @@ class ScriptConversionsTest {
     @Test
     fun textArgumentsAreConverted() {
         val details = mutableListOf<String>()
-        run("toast(); toast(5); notify('x')", details)
-        assertEquals(listOf("toast:undefined", "toast:5", "notify:x|undefined"), details)
+        run("atm.notify.toast(5); atm.notify.show(true)", details)
+        assertEquals(listOf("toast:5", "notify:true|"), details)
+    }
+
+    @Test
+    fun aMissingMainValueIsAnError() {
+        val lines = runBridgeScript("atm.notify.toast(); await atm.time.sleep().catch(() => {});")
+        assertEquals(
+            listOf(JsBridge.OutputLine("\"text\" must be text", true)),
+            lines.filter { it.isError }
+        )
+    }
+
+    @Test
+    fun optionsThatAreNotAnObjectAreRefused() {
+        val lines = runBridgeScript("atm.sound.setVolume(50, 'ring');")
+        assertEquals(listOf(true), lines.map { it.isError })
     }
 
     @Test
     fun looseNumbersAreAccepted() {
         val output = run(
-            "console.log((await sleep('10')).error, (await sleep(1.5)).error); " +
-                "vibrate(); vibrate(0); vibrate('50'); setVolume(33.7); setVolume('50')"
+            "await atm.time.sleep('10'); await atm.time.sleep(1.5); atm.device.vibrate(); " +
+                "atm.device.vibrate(0); atm.device.vibrate('50'); atm.sound.setVolume(33.7); atm.sound.setVolume('50')"
         )
-        assertEquals(listOf("undefined undefined"), output)
-    }
-
-    @Test
-    fun sleepWithoutATimeDoesNotFailTheRun() {
-        val output = run("await sleep(); await sleep(NaN); console.log('ok')")
-        assertEquals(listOf("ok"), output)
-    }
-
-    @Test
-    fun fetchTakesAnObjectBodyAndExtraOptions() {
-        val output = run(
-            "const r = await fetch('https://example.invalid', " +
-                "{method:'POST', body:{a:1}, headers:{n:1}, timeout:5}); " +
-                "console.log(r.error.includes('example.invalid'))"
-        )
-        assertEquals(listOf("true"), output)
+        assertEquals(listOf("(no output)"), output)
     }
 }

@@ -1,6 +1,7 @@
 package com.gowthamg.automaton.script
 
 import com.gowthamg.automaton.Access
+import com.gowthamg.automaton.MediaCommand
 import com.gowthamg.automaton.Permission
 import com.gowthamg.automaton.WallpaperScreen
 import com.gowthamg.automaton.cancellableFetch
@@ -14,7 +15,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
-// Every function scripts can use. Each wrapper in ScriptRunner's preamble has its definition here,
+// Every function scripts can use, by its name after "atm.". Each wrapper in Preamble.kt has its definition here,
 // which must read every argument the wrapper sends.
 
 private val NOTIFY = Gate.Needs(Permission.NOTIFY)
@@ -43,84 +44,85 @@ private const val MAX_VIBRATION_MS = 10_000L
 private fun Args.cut(key: String) = text(key).cutTo(MAX_TEXT)
 
 private val COMMANDS: List<Command<*>> = listOf(
-    command("toast", Gate.Free("A passing message on screen"), { text("msg").cutTo(MAX_TOAST) }, limit = TOASTS) {
+    command("notify.toast", Gate.Free("A passing message on screen"), { text("text").cutTo(MAX_TOAST) }, limit = TOASTS) {
         phone.toast(it)
     },
-    command("vibrate", Gate.Free("Easy to notice, and over by itself"), { minOf(long("ms"), MAX_VIBRATION_MS) }) {
-        phone.vibrate(it)
+    command("device.vibrate", Gate.Free("Easy to notice, and over by itself"), { minOf(long("ms"), MAX_VIBRATION_MS) }) {
+        if (it != 0L) phone.vibrate(it)
     },
-    command("torch", Gate.Free("Easy to notice and to turn off"), { flag("on") }) { phone.torch(it) },
-    command("showOnWidget", Gate.Free("Only the routine's own widget"), { text("text") }) {
+    command("device.setTorch", Gate.Free("Easy to notice and to turn off"), { flag("on") }) { phone.torch(it) },
+    command("widget.set", Gate.Free("Only the routine's own widget"), { text("text") }) {
         if (!phone.showOnWidget(it)) output("On the widget: $it")
     },
-    command("notify", NOTIFY, { cut("title") to cut("body") }, limit = NOTIFICATIONS) { (title, body) ->
+    command("notify.show", NOTIFY, { cut("title") to cut("text") }, limit = NOTIFICATIONS) { (title, body) ->
         phone.notify(title, body)
     },
-    command("alarm", SOUND, { cut("title") to cut("body") }, limit = ALARMS) { (title, body) ->
+    command("alarm.ring", SOUND, { cut("title") to cut("text") }, limit = ALARMS) { (title, body) ->
         phone.alarm(title, body)
     },
-    command("mediaControl", SOUND, { text("action") }) { phone.mediaControl(it) },
     // -1, which is refused, if the script passed something that isn't a number
-    command("setVolume", SOUND, { intOr("percent", -1) to text("stream") }) { (percent, stream) ->
+    command("sound.setVolume", SOUND, { intOr("percent", -1) to text("stream") }) { (percent, stream) ->
         phone.setVolume(percent, stream)
     },
-    command("setSoundMode", SOUND, { text("mode") }, Access.DO_NOT_DISTURB) { phone.setSoundMode(it) },
-    command("setDoNotDisturb", SOUND, { flag("on") }, Access.DO_NOT_DISTURB) { phone.setDoNotDisturb(it) },
+    command("sound.setMode", SOUND, { text("mode") }, Access.DO_NOT_DISTURB) { phone.setSoundMode(it) },
+    command("sound.setDoNotDisturb", SOUND, { flag("on") }, Access.DO_NOT_DISTURB) { phone.setDoNotDisturb(it) },
     // These two check the value themselves
-    command("setBrightness", DISPLAY, { value("value") }, Access.SYSTEM_SETTINGS) { phone.setBrightness(it) },
-    command("setScreenTimeout", DISPLAY, { value("seconds") }, Access.SYSTEM_SETTINGS) { phone.setScreenTimeout(it) },
-    command("copyText", Gate.Needs(Permission.CLIPBOARD), { textUpTo("text", MAX_WHOLE) }) { phone.copyText(it) },
-    command("openUrl", OPEN, { textUpTo("url", MAX_WHOLE) }, limit = OPENS) { phone.openUrl(it, scope) },
-    command("openApp", OPEN, { text("app") }, limit = OPENS) { phone.openApp(it, scope) },
+    command("display.setBrightness", DISPLAY, { value("percent") }, Access.SYSTEM_SETTINGS) { phone.setBrightness(it) },
+    command("display.setTimeout", DISPLAY, { value("seconds") }, Access.SYSTEM_SETTINGS) { phone.setScreenTimeout(it) },
+    command("clipboard.copy", Gate.Needs(Permission.CLIPBOARD), { textUpTo("text", MAX_WHOLE) }) { phone.copyText(it) },
+    command("apps.openUrl", OPEN, { textUpTo("url", MAX_WHOLE) }, limit = OPENS) { phone.openUrl(it, scope) },
+    command("apps.open", OPEN, { text("name") }, limit = OPENS) { phone.openApp(it, scope) },
     // No permission allows this: the other routine may not be restricted
-    command("runRoutine", Gate.OwnScriptsOnly, { text("routine") }, limit = ROUTINE_RUNS) { phone.runRoutine(it) }
-)
+    command("routine.run", Gate.OwnScriptsOnly, { text("routine") }, limit = ROUTINE_RUNS) { phone.runRoutine(it) }
+) + MediaCommand.entries.map { media ->
+    val action = media.name.lowercase()
+    command("media.$action", SOUND, {}) { phone.mediaControl(action) }
+}
 
 private val CALLS: List<Call<*>> = listOf(
-    call("fetch", Gate.ByAddress, { anyText("url") to objectOrNull("opts") }, limit = FETCHES) { (url, opts) ->
+    call("http.request", Gate.ByAddress, { anyText("url") to objectOrNull("opts") }, limit = FETCHES) { (url, opts) ->
         // The time a request may take starts when it does
         fetches.withPermit { cancellableFetch(url, opts, permissions, onAnswer = phone::logRequest) }
     },
-    call("getDeviceInfo", Gate.Needs(Permission.DEVICE_INFO), {}) { phone.deviceInfo() },
-    call("sleep", Gate.Free("Only waits"), { long("ms") }) { ms ->
+    call("device.info", Gate.Needs(Permission.DEVICE_INFO), {}) { phone.deviceInfo() },
+    call("time.sleep", Gate.Free("Only waits"), { long("ms") }) { ms ->
         // Nothing is left to wait for once the script has ended, such as after losing a Promise.race
         if (withTimeoutOrNull(ms) { ended.await() } != null) throw CancellationException()
         JSONObject()
     },
-    call("speak", SOUND, { text("text") }, failsRun = true) {
+    call("speech.say", SOUND, { text("text") }) {
         phone.speak(it)
         JSONObject()
     },
-    call("ask", NOTIFY, {
+    call("ask.choice", NOTIFY, {
         val buttons = questionButtons(array("buttons")).map { it.cutTo(MAX_TEXT) }
         Triple(cut("question"), cut("text"), buttons)
-    }, failsRun = true, limit = QUESTIONS) { (question, text, buttons) ->
+    }, limit = QUESTIONS) { (question, text, buttons) ->
         answer(untilEnded { phone.ask(question, text, buttons) })
     },
     call(
-        "askText", NOTIFY, { cut("question") to cut("text") }, failsRun = true, limit = QUESTIONS
+        "ask.text", NOTIFY, { cut("question") to cut("text") }, limit = QUESTIONS
     ) { (question, text) ->
         answer(untilEnded { phone.askText(question, text) })
     },
     call(
-        "setWallpaper", WALLPAPER, { textUpTo("url", MAX_WHOLE) to wallpaperScreen(text("screen")) },
-        failsRun = true, limit = WALLPAPERS
+        "display.setWallpaper", WALLPAPER, { textUpTo("url", MAX_WHOLE) to wallpaperScreen(text("screen")) },
+        limit = WALLPAPERS
     ) { (url, screen) ->
         // Each address the picture comes from is checked like one for fetch
         phone.setWallpaper(url, screen, permissions)
         JSONObject()
     },
     call(
-        "getNowPlaying", Gate.Needs(Permission.NOW_PLAYING), {}, failsRun = true, access = Access.READ_NOTIFICATIONS
+        "media.nowPlaying", Gate.Needs(Permission.NOW_PLAYING), {}, access = Access.READ_NOTIFICATIONS
     ) {
         JSONObject().put("nowPlaying", phone.nowPlaying() ?: JSONObject.NULL)
     },
-    call("storageGet", Gate.Free("Only the routine's own storage"), { anyText("key") }) { key ->
+    call("storage.get", Gate.Free("Only the routine's own storage"), { anyText("key") }) { key ->
         JSONObject().put("value", storage?.get(key))
     },
     call(
-        "storageSet", Gate.Free("Only the routine's own storage"), { anyText("key") to text("value") },
-        failsRun = true
+        "storage.set", Gate.Free("Only the routine's own storage"), { anyText("key") to text("value") }
     ) { (key, value) ->
         storage?.set(key, value)
         JSONObject()
@@ -149,19 +151,17 @@ private fun <A> call(
     name: String,
     gate: Gate,
     read: Args.() -> A,
-    failsRun: Boolean = false,
     access: Access? = null,
     limit: Limit? = null,
     answer: suspend RunContext.(A) -> JSONObject
 ): Call<A> = object : Call<A>(name, gate, access, limit) {
-    override val failsRun = failsRun
     override fun read(args: Args) = args.read()
     override suspend fun answer(run: RunContext, args: A) = run.answer(args)
 }
 
 private fun wallpaperScreen(name: String) =
     requireNotNull(WallpaperScreen.entries.firstOrNull { it.name.lowercase() == name }) {
-        "setWallpaper() takes \"home\", \"lock\" or \"both\""
+        "display.setWallpaper() takes \"home\", \"lock\" or \"both\""
     }
 
 private fun answer(text: String?) = JSONObject().put("answer", text ?: JSONObject.NULL)

@@ -176,63 +176,63 @@ internal class HelpEntry(val code: String, val description: String)
 internal val FUNCTIONS = listOf(
     HelpEntry("console.log(text)", "Adds a line to the output, of which about 10,000 characters are kept. Use JSON.stringify(value) to print an object."),
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
-    HelpEntry("toast(text)", "Shows a short message on screen if you started the script or Automaton is open. Otherwise it only appears in Automaton's own notification. Up to 50 a run, each cut to 500 characters."),
-    HelpEntry("notify(title, text)", "Shows a notification. Up to 20 a run, with each text cut to 5,000 characters."),
+    HelpEntry("atm.notify.toast(text)", "Shows a short message on screen if you started the script or Automaton is open. Otherwise it only appears in Automaton's own notification. Up to 50 a run, each cut to 500 characters."),
+    HelpEntry("atm.notify.show(title, text)", "Shows a notification. Up to 20 a run, with each text cut to 5,000 characters."),
     HelpEntry(
-        "await ask(question, buttons, text)",
+        "await atm.ask.choice(question, buttons, text)",
         "Asks you in a notification and returns the button you tapped, such as \"Yes\". " +
             "Returns null if you dismiss it, or just before the script's 5 minutes are over.\n" +
-            "The buttons are [\"Yes\", \"No\"] if you leave them out, and there can be up to 3. The text below the question is optional. Up to 20 questions a run, counting askText(), with each text cut to 5,000 characters."
+            "The buttons are [\"Yes\", \"No\"] if you leave them out, and there can be up to 3. The text below the question is optional. Up to 20 questions a run, counting atm.ask.text(), with each text cut to 5,000 characters."
     ),
     HelpEntry(
-        "await askText(question, text)",
+        "await atm.ask.text(question, text)",
         "Asks you in a notification and returns what you type as a reply, up to 1,000 characters. " +
             "Returns null if you send nothing or dismiss it, or just before the script's 5 minutes are over. " +
             "On Android 12 and newer, replying needs the phone unlocked. The text below the question is optional. " +
-            "Up to 20 questions a run, counting ask(), with each text cut to 5,000 characters."
+            "Up to 20 questions a run, counting atm.ask.choice(), with each text cut to 5,000 characters."
     ),
-    HelpEntry("alarm(title, text)", "Rings the phone's alarm sound, even in silent mode, until you tap Stop in its notification or 5 minutes pass. If Automaton can't show notifications, it stops after 20 seconds. Up to 3 a run, with each text cut to 5,000 characters."),
-    HelpEntry("showOnWidget(text)", "Shows a short text on this routine's widgets instead of its last run, until the script changes it. An empty text removes it."),
-    HelpEntry("openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Automaton then shows a notification to tap. openUrl and openApp work 3 times a run between them, and an address can be up to 100,000 characters."),
-    HelpEntry("openApp(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like openUrl."),
-    HelpEntry("runRoutine(name)", "Starts another routine, by its name or ID, and doesn't wait for it. It has to be on, and its conditions are checked. Routines can run each other 3 deep and can't loop. Up to 10 a run. Not for plugins."),
-    HelpEntry("copyText(text)", "Copies text of up to 100,000 characters, ready to paste in any app."),
-    HelpEntry("mediaControl(action)", "Controls the app that played last: \"play\", \"pause\", \"next\" or \"previous\"."),
+    HelpEntry("atm.alarm.ring(title, text)", "Rings the phone's alarm sound, even in silent mode, until you tap Stop in its notification or 5 minutes pass. If Automaton can't show notifications, it stops after 20 seconds. Up to 3 a run, with each text cut to 5,000 characters."),
+    HelpEntry("atm.widget.set(text)", "Shows a short text on this routine's widgets instead of its last run, until the script changes it. An empty text removes it."),
+    HelpEntry("atm.apps.openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Automaton then shows a notification to tap. openUrl and openApp work 3 times a run between them, and an address can be up to 100,000 characters."),
+    HelpEntry("atm.apps.open(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like openUrl."),
+    HelpEntry("atm.routine.run(name)", "Starts another routine, by its name or ID, and doesn't wait for it. It has to be on, and its conditions are checked. Routines can run each other 3 deep and can't loop. Up to 10 a run. Not for plugins."),
+    HelpEntry("atm.clipboard.copy(text)", "Copies text of up to 100,000 characters, ready to paste in any app."),
+    HelpEntry("atm.media.play(), atm.media.pause(), atm.media.next(), atm.media.previous()", "Controls the app that played last."),
     HelpEntry(
-        "await getNowPlaying()",
+        "await atm.media.nowPlaying()",
         "Returns app (its name), title, artist and playing (true or false) of what is playing or paused, or null " +
             "if no app has either. Needs notification access, which Automaton asks for in the list of routines."
     ),
-    HelpEntry("setVolume(percent, type)", "Sets a volume from 0 to 100. The type is \"media\" if you leave it out, or \"ring\", \"notification\" or \"alarm\"."),
-    HelpEntry("setSoundMode(mode)", "Sets the phone to \"silent\", \"vibrate\" or \"normal\". Android turns Do Not Disturb on with \"silent\" and off with the others. Needs Do Not Disturb access, which Automaton asks for in the list of routines."),
+    HelpEntry("atm.sound.setVolume(percent, type)", "Sets a volume from 0 to 100. The type is \"media\" if you leave it out, or \"ring\", \"notification\" or \"alarm\"."),
+    HelpEntry("atm.sound.setMode(mode)", "Sets the phone to \"silent\", \"vibrate\" or \"normal\". Android turns Do Not Disturb on with \"silent\" and off with the others. Needs Do Not Disturb access, which Automaton asks for in the list of routines."),
     HelpEntry(
-        "setDoNotDisturb(on)",
+        "atm.sound.setDoNotDisturb(on)",
         "Turns Do Not Disturb on with true and off with false. Who can still reach you is up to your phone's settings. " +
             "On Android 15 and newer, it can't turn off what you turned on yourself. Needs the same access as setSoundMode."
     ),
-    HelpEntry("setBrightness(percent)", "Puts the screen's brightness slider at 0 to 100 and turns automatic brightness off, or turns it on with \"auto\". Needs permission to modify system settings, which Automaton asks for in the list of routines."),
-    HelpEntry("setScreenTimeout(seconds)", "Sets how long the screen stays on when you don't touch it. Your phone may limit it. Needs the same permission as setBrightness."),
+    HelpEntry("atm.display.setBrightness(percent)", "Puts the screen's brightness slider at 0 to 100 and turns automatic brightness off, or turns it on with \"auto\". Needs permission to modify system settings, which Automaton asks for in the list of routines."),
+    HelpEntry("atm.display.setTimeout(seconds)", "Sets how long the screen stays on when you don't touch it. Your phone may limit it. Needs the same permission as setBrightness."),
     HelpEntry(
-        "await setWallpaper(url, screen)",
+        "await atm.display.setWallpaper(url, screen)",
         "Downloads the image at the address and makes it the wallpaper of \"both\" screens, or of \"home\" or \"lock\". " +
             "The middle of the picture is used. The old wallpaper isn't kept. The image can be 20 MB at most, 3 times a run."
     ),
-    HelpEntry("torch(on)", "Turns the torch on with true and off with false."),
-    HelpEntry("await speak(text)", "Says the text aloud at the media volume, and waits until it is finished."),
-    HelpEntry("vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time, and for 10 seconds at most."),
-    HelpEntry("await sleep(ms)", "Waits. A script can run for 5 minutes in total."),
-    HelpEntry("await getDeviceInfo()", "Returns battery (0 to 100) and network: \"wifi\", \"cellular\", \"other\" or \"none\"."),
+    HelpEntry("atm.device.setTorch(on)", "Turns the torch on with true and off with false."),
+    HelpEntry("await atm.speech.say(text)", "Says the text aloud at the media volume, and waits until it is finished."),
+    HelpEntry("atm.device.vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time, and for 10 seconds at most."),
+    HelpEntry("await atm.time.sleep(ms)", "Waits. A script can run for 5 minutes in total."),
+    HelpEntry("await atm.device.info()", "Returns battery (0 to 100) and network: \"wifi\", \"cellular\", \"other\" or \"none\"."),
     HelpEntry(
-        "await fetch(url, options)",
+        "await atm.http.request(url, options)",
         "Sends a web request. Returns status, ok (true for 200 to 299) and body, which is always text: " +
             "use JSON.parse(response.body) for JSON. If the request itself failed, it returns only error.\n" +
             "The options are method, headers, body and redirect, and can be left out. " +
             "With redirect: \"manual\", a redirect is returned instead of followed. A response can be up to 5 MB.\n" +
             "A run can send 500 requests, 6 at a time; the others wait their turn."
     ),
-    HelpEntry("await storage.get(key)", "Returns the saved text, or null if there is none."),
+    HelpEntry("await atm.storage.get(key)", "Returns the saved text, or null if there is none."),
     HelpEntry(
-        "await storage.set(key, value)",
+        "await atm.storage.set(key, value)",
         "Saves a value as text until the routine is deleted. Each routine has its own storage for about 500,000 characters, and so does the Playground."
     )
 )

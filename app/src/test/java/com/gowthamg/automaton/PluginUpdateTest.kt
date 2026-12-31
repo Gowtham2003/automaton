@@ -130,18 +130,18 @@ class PluginUpdateTest {
 
     @Test fun permissionsAreSuggestedFromTheScript() {
         val script = """
-            await fetch('https://API.example.com/v1?a=1');
-            await fetch("http://192.168.1.5:8123/api");
-            notify ('a', 'b');
+            await atm.http.request('https://API.example.com/v1?a=1');
+            await atm.http.request("http://192.168.1.5:8123/api");
+            atm.notify.show ('a');
         """
         assertEquals(Permissions(setOf("api.example.com", "http://192.168.1.5"), granted = setOf(Permission.NOTIFY)), suggestPermissions(script))
         assertEquals(Permissions(), suggestPermissions("console.log('hi')"))
-        assertEquals(Permissions(granted = setOf(Permission.NOTIFY)), suggestPermissions("if (await ask('Ready?') === 'Yes') toast('Go')"))
-        assertEquals(Permissions(granted = setOf(Permission.NOTIFY)), suggestPermissions("await askText('a')"))
-        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("await speak('hi')"))
-        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("setDoNotDisturb(true)"))
-        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("setSoundMode('vibrate')"))
-        assertEquals(Permissions(granted = setOf(Permission.OPEN, Permission.CLIPBOARD)), suggestPermissions("copyText('a'); openApp('Clock')"))
+        assertEquals(Permissions(granted = setOf(Permission.NOTIFY)), suggestPermissions("if (await atm.ask.choice('Ready?') === 'Yes') atm.notify.toast('Go')"))
+        assertEquals(Permissions(granted = setOf(Permission.NOTIFY)), suggestPermissions("await atm.ask.text('a')"))
+        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("await atm.speech.say('hi')"))
+        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("atm.sound.setDoNotDisturb(true)"))
+        assertEquals(Permissions(granted = setOf(Permission.SOUND)), suggestPermissions("atm.sound.setMode('vibrate')"))
+        assertEquals(Permissions(granted = setOf(Permission.OPEN, Permission.CLIPBOARD)), suggestPermissions("atm.clipboard.copy('a'); atm.apps.open('Clock')"))
     }
 
     @Test fun diffShowsAddedAndRemovedLines() {

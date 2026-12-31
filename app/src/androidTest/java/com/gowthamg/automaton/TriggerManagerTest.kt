@@ -87,11 +87,11 @@ class TriggerManagerTest {
     fun storageIsSeparatePerOwnerAndMigratedOnce() = onMain {
         val context = instrumentation.targetContext
         suspend fun read(owner: String) =
-            manager.runScript("console.log(await storage.get('k'))", storageOwner = owner).single().text
+            manager.runScript("console.log(await atm.storage.get('k'))", storageOwner = owner).single().text
         try {
             context.storageDataStore.edit { it[StorageStore.KEY_SHARED] = """{"k":"shared"}""" }
             StorageStore.migrateShared(context, listOf("a", "b"))
-            manager.runScript("await storage.set('k', 'changed')", storageOwner = "a")
+            manager.runScript("await atm.storage.set('k', 'changed')", storageOwner = "a")
             StorageStore.migrateShared(context, listOf("a", "b", "c"))
 
             assertEquals(listOf("changed", "shared", "null"), listOf("a", "b", "c").map { read(it) })
@@ -174,7 +174,7 @@ class TriggerManagerTest {
 
     @Test
     fun runsAreRecordedFromTheirStart() = onMain {
-        addAutomation(listOf(Trigger.Manual), "await sleep(2000)")
+        addAutomation(listOf(Trigger.Manual), "await atm.time.sleep(2000)")
         val before = System.currentTimeMillis()
         manager.runNow(manager.automations.single { it.id == automationId })
         val after = System.currentTimeMillis()

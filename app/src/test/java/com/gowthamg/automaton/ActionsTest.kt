@@ -23,11 +23,11 @@ class ActionsTest {
     @Test
     fun `actions become a script that does them in order`() = assertEquals(
         """
-        if (await ask('Turn the sound off?') !== 'Yes') return;
-        setSoundMode('silent');
-        setVolume(0, 'media');
-        await sleep(5000);
-        torch(false);
+        if (await atm.ask.choice('Turn the sound off?') !== 'Yes') return;
+        atm.sound.setMode('silent');
+        atm.sound.setVolume(0, { stream: 'media' });
+        await atm.time.sleep(5000);
+        atm.device.setTorch(false);
         """.trimIndent(),
         listOf(
             Action.Ask("Turn the sound off?"), Action.SetSound(SoundMode.SILENT),
@@ -37,52 +37,52 @@ class ActionsTest {
 
     @Test
     fun `media is controlled with the words the script takes`() = assertEquals(
-        "mediaControl('play');\nmediaControl('pause');\nmediaControl('next');\nmediaControl('previous');",
+        "atm.media.play();\natm.media.pause();\natm.media.next();\natm.media.previous();",
         MediaCommand.entries.map { Action.ControlMedia(it) }.toScript()
     )
 
     @Test
     fun `text can't break out of its quotes`() = assertEquals(
-        """copyText('it\'s \\\' \n\u2028 ${'$'}{x} `');""",
+        """atm.clipboard.copy('it\'s \\\' \n\u2028 ${'$'}{x} `');""",
         listOf(Action.CopyText("it's \\' \n\u2028 \${x} `")).toScript()
     )
 
     @Test
     fun `placeholders are filled in and the battery is read once`() = assertEquals(
         """
-        const info = await getDeviceInfo();
-        notify((context.data.app || '') + ': ' + info.battery + '%', '');
-        await speak(info.battery);
+        const info = await atm.device.info();
+        atm.notify.show((context.data.app || '') + ': ' + info.battery + '%', { text: '' });
+        await atm.speech.say(info.battery);
         """.trimIndent(),
         listOf(Action.Notify("{app}: {battery}%", ""), Action.Speak("{battery}")).toScript()
     )
 
     @Test
     fun `the date is the phone's own, also inside a link`() = assertEquals(
-        "await setWallpaper('https://example.com/?date=' + " +
-            "encodeURIComponent(new Date().toLocaleDateString('en-CA')), 'lock');",
+        "await atm.display.setWallpaper('https://example.com/?date=' + " +
+            "encodeURIComponent(new Date().toLocaleDateString('en-CA')), { screen: 'lock' });",
         listOf(Action.SetWallpaper("https://example.com/?date={date}", WallpaperScreen.LOCK)).toScript()
     )
 
     @Test
     fun `code stays as written, in a block of its own`() = assertEquals(
-        "vibrate(500);\n{\nconst {battery} = await getDeviceInfo(); // {text}\n}\ntorch(true);",
+        "atm.device.vibrate(500);\n{\nconst {battery} = await atm.device.info(); // {text}\n}\natm.device.setTorch(true);",
         listOf(
-            Action.Vibrate, Action.RunCode("const {battery} = await getDeviceInfo(); // {text}", ""), Action.Torch(true)
+            Action.Vibrate, Action.RunCode("const {battery} = await atm.device.info(); // {text}", ""), Action.Torch(true)
         ).toScript()
     )
 
     @Test
     fun `braces that aren't a placeholder stay`() =
-        assertEquals("copyText('{other} {}');", listOf(Action.CopyText("{other} {}")).toScript())
+        assertEquals("atm.clipboard.copy('{other} {}');", listOf(Action.CopyText("{other} {}")).toScript())
 
     @Test
     fun `placeholders are encoded inside a link but not as the link`() {
         assertEquals(
-            "openUrl('https://example.com/?q=' + encodeURIComponent((context.data.text || '')));",
+            "atm.apps.openUrl('https://example.com/?q=' + encodeURIComponent((context.data.text || '')));",
             listOf(Action.OpenLink("https://example.com/?q={text}")).toScript()
         )
-        assertEquals("openUrl((context.data.url || ''));", listOf(Action.OpenLink("{link}")).toScript())
+        assertEquals("atm.apps.openUrl((context.data.url || ''));", listOf(Action.OpenLink("{link}")).toScript())
     }
 
     @Test
@@ -140,14 +140,14 @@ class ActionsTest {
     @Test
     fun `what runs is what the actions say`() {
         val json = """[{"id":"x","name":"x","script":"other()","triggers":[],"actions":[{"type":"vibrate"}]}]"""
-        assertEquals("vibrate(500);", AutomationJson.decode(json).single().script)
+        assertEquals("atm.device.vibrate(500);", AutomationJson.decode(json).single().script)
     }
 
     @Test
     fun `the wallpaper action`() {
         val action = Action.SetWallpaper("https://picsum.photos/1080/2400", WallpaperScreen.LOCK)
         val script = listOf(action).toScript()
-        assertEquals("await setWallpaper('https://picsum.photos/1080/2400', 'lock');", script)
+        assertEquals("await atm.display.setWallpaper('https://picsum.photos/1080/2400', { screen: 'lock' });", script)
         assertEquals(
             Permissions(network = setOf("picsum.photos"), granted = setOf(Permission.WALLPAPER)),
             suggestPermissions(script)
@@ -165,7 +165,7 @@ class ActionsTest {
     @Test
     fun `screen actions call the display functions`() {
         val script = listOf(Action.SetBrightness(null), Action.SetBrightness(30), Action.SetScreenTimeout(60)).toScript()
-        assertEquals("setBrightness('auto');\nsetBrightness(30);\nsetScreenTimeout(60);", script)
+        assertEquals("atm.display.setBrightness('auto');\natm.display.setBrightness(30);\natm.display.setTimeout(60);", script)
         assertEquals(Permissions(granted = setOf(Permission.DISPLAY)), suggestPermissions(script))
         val screen = listOf(automation(listOf(Action.SetScreenTimeout(60))))
         assertEquals(Access.SYSTEM_SETTINGS, screen.neededAccess(setOf(Access.SYSTEM_SETTINGS)))
@@ -175,7 +175,7 @@ class ActionsTest {
     fun `access and permissions are found in the generated script`() {
         val quiet = listOf(automation(listOf(Action.DoNotDisturb(true))))
         assertEquals(Access.DO_NOT_DISTURB, quiet.neededAccess(setOf(Access.DO_NOT_DISTURB)))
-        val quietCode = listOf(automation(listOf(Action.RunCode("setDoNotDisturb(true)", ""))))
+        val quietCode = listOf(automation(listOf(Action.RunCode("atm.sound.setDoNotDisturb(true)", ""))))
         assertEquals(Access.DO_NOT_DISTURB, quietCode.neededAccess(setOf(Access.DO_NOT_DISTURB)))
         assertEquals(
             Permissions(granted = setOf(Permission.DEVICE_INFO, Permission.SOUND)),
@@ -185,7 +185,7 @@ class ActionsTest {
 
     @Test
     fun `running a routine names it by its ID`() {
-        assertEquals("runRoutine('it\\'s');", listOf(Action.RunRoutine("it's")).toScript())
+        assertEquals("atm.routine.run('it\\'s');", listOf(Action.RunRoutine("it's")).toScript())
         assertNotNull(Action.RunRoutine("").problem())
         assertNull(Action.RunRoutine("a").problem())
         assertNull(Action.RunRoutine("a").problem(setOf("a")))

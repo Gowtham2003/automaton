@@ -5,6 +5,7 @@ import com.gowthamg.automaton.script.Call
 import com.gowthamg.automaton.script.Command
 import com.gowthamg.automaton.script.Dispatcher
 import com.gowthamg.automaton.script.Gate
+import com.gowthamg.automaton.script.PREAMBLE_PREFIX
 import com.gowthamg.automaton.script.LimitExceededException
 import com.gowthamg.automaton.script.Phone
 import com.gowthamg.automaton.script.RunContext
@@ -47,57 +48,63 @@ class FunctionsTest {
     private val free = Gate.Free("")
 
     private val gates = mapOf(
-        "toast" to free, "vibrate" to free, "torch" to free, "showOnWidget" to free,
-        "sleep" to free, "storageGet" to free, "storageSet" to free,
-        "notify" to Gate.Needs(Permission.NOTIFY),
-        "ask" to Gate.Needs(Permission.NOTIFY),
-        "askText" to Gate.Needs(Permission.NOTIFY),
-        "getDeviceInfo" to Gate.Needs(Permission.DEVICE_INFO),
-        "alarm" to Gate.Needs(Permission.SOUND),
-        "mediaControl" to Gate.Needs(Permission.SOUND),
-        "setVolume" to Gate.Needs(Permission.SOUND),
-        "setSoundMode" to Gate.Needs(Permission.SOUND),
-        "setDoNotDisturb" to Gate.Needs(Permission.SOUND),
-        "speak" to Gate.Needs(Permission.SOUND),
-        "openUrl" to Gate.Needs(Permission.OPEN),
-        "openApp" to Gate.Needs(Permission.OPEN),
-        "copyText" to Gate.Needs(Permission.CLIPBOARD),
-        "setBrightness" to Gate.Needs(Permission.DISPLAY),
-        "setScreenTimeout" to Gate.Needs(Permission.DISPLAY),
-        "getNowPlaying" to Gate.Needs(Permission.NOW_PLAYING),
-        "setWallpaper" to Gate.Needs(Permission.WALLPAPER),
-        "fetch" to Gate.ByAddress,
-        "runRoutine" to Gate.OwnScriptsOnly
+        "notify.toast" to free, "device.vibrate" to free, "device.setTorch" to free, "widget.set" to free,
+        "time.sleep" to free, "storage.get" to free, "storage.set" to free,
+        "notify.show" to Gate.Needs(Permission.NOTIFY),
+        "ask.choice" to Gate.Needs(Permission.NOTIFY),
+        "ask.text" to Gate.Needs(Permission.NOTIFY),
+        "device.info" to Gate.Needs(Permission.DEVICE_INFO),
+        "alarm.ring" to Gate.Needs(Permission.SOUND),
+        "media.play" to Gate.Needs(Permission.SOUND),
+        "media.pause" to Gate.Needs(Permission.SOUND),
+        "media.next" to Gate.Needs(Permission.SOUND),
+        "media.previous" to Gate.Needs(Permission.SOUND),
+        "sound.setVolume" to Gate.Needs(Permission.SOUND),
+        "sound.setMode" to Gate.Needs(Permission.SOUND),
+        "sound.setDoNotDisturb" to Gate.Needs(Permission.SOUND),
+        "speech.say" to Gate.Needs(Permission.SOUND),
+        "apps.openUrl" to Gate.Needs(Permission.OPEN),
+        "apps.open" to Gate.Needs(Permission.OPEN),
+        "clipboard.copy" to Gate.Needs(Permission.CLIPBOARD),
+        "display.setBrightness" to Gate.Needs(Permission.DISPLAY),
+        "display.setTimeout" to Gate.Needs(Permission.DISPLAY),
+        "media.nowPlaying" to Gate.Needs(Permission.NOW_PLAYING),
+        "display.setWallpaper" to Gate.Needs(Permission.WALLPAPER),
+        "http.request" to Gate.ByAddress,
+        "routine.run" to Gate.OwnScriptsOnly
     )
 
     /** Every argument each wrapper sends, with a value that is accepted. */
     private val arguments: Map<String, Map<String, Any>> = mapOf(
-        "toast" to mapOf("msg" to "m"),
-        "vibrate" to mapOf("ms" to 1),
-        "torch" to mapOf("on" to true),
-        "showOnWidget" to mapOf("text" to "t"),
-        "sleep" to mapOf("ms" to 1),
-        "storageGet" to mapOf("key" to "k"),
-        "storageSet" to mapOf("key" to "k", "value" to "v"),
-        "notify" to mapOf("title" to "t", "body" to "b"),
-        "ask" to mapOf("question" to "q", "buttons" to JSONArray(listOf("a")), "text" to ""),
-        "askText" to mapOf("question" to "q", "text" to ""),
-        "getDeviceInfo" to emptyMap(),
-        "alarm" to mapOf("title" to "t", "body" to "b"),
-        "mediaControl" to mapOf("action" to "play"),
-        "setVolume" to mapOf("percent" to 50, "stream" to "media"),
-        "setSoundMode" to mapOf("mode" to "silent"),
-        "setDoNotDisturb" to mapOf("on" to true),
-        "speak" to mapOf("text" to "t"),
-        "openUrl" to mapOf("url" to "https://example.com"),
-        "openApp" to mapOf("app" to "a"),
-        "copyText" to mapOf("text" to "t"),
-        "setBrightness" to mapOf("value" to "auto"),
-        "setScreenTimeout" to mapOf("seconds" to 30),
-        "getNowPlaying" to emptyMap(),
-        "setWallpaper" to mapOf("url" to "https://example.com/a.jpg", "screen" to "both"),
-        "fetch" to mapOf("url" to "https://example.com", "opts" to JSONObject()),
-        "runRoutine" to mapOf("routine" to "r")
+        "notify.toast" to mapOf("text" to "m"),
+        "device.vibrate" to mapOf("ms" to 1),
+        "device.setTorch" to mapOf("on" to true),
+        "widget.set" to mapOf("text" to "t"),
+        "time.sleep" to mapOf("ms" to 1),
+        "storage.get" to mapOf("key" to "k"),
+        "storage.set" to mapOf("key" to "k", "value" to "v"),
+        "notify.show" to mapOf("title" to "t", "text" to "b"),
+        "ask.choice" to mapOf("question" to "q", "buttons" to JSONArray(listOf("a")), "text" to ""),
+        "ask.text" to mapOf("question" to "q", "text" to ""),
+        "device.info" to emptyMap(),
+        "alarm.ring" to mapOf("title" to "t", "text" to "b"),
+        "media.play" to emptyMap(),
+        "media.pause" to emptyMap(),
+        "media.next" to emptyMap(),
+        "media.previous" to emptyMap(),
+        "sound.setVolume" to mapOf("percent" to 50, "stream" to "media"),
+        "sound.setMode" to mapOf("mode" to "silent"),
+        "sound.setDoNotDisturb" to mapOf("on" to true),
+        "speech.say" to mapOf("text" to "t"),
+        "apps.openUrl" to mapOf("url" to "https://example.com"),
+        "apps.open" to mapOf("name" to "a"),
+        "clipboard.copy" to mapOf("text" to "t"),
+        "display.setBrightness" to mapOf("percent" to "auto"),
+        "display.setTimeout" to mapOf("seconds" to 30),
+        "media.nowPlaying" to emptyMap(),
+        "display.setWallpaper" to mapOf("url" to "https://example.com/a.jpg", "screen" to "both"),
+        "http.request" to mapOf("url" to "https://example.com", "opts" to JSONObject()),
+        "routine.run" to mapOf("routine" to "r")
     )
 
     private fun argumentsOf(name: String) = JSONObject(arguments.getValue(name))
@@ -108,26 +115,19 @@ class FunctionsTest {
 
     @Test fun accessNamesItsFunctions() {
         fun names(access: Access) = functionsNeeding(access).toList()
-        assertEquals(listOf("setSoundMode", "setDoNotDisturb"), names(Access.DO_NOT_DISTURB))
-        assertEquals(listOf("setBrightness", "setScreenTimeout"), names(Access.SYSTEM_SETTINGS))
-        assertEquals(listOf("getNowPlaying"), names(Access.READ_NOTIFICATIONS))
-    }
-
-    @Test fun onlyTheseFailTheRun() {
-        assertEquals(
-            setOf("speak", "ask", "askText", "storageSet", "getNowPlaying", "setWallpaper"),
-            SCRIPT_FUNCTIONS.filter { it is Call && it.failsRun }.map { it.name }.toSet()
-        )
+        assertEquals(listOf("sound.setMode", "sound.setDoNotDisturb"), names(Access.DO_NOT_DISTURB))
+        assertEquals(listOf("display.setBrightness", "display.setTimeout"), names(Access.SYSTEM_SETTINGS))
+        assertEquals(listOf("media.nowPlaying"), names(Access.READ_NOTIFICATIONS))
     }
 
     @Test fun onlyTheseNeedAccess() {
         assertEquals(
             mapOf(
-                "setSoundMode" to Access.DO_NOT_DISTURB,
-                "setDoNotDisturb" to Access.DO_NOT_DISTURB,
-                "setBrightness" to Access.SYSTEM_SETTINGS,
-                "setScreenTimeout" to Access.SYSTEM_SETTINGS,
-                "getNowPlaying" to Access.READ_NOTIFICATIONS
+                "sound.setMode" to Access.DO_NOT_DISTURB,
+                "sound.setDoNotDisturb" to Access.DO_NOT_DISTURB,
+                "display.setBrightness" to Access.SYSTEM_SETTINGS,
+                "display.setTimeout" to Access.SYSTEM_SETTINGS,
+                "media.nowPlaying" to Access.READ_NOTIFICATIONS
             ),
             SCRIPT_FUNCTIONS.mapNotNull { f -> f.access?.let { f.name to it } }.toMap()
         )
@@ -137,7 +137,7 @@ class FunctionsTest {
         val recorder = Recorder()
         val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
         fun set(screen: String) = runBlocking {
-            dispatcher.call(runOn(recorder.phone), "setWallpaper", JSONObject().put("url", "u").put("screen", screen))
+            dispatcher.call(runOn(recorder.phone), "display.setWallpaper", JSONObject().put("url", "u").put("screen", screen))
         }
         set("lock")
         assertThrows(IllegalArgumentException::class.java) { set("top") }
@@ -148,26 +148,24 @@ class FunctionsTest {
         assertEquals(SCRIPT_FUNCTIONS.map { it.name }.distinct(), SCRIPT_FUNCTIONS.map { it.name })
     }
 
-    private fun sent(kind: String) =
-        Regex("__$kind\\('(\\w+)'").findAll(ScriptRunner.PREAMBLE_PREFIX).map { it.groupValues[1] }.toSet()
-
     @Test fun wrappersMatchTheDefinitions() {
-        assertEquals(sent("send"), SCRIPT_FUNCTIONS.filterIsInstance<Command<*>>().map { it.name }.toSet())
-        assertEquals(sent("call"), SCRIPT_FUNCTIONS.filterIsInstance<Call<*>>().map { it.name }.toSet())
+        val sent = Regex("__call\\(\\s*'([\\w.]+)'").findAll(PREAMBLE_PREFIX).map { it.groupValues[1] }.toSet()
+        assertEquals(SCRIPT_FUNCTIONS.map { it.name }.toSet(), sent)
     }
 
     @Test fun everyReaderTakesWhatItsWrapperSends() {
-        val keys = Regex("__(?:call|send)\\('(\\w+)', \\{([^}]*)").findAll(ScriptRunner.PREAMBLE_PREFIX)
-            .associate { match ->
-                match.groupValues[1] to match.groupValues[2].split(',')
-                    .map { it.substringBefore(':').trim() }.filter { it.isNotEmpty() }.toSet()
-            }
-        assertEquals(keys, arguments.mapValues { it.value.keys })
+        assertEquals(SCRIPT_FUNCTIONS.map { it.name }.toSet(), arguments.keys)
         SCRIPT_FUNCTIONS.forEach { function ->
             val args = Args(argumentsOf(function.name))
             function.read(args)
             args.finish()
         }
+    }
+
+    @Test fun aVibrationOfNoTimeDoesNothing() {
+        val recorder = Recorder()
+        dispatcher.command(runOn(recorder.phone), "device.vibrate", JSONObject().put("ms", 0))
+        assertEquals(emptyList<String>(), recorder.reached)
     }
 
     @Test fun gatedFunctionsNeverReachThePhone() {
@@ -181,7 +179,7 @@ class FunctionsTest {
         )
         val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
         val gated = SCRIPT_FUNCTIONS.filter { it.gate is Gate.Needs || it.gate == Gate.OwnScriptsOnly }
-        assertEquals(18, gated.size)
+        assertEquals(21, gated.size)
         gated.forEach { function ->
             assertThrows(function.name, PermissionDeniedException::class.java) {
                 if (function is Command) dispatcher.command(run, function.name, argumentsOf(function.name))
@@ -206,9 +204,9 @@ class FunctionsTest {
         val ended = CompletableDeferred<Unit>()
         val run = RunContext(phone, null, null, this, ended, {})
         val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
-        val ask = async { dispatcher.call(run, "ask", argumentsOf("ask")) }
-        val askText = async { dispatcher.call(run, "askText", argumentsOf("askText")) }
-        val sleep = async { dispatcher.call(run, "sleep", JSONObject().put("ms", 60_000)) }
+        val ask = async { dispatcher.call(run, "ask.choice", argumentsOf("ask.choice")) }
+        val askText = async { dispatcher.call(run, "ask.text", argumentsOf("ask.text")) }
+        val sleep = async { dispatcher.call(run, "time.sleep", JSONObject().put("ms", 60_000)) }
         yield()
         ended.complete(Unit)
         withTimeout(5_000) {
@@ -231,8 +229,8 @@ class FunctionsTest {
         } as Phone
         val run = RunContext(phone, null, null, this, CompletableDeferred(Unit), {})
         val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
-        assertTrue(dispatcher.call(run, "ask", argumentsOf("ask")).isNull("answer"))
-        assertTrue(dispatcher.call(run, "askText", argumentsOf("askText")).isNull("answer"))
+        assertTrue(dispatcher.call(run, "ask.choice", argumentsOf("ask.choice")).isNull("answer"))
+        assertTrue(dispatcher.call(run, "ask.text", argumentsOf("ask.text")).isNull("answer"))
         assertEquals(emptyList<String>(), asked)
     }
 
@@ -262,21 +260,21 @@ class FunctionsTest {
         val run = runOn(recorder.phone)
         fun open(name: String) = dispatcher.command(run, name, argumentsOf(name))
         // Only calls with readable arguments count
-        assertThrows(IllegalArgumentException::class.java) { dispatcher.command(run, "openApp", JSONObject()) }
-        open("openUrl")
-        open("openApp")
-        open("openUrl")
-        limitReached("openApp() can be used 3 times in a run") { open("openApp") }
-        limitReached("openUrl() can be used 3 times in a run") { open("openUrl") }
+        assertThrows(IllegalArgumentException::class.java) { dispatcher.command(run, "apps.open", JSONObject()) }
+        open("apps.openUrl")
+        open("apps.open")
+        open("apps.openUrl")
+        limitReached("apps.open() can be used 3 times in a run") { open("apps.open") }
+        limitReached("apps.openUrl() can be used 3 times in a run") { open("apps.openUrl") }
         assertEquals(3, recorder.reached.size)
         // Another group, and another run
-        dispatcher.command(run, "notify", argumentsOf("notify"))
-        dispatcher.command(runOn(recorder.phone), "openApp", argumentsOf("openApp"))
+        dispatcher.command(run, "notify.show", argumentsOf("notify.show"))
+        dispatcher.command(runOn(recorder.phone), "apps.open", argumentsOf("apps.open"))
         assertEquals(5, recorder.reached.size)
     }
 
     @Test fun eachCountedFunctionStopsAtItsLimit() {
-        val limits = mapOf("notify" to 20, "alarm" to 3, "runRoutine" to 10, "toast" to 50, "openUrl" to 3)
+        val limits = mapOf("notify.show" to 20, "alarm.ring" to 3, "routine.run" to 10, "notify.toast" to 50, "apps.openUrl" to 3)
         limits.forEach { (name, max) ->
             val recorder = Recorder()
             val run = runOn(recorder.phone)
@@ -292,13 +290,13 @@ class FunctionsTest {
         val recorder = Recorder()
         val run = runOn(recorder.phone)
         suspend fun ask(name: String) = dispatcher.call(run, name, argumentsOf(name))
-        repeat(10) { ask("ask"); ask("askText") }
-        listOf("ask", "askText").forEach { name ->
+        repeat(10) { ask("ask.choice"); ask("ask.text") }
+        listOf("ask.choice", "ask.text").forEach { name ->
             limitReached("$name() can be used 20 times in a run") { runBlocking { ask(name) } }
         }
         assertEquals(20, recorder.reached.size)
         // Questions don't count as notifications
-        dispatcher.command(run, "notify", argumentsOf("notify"))
+        dispatcher.command(run, "notify.show", argumentsOf("notify.show"))
         assertEquals(21, recorder.reached.size)
     }
 
@@ -308,11 +306,11 @@ class FunctionsTest {
         val emoji = "\uD83D\uDE00"
         val toast = "x".repeat(499)
         val text = "x".repeat(4_999)
-        dispatcher.command(run, "toast", JSONObject().put("msg", toast + emoji))
-        dispatcher.command(run, "notify", JSONObject().put("title", text + emoji).put("body", text.drop(1) + emoji))
+        dispatcher.command(run, "notify.toast", JSONObject().put("text", toast + emoji))
+        dispatcher.command(run, "notify.show", JSONObject().put("title", text + emoji).put("text", text.drop(1) + emoji))
         runBlocking {
             dispatcher.call(
-                run, "ask",
+                run, "ask.choice",
                 JSONObject().put("question", text + emoji).put("text", "")
                     .put("buttons", JSONArray(listOf(text + emoji)))
             )
@@ -330,35 +328,35 @@ class FunctionsTest {
         val long = "x".repeat(100_001)
         fun send(name: String, vararg args: Pair<String, Any>) = dispatcher.command(run, name, JSONObject(args.toMap()))
 
-        send("toast", "msg" to long)
-        send("notify", "title" to long, "body" to long)
-        send("alarm", "title" to long, "body" to long)
+        send("notify.toast", "text" to long)
+        send("notify.show", "title" to long, "text" to long)
+        send("alarm.ring", "title" to long, "text" to long)
         val text = "x".repeat(5_000)
         assertEquals(listOf("toast|${"x".repeat(500)}", "notify|$text|$text", "alarm|$text|$text"), recorder.reached)
 
         recorder.reached.clear()
         val question = JSONObject().put("question", long).put("text", long)
         runBlocking {
-            dispatcher.call(run, "askText", question)
-            dispatcher.call(run, "ask", question.put("buttons", JSONArray(listOf(long))))
+            dispatcher.call(run, "ask.text", question)
+            dispatcher.call(run, "ask.choice", question.put("buttons", JSONArray(listOf(long))))
         }
         assertEquals(listOf("askText|$text|$text", "ask|$text|$text|[$text]"), recorder.reached)
 
         recorder.reached.clear()
-        for ((name, key) in listOf("openUrl" to "url", "copyText" to "text")) {
+        for ((name, key) in listOf("apps.openUrl" to "url", "clipboard.copy" to "text")) {
             val refused = assertThrows(IllegalArgumentException::class.java) { send(name, key to long) }
             assertEquals("\"$key\" can be at most 100,000 characters", refused.message)
         }
         assertEquals(emptyList<String>(), recorder.reached)
-        send("openUrl", "url" to long.dropLast(1))
-        send("copyText", "text" to long.dropLast(1))
+        send("apps.openUrl", "url" to long.dropLast(1))
+        send("clipboard.copy", "text" to long.dropLast(1))
         assertEquals(listOf("openUrl|${long.dropLast(1)}", "copyText|${long.dropLast(1)}"), recorder.reached)
     }
 
     @Test fun vibrationIsCut() {
         val recorder = Recorder()
         val run = runOn(recorder.phone)
-        listOf(60_000L, 10_000L, 300L, -1L).forEach { dispatcher.command(run, "vibrate", JSONObject().put("ms", it)) }
+        listOf(60_000L, 10_000L, 300L, -1L).forEach { dispatcher.command(run, "device.vibrate", JSONObject().put("ms", it)) }
         // A negative time is passed on, for Android to refuse
         assertEquals(listOf("vibrate|10000", "vibrate|10000", "vibrate|300", "vibrate|-1"), recorder.reached)
     }
@@ -366,8 +364,8 @@ class FunctionsTest {
     @Test fun opensJoinTheRun() {
         val recorder = Recorder()
         val run = runOn(recorder.phone)
-        dispatcher.command(run, "openUrl", argumentsOf("openUrl"))
-        dispatcher.command(run, "openApp", argumentsOf("openApp"))
+        dispatcher.command(run, "apps.openUrl", argumentsOf("apps.openUrl"))
+        dispatcher.command(run, "apps.open", argumentsOf("apps.open"))
         assertEquals(listOf(run.scope, run.scope), recorder.scopes)
     }
 
@@ -376,11 +374,11 @@ class FunctionsTest {
         // Not an address, so nothing is sent. Many at once, so the count has to hold across threads
         val args = JSONObject().put("url", "nowhere").put("opts", JSONObject())
         val failures = List(600) {
-            async(Dispatchers.Default) { runCatching { dispatcher.call(run, "fetch", args) }.exceptionOrNull() }
+            async(Dispatchers.Default) { runCatching { dispatcher.call(run, "http.request", args) }.exceptionOrNull() }
         }.awaitAll()
         val refused = failures.filterIsInstance<LimitExceededException>()
         assertEquals(100, refused.size)
-        assertEquals("fetch() can be used 500 times in a run", refused.first().message)
+        assertEquals("http.request() can be used 500 times in a run", refused.first().message)
     }
 
     @Test fun sixFetchesAtOnceAndTheRestWait() = runBlocking {
@@ -389,7 +387,7 @@ class FunctionsTest {
         try {
             val run = runOn(Recorder().phone)
             val args = JSONObject().put("url", "http://127.0.0.1:${server.localPort}/").put("opts", JSONObject())
-            val answers = List(10) { async(Dispatchers.IO) { dispatcher.call(run, "fetch", args) } }
+            val answers = List(10) { async(Dispatchers.IO) { dispatcher.call(run, "http.request", args) } }
             withContext(Dispatchers.IO) {
                 fun answer(socket: Socket) = socket.use {
                     val request = it.getInputStream().bufferedReader()
@@ -412,11 +410,8 @@ class FunctionsTest {
         }
     }
 
-    /** storageGet and storageSet are storage.get and storage.set to a script. */
-    private fun scriptName(name: String) = name.replace(Regex("^storage([A-Z])")) { "storage." + it.value.last().lowercase() }
-
     @Test fun helpNamesEveryFunction() {
-        val missing = SCRIPT_FUNCTIONS.map { scriptName(it.name) }
+        val missing = SCRIPT_FUNCTIONS.map { it.name }
             .filterNot { name -> FUNCTIONS.any { "$name(" in it.code } }
         assertEquals("Not in ui/ScriptHelp.kt", emptyList<String>(), missing)
     }
@@ -435,7 +430,7 @@ class FunctionsTest {
                 }
                 // The line names storage once, for both of its functions
                 is Gate.Free -> "${function.name} among those that need no permission"
-                    .takeUnless { "`${scriptName(function.name).substringBefore('.')}`" in free }
+                    .takeUnless { "`${if (function.name.startsWith("storage.")) "storage" else function.name}`" in free }
                 Gate.ByAddress, Gate.OwnScriptsOnly -> null
             }
         }

@@ -55,7 +55,7 @@ fun suggestPermissions(script: String) = Permissions(
 
 /** Whether a script calls any of these [functions], as far as can be told without running it. */
 internal fun String.calls(vararg functions: String) =
-    Regex("\\b(${functions.joinToString("|")})\\s*\\(").containsMatchIn(this)
+    Regex("\\b(${functions.joinToString("|") { Regex.escape(it) }})\\s*\\(").containsMatchIn(this)
 
 enum class Change { NONE, ADDED, REMOVED }
 

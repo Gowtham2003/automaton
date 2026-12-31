@@ -1,0 +1,145 @@
+package com.gowthamg.automaton.script
+
+// The JavaScript around every script. It defines `atm`, whose functions ask the app by name over the message
+// port. A script can post to the port itself, so nothing here is a check: those are in Kotlin.
+
+internal val PREAMBLE_PREFIX = """
+(async () => {
+    const __port = await android.getNamedPort("bridge");
+    const __pending = {};
+    let __nextId = 0;
+
+    __port.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        const call = __pending[msg.id];
+        if (!call) return;
+        delete __pending[msg.id];
+        if (msg.error === undefined) return call.resolve(msg.result);
+        const error = new Error(msg.error);
+        error.__call = msg.id;
+        error.__recorded = msg.recorded;
+        call.reject(error);
+    };
+
+    function __post(id, method, args) {
+        let message;
+        try {
+            message = JSON.stringify({ id, method, args });
+        } catch (e) {
+            // Refused by the app, so that it fails like any other bad argument
+            message = JSON.stringify({ id, method, args: { "arguments that JSON can't hold": true } });
+        }
+        __port.postMessage(message);
+    }
+
+    // Tells the app when something is waiting for a failure, which it can't see by itself
+    function __track(id, promise) {
+        return {
+            then(onValue, onError) {
+                if (onError) __post(id, '__handled', {});
+                return __track(id, promise.then(onValue, onError));
+            },
+            catch(onError) { return this.then(undefined, onError); },
+            finally(f) { return __track(id, promise.finally(f)); }
+        };
+    }
+
+    function __call(method, args, map) {
+        const id = __nextId++;
+        let promise = new Promise((resolve, reject) => {
+            __pending[id] = { resolve, reject };
+            __post(id, method, args);
+        });
+        if (map) promise = promise.then(map);
+        promise.catch(() => {});
+        return __track(id, promise);
+    }
+
+    function __options(options) {
+        if (options === undefined) return {};
+        if (options !== null && typeof options === 'object' && !Array.isArray(options)) return options;
+        return { 'options (must be an object)': true };
+    }
+
+    const atm = Object.freeze({
+        notify: Object.freeze({
+            show: (title, options) => __call('notify.show', { text: '', ...__options(options), title }),
+            toast: (text) => __call('notify.toast', { text })
+        }),
+        alarm: Object.freeze({
+            ring: (title, options) => __call('alarm.ring', { text: '', ...__options(options), title })
+        }),
+        speech: Object.freeze({
+            say: (text) => __call('speech.say', { text })
+        }),
+        ask: Object.freeze({
+            choice: (question, options) => __call(
+                'ask.choice', { buttons: ['Yes', 'No'], text: '', ...__options(options), question },
+                (r) => r.answer ?? null
+            ),
+            text: (question, options) => __call(
+                'ask.text', { text: '', ...__options(options), question }, (r) => r.answer ?? null
+            )
+        }),
+        widget: Object.freeze({
+            set: (text) => __call('widget.set', { text }),
+            clear: () => __call('widget.set', { text: '' })
+        }),
+        sound: Object.freeze({
+            setVolume: (percent, options) => __call('sound.setVolume', { stream: 'media', ...__options(options), percent }),
+            setMode: (mode) => __call('sound.setMode', { mode }),
+            setDoNotDisturb: (on) => __call('sound.setDoNotDisturb', { on })
+        }),
+        display: Object.freeze({
+            setBrightness: (percent) => __call('display.setBrightness', { percent }),
+            setTimeout: (seconds) => __call('display.setTimeout', { seconds }),
+            setWallpaper: (url, options) => __call('display.setWallpaper', { screen: 'both', ...__options(options), url })
+        }),
+        device: Object.freeze({
+            info: () => __call('device.info', {}),
+            setTorch: (on) => __call('device.setTorch', { on }),
+            vibrate: (ms = 300) => __call('device.vibrate', { ms })
+        }),
+        media: Object.freeze({
+            play: () => __call('media.play', {}),
+            pause: () => __call('media.pause', {}),
+            next: () => __call('media.next', {}),
+            previous: () => __call('media.previous', {}),
+            nowPlaying: () => __call('media.nowPlaying', {}, (r) => r.nowPlaying ?? null)
+        }),
+        apps: Object.freeze({
+            open: (name) => __call('apps.open', { name }),
+            openUrl: (url) => __call('apps.openUrl', { url })
+        }),
+        clipboard: Object.freeze({
+            copy: (text) => __call('clipboard.copy', { text })
+        }),
+        routine: Object.freeze({
+            run: (routine) => __call('routine.run', { routine })
+        }),
+        http: Object.freeze({
+            request: (url, options) => __call('http.request', { url, opts: __options(options) })
+        }),
+        storage: Object.freeze({
+            get: (key) => __call('storage.get', { key }, (r) => r.value === undefined ? null : r.value),
+            set: (key, value) => __call('storage.set', { key, value: String(value) })
+        }),
+        time: Object.freeze({
+            sleep: (ms) => __call('time.sleep', { ms })
+        })
+    });
+
+    try {
+        await (async () => {
+""".trimIndent() + "\n"
+
+internal val PREAMBLE_SUFFIX = """
+        })();
+    } catch (e) {
+        if (e && e.__call !== undefined) __post(e.__call, '__uncaught', {});
+        // One the app has already recorded would be printed twice
+        if (!(e && e.__recorded)) console.error((e && e.message) || String(e));
+    } finally {
+        __port.postMessage(JSON.stringify({ id: -1, method: '__done', args: {} }));
+    }
+})();""".trimIndent()

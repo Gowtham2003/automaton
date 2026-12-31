@@ -26,38 +26,42 @@ class ScriptPermissionsTest {
     private val noDisplay = without(Permission.DISPLAY)
     private val noWallpaper = without(Permission.WALLPAPER)
 
+    private fun gated(name: String, arguments: String, permission: String, without: Permissions) =
+        name to Gated("atm.$name($arguments)", needs(name, permission), without)
+
     private val gated = mapOf(
-        "fetch" to Gated(
-            "await fetch('https://example.invalid')",
-            "fetch() to example.invalid needs \"example.invalid\" in the \"network\" permission",
+        "http.request" to Gated(
+            "atm.http.request('https://example.invalid')",
+            "http.request() to example.invalid needs \"example.invalid\" in the \"network\" permission",
             all.copy(network = emptySet())
         ),
-        "getDeviceInfo" to Gated("await getDeviceInfo()", needs("getDeviceInfo", "deviceInfo"), without(Permission.DEVICE_INFO)),
-        "getNowPlaying" to Gated(
-            "await getNowPlaying()", needs("getNowPlaying", "nowPlaying"), without(Permission.NOW_PLAYING)
-        ),
-        "setWallpaper" to Gated(
-            "await setWallpaper('https://example.invalid/a.jpg')", needs("setWallpaper", "wallpaper"), noWallpaper
-        ),
-        "mediaControl" to Gated("mediaControl('none')", needs("mediaControl", "sound"), noSound),
-        "speak" to Gated("await speak('')", needs("speak", "sound"), noSound),
-        "ask" to Gated("await ask('q')", needs("ask", "notify"), noNotify),
-        "askText" to Gated("await askText('q')", needs("askText", "notify"), noNotify),
-        "notify" to Gated("notify('t', 'b')", needs("notify", "notify"), noNotify),
-        "alarm" to Gated("alarm()", needs("alarm", "sound"), noSound),
-        "setVolume" to Gated("setVolume(-1)", needs("setVolume", "sound"), noSound),
-        "setSoundMode" to Gated("setSoundMode('none')", needs("setSoundMode", "sound"), noSound),
-        "setDoNotDisturb" to Gated("setDoNotDisturb(false)", needs("setDoNotDisturb", "sound"), noSound),
-        "setBrightness" to Gated("setBrightness(-1)", needs("setBrightness", "display"), noDisplay),
-        "setScreenTimeout" to Gated("setScreenTimeout(-1)", needs("setScreenTimeout", "display"), noDisplay),
-        "copyText" to Gated("copyText('x')", needs("copyText", "clipboard"), without(Permission.CLIPBOARD)),
-        "openUrl" to Gated("openUrl('file:///none')", needs("openUrl", "open"), noOpen),
-        "openApp" to Gated("openApp('no such app')", needs("openApp", "open"), noOpen),
-        "runRoutine" to Gated("runRoutine('no such routine')", "runRoutine() isn't allowed in plugins", all)
+        gated("device.info", "", "deviceInfo", without(Permission.DEVICE_INFO)),
+        gated("media.nowPlaying", "", "nowPlaying", without(Permission.NOW_PLAYING)),
+        gated("display.setWallpaper", "'https://example.invalid/a.jpg'", "wallpaper", noWallpaper),
+        gated("media.play", "", "sound", noSound),
+        gated("media.pause", "", "sound", noSound),
+        gated("media.next", "", "sound", noSound),
+        gated("media.previous", "", "sound", noSound),
+        gated("speech.say", "''", "sound", noSound),
+        gated("ask.choice", "'q'", "notify", noNotify),
+        gated("ask.text", "'q'", "notify", noNotify),
+        gated("notify.show", "'t'", "notify", noNotify),
+        gated("alarm.ring", "'t'", "sound", noSound),
+        gated("sound.setVolume", "-1", "sound", noSound),
+        gated("sound.setMode", "'none'", "sound", noSound),
+        gated("sound.setDoNotDisturb", "false", "sound", noSound),
+        gated("display.setBrightness", "-1", "display", noDisplay),
+        gated("display.setTimeout", "-1", "display", noDisplay),
+        gated("clipboard.copy", "'x'", "clipboard", without(Permission.CLIPBOARD)),
+        gated("apps.openUrl", "'file:///none'", "open", noOpen),
+        gated("apps.open", "'no such app'", "open", noOpen),
+        "routine.run" to Gated("atm.routine.run('no such routine')", "routine.run() isn't allowed in plugins", all)
     )
 
     /** What any script may use: it stays on the phone and is easy to notice or undo. */
-    private val free = setOf("sleep", "toast", "vibrate", "torch", "showOnWidget", "storageGet", "storageSet")
+    private val free = setOf(
+        "time.sleep", "notify.toast", "device.vibrate", "device.setTorch", "widget.set", "storage.get", "storage.set"
+    )
 
     @Test
     fun everyFunctionIsListed() {
@@ -70,32 +74,12 @@ class ScriptPermissionsTest {
         gated.forEach { (name, case) ->
             listOf(Permissions(), case.without).forEach { permissions ->
                 val reached = mutableListOf<String>()
-                val lines = runBridgeScript("${case.call};", permissions, reached)
-                assertEquals(name, listOf(JsBridge.OutputLine(case.error, true)), lines)
-                assertEquals(name, emptyList<String>(), reached)
+                listOf("${case.call};", "await ${case.call};").forEach { script ->
+                    val lines = runBridgeScript(script, permissions, reached)
+                    assertEquals(script, listOf(JsBridge.OutputLine(case.error, true)), lines)
+                    assertEquals(script, emptyList<String>(), reached)
+                }
             }
         }
-    }
-
-    @Test
-    fun postingTheMessageTheOtherWayDoesNotGetAround() {
-        val reached = mutableListOf<String>()
-        val lines = runBridgeScript(
-            """
-            __send('ask', { question: 'q', buttons: ['a'], text: '' });
-            console.log((await __call('alarm', { title: 't', body: 'b' })).error);
-            """,
-            Permissions(), reached
-        )
-        val alarm = "alarm() was sent the wrong way"
-        assertEquals(
-            listOf(
-                JsBridge.OutputLine("ask() was sent the wrong way", true),
-                JsBridge.OutputLine(alarm, true),
-                JsBridge.OutputLine(alarm, false)
-            ),
-            lines
-        )
-        assertEquals(emptyList<String>(), reached)
     }
 }

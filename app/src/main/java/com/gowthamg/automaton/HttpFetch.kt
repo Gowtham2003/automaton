@@ -35,7 +35,7 @@ internal suspend fun cancellableFetch(
     maxMs: Long = MAX_FETCH_MS,
     onAnswer: (RequestInfo) -> Unit = {}
 ): JSONObject = logged(url, onAnswer) { answer ->
-    cancellable("fetch()", maxMs) { httpFetch(url, opts, permissions, onConnection = it, onAnswer = answer) }
+    cancellable("http.request()", maxMs) { httpFetch(url, opts, permissions, onConnection = it, onAnswer = answer) }
 }
 
 /** Runs [block], and also tells [onAnswer] of a request to [url] that got no answer. */
@@ -101,8 +101,8 @@ internal suspend fun downloadImage(
     maxBytes: Long = MAX_IMAGE_MB * 1024L * 1024,
     onAnswer: (RequestInfo) -> Unit = {}
 ) = logged(url, onAnswer) { answer ->
-    cancellable("setWallpaper()", MAX_FETCH_MS) { onConnection ->
-        request(url, null, permissions, "setWallpaper()", onConnection) { conn ->
+    cancellable("display.setWallpaper()", MAX_FETCH_MS) { onConnection ->
+        request(url, null, permissions, "display.setWallpaper()", onConnection) { conn ->
             val code = conn.responseCode
             if (code !in 200..299) answer(conn.answer(url, null, null))
             check(code in 200..299) { "The server answered $code instead of an image" }
@@ -127,7 +127,7 @@ internal fun httpFetch(
     permissions: Permissions?,
     onConnection: (HttpURLConnection) -> Unit = {},
     onAnswer: (RequestInfo) -> Unit = {}
-): JSONObject = request(url, opts, permissions, "fetch()", onConnection) { conn ->
+): JSONObject = request(url, opts, permissions, "http.request()", onConnection) { conn ->
     val code = conn.responseCode
     // errorStream is null when an error response has no body
     val text = (if (code < 400) conn.inputStream else conn.errorStream)?.use { it.readBody() } ?: ""

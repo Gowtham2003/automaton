@@ -56,14 +56,71 @@ class ScriptFailuresTest {
 
     @Test
     fun aCallThatIsNotAwaitedStillFinishes() {
-        run("storage.set('k', 'kept');")
-        assertEquals("kept", run("console.log(await storage.get('k'))").single().text)
+        run("atm.storage.set('k', 'kept');")
+        assertEquals("kept", run("console.log(await atm.storage.get('k'))").single().text)
     }
 
     @Test
     fun aSleepThatIsNotAwaitedDoesNotKeepTheRunGoing() {
         val started = System.nanoTime()
-        run("await Promise.race([sleep(10), sleep(60000)]);")
+        run("await Promise.race([atm.time.sleep(10), atm.time.sleep(60000)]);")
         assertTrue(System.nanoTime() - started < 30_000_000_000)
+    }
+
+    private val warning = "Warning: sound.setVolume failed: "
+
+    @Test
+    fun aCaughtErrorOnlyLeavesAWarning() {
+        listOf(
+            "try { await atm.sound.setVolume(200) } catch (e) {}",
+            "atm.sound.setVolume(200).catch(() => {});",
+            "atm.sound.setVolume(200).then(() => {}).catch(() => {});",
+            "atm.sound.setVolume(200).finally(() => {}).catch(() => {});"
+        ).forEach { script ->
+            val line = run(script).single()
+            assertFalse(script, line.isError)
+            assertTrue(line.text, line.text.startsWith(warning))
+        }
+    }
+
+    @Test
+    fun anErrorNobodyCatchesFailsTheRunOnce() {
+        listOf(
+            "atm.sound.setVolume(200);",
+            "await atm.sound.setVolume(200);",
+            "atm.sound.setVolume(200).then(() => {});",
+            "atm.sound.setVolume(200).finally(() => {});"
+        ).forEach { script ->
+            val line = run(script).single()
+            assertTrue("$script: ${line.text}", line.isError)
+            assertFalse(line.text, line.text.startsWith("Warning"))
+        }
+    }
+
+    /** The sandbox can't tell, so it only shows as a warning. */
+    @Test
+    fun anErrorInAFunctionNobodyAwaitsIsAWarning() {
+        val line = run("async function f() { await atm.sound.setVolume(200) } f(); await atm.time.sleep(500);").single()
+        assertFalse(line.isError)
+        assertTrue(line.text, line.text.startsWith(warning))
+    }
+
+    @Test
+    fun aRefusedCallFailsTheRunEvenIfCaught() {
+        val lines = runBridgeScript("try { await atm.notify.show('a') } catch (e) {}", Permissions())
+        assertEquals(listOf(JsBridge.OutputLine("notify.show() needs the \"notify\" permission", true)), lines)
+    }
+
+    @Test
+    fun callsThatAreNotAwaitedHappenInOrderBeforeAReturn() {
+        val details = mutableListOf<String>()
+        runBridgeScript("atm.notify.toast('1'); atm.notify.toast('2'); return;", details = details)
+        assertEquals(listOf("toast:1", "toast:2"), details)
+    }
+
+    @Test
+    fun anUnknownOptionIsNamed() {
+        val lines = runBridgeScript("await atm.notify.show('a', { titel: 'b' })")
+        assertEquals(listOf(JsBridge.OutputLine("Unknown argument: \"titel\"", true)), lines)
     }
 }

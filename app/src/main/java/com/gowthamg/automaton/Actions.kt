@@ -46,13 +46,13 @@ sealed class Action {
     data class RunCode(val code: String, val description: String) : Action()
 }
 
-/** The names are what `setSoundMode` takes, in capitals. */
+/** The names are what `atm.sound.setMode` takes, in capitals. */
 enum class SoundMode { SILENT, VIBRATE, NORMAL }
 
-/** The names are what `setVolume` takes, in capitals. */
+/** The names are what `atm.sound.setVolume` takes, in capitals. */
 enum class VolumeType { MEDIA, RING, NOTIFICATION, ALARM }
 
-/** The names are what `mediaControl` takes, in capitals. */
+/** The names are those of `atm.media`'s functions, in capitals. */
 enum class MediaCommand { PLAY, PAUSE, NEXT, PREVIOUS }
 
 /** The user writes it as its [key] in braces, and the run fills in [code]. */
@@ -83,7 +83,7 @@ enum class Placeholder(val label: String, internal val code: String) {
     }
 }
 
-/** The names are what `setWallpaper` takes, in capitals. */
+/** The names are what `atm.display.setWallpaper` takes, in capitals. */
 enum class WallpaperScreen { BOTH, HOME, LOCK }
 
 /** In seconds. */
@@ -162,7 +162,7 @@ private fun withScheme(url: String): String =
 fun List<Action>.toScript(): String {
     val lines = map { it.toCode() }
     val usesInfo = lines.any { it.usesInfo }
-    return (listOfNotNull("const info = await getDeviceInfo();".takeIf { usesInfo }) + lines.map { it.code })
+    return (listOfNotNull("const info = await atm.device.info();".takeIf { usesInfo }) + lines.map { it.code })
         .joinToString("\n")
 }
 
@@ -174,27 +174,28 @@ private fun Action.toCode(): Code {
         if (Placeholder.BATTERY.key in text) usesInfo = true
         return textCode(text, isLink)
     }
+    // Only what has to be waited for is awaited, so that one that fails doesn't stop those after it
     val code = when (this) {
-        is Action.Notify -> "notify(${text(title)}, ${text(text)});"
-        is Action.Alarm -> "alarm(${text(title)}, ${text(text)});"
-        is Action.Speak -> "await speak(${text(text)});"
-        is Action.Ask -> "if (await ask(${text(question)}) !== 'Yes') return;"
-        is Action.ShowOnWidget -> "showOnWidget(${text(text)});"
-        is Action.SetSound -> "setSoundMode('${mode.name.lowercase()}');"
-        is Action.DoNotDisturb -> "setDoNotDisturb($on);"
-        is Action.SetVolume -> "setVolume($percent, '${type.name.lowercase()}');"
-        is Action.Torch -> "torch($on);"
-        is Action.SetBrightness -> "setBrightness(${percent ?: "'auto'"});"
-        is Action.SetScreenTimeout -> "setScreenTimeout($seconds);"
-        is Action.Vibrate -> "vibrate(500);"
-        is Action.ControlMedia -> "mediaControl('${command.name.lowercase()}');"
-        is Action.OpenApp -> "openApp(${quoted(app)});"
-        is Action.OpenLink -> "openUrl(${text(url, isLink = true)});"
-        is Action.CopyText -> "copyText(${text(text)});"
+        is Action.Notify -> "atm.notify.show(${text(title)}, { text: ${text(text)} });"
+        is Action.Alarm -> "atm.alarm.ring(${text(title)}, { text: ${text(text)} });"
+        is Action.Speak -> "await atm.speech.say(${text(text)});"
+        is Action.Ask -> "if (await atm.ask.choice(${text(question)}) !== 'Yes') return;"
+        is Action.ShowOnWidget -> "atm.widget.set(${text(text)});"
+        is Action.SetSound -> "atm.sound.setMode('${mode.name.lowercase()}');"
+        is Action.DoNotDisturb -> "atm.sound.setDoNotDisturb($on);"
+        is Action.SetVolume -> "atm.sound.setVolume($percent, { stream: '${type.name.lowercase()}' });"
+        is Action.Torch -> "atm.device.setTorch($on);"
+        is Action.SetBrightness -> "atm.display.setBrightness(${percent ?: "'auto'"});"
+        is Action.SetScreenTimeout -> "atm.display.setTimeout($seconds);"
+        is Action.Vibrate -> "atm.device.vibrate(500);"
+        is Action.ControlMedia -> "atm.media.${command.name.lowercase()}();"
+        is Action.OpenApp -> "atm.apps.open(${quoted(app)});"
+        is Action.OpenLink -> "atm.apps.openUrl(${text(url, isLink = true)});"
+        is Action.CopyText -> "atm.clipboard.copy(${text(text)});"
         is Action.SetWallpaper ->
-            "await setWallpaper(${text(url, isLink = true)}, '${screen.name.lowercase()}');"
-        is Action.Wait -> "await sleep(${seconds * 1000});"
-        is Action.RunRoutine -> "runRoutine(${quoted(routine)});"
+            "await atm.display.setWallpaper(${text(url, isLink = true)}, { screen: '${screen.name.lowercase()}' });"
+        is Action.Wait -> "await atm.time.sleep(${seconds * 1000});"
+        is Action.RunRoutine -> "atm.routine.run(${quoted(routine)});"
         // In a block, so that its names can't clash with those of other actions. The last line can be a comment.
         is Action.RunCode -> "{\n$code\n}"
     }

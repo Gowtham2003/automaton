@@ -74,13 +74,13 @@ class WallpaperTest {
 
     @Test
     fun eachScreenIsSetByItself() {
-        run("await setWallpaper('${url()}');")
+        run("await atm.display.setWallpaper('${url()}');")
         val both = ids()
-        run("await setWallpaper('${url()}', 'lock');")
+        run("await atm.display.setWallpaper('${url()}', { screen: 'lock' });")
         val lock = ids()
         assertEquals(both.first, lock.first)
         assertNotEquals(both.second, lock.second)
-        run("await setWallpaper('${url()}', 'home');")
+        run("await atm.display.setWallpaper('${url()}', { screen: 'home' });")
         val home = ids()
         assertNotEquals(lock.first, home.first)
         assertEquals(lock.second, home.second)
@@ -89,7 +89,7 @@ class WallpaperTest {
     @Test
     fun whatIsNotAPictureChangesNothing() {
         val before = ids()
-        val result = run("await setWallpaper('${url("text")}');")
+        val result = run("await atm.display.setWallpaper('${url("text")}');")
         assertTrue(result, "didn't give an image" in result)
         assertEquals(before, ids())
     }

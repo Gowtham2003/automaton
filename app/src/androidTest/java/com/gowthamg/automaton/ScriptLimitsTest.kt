@@ -57,7 +57,7 @@ class ScriptLimitsTest {
 
     @Test
     fun fullStorageFailsTheRun() {
-        val lines = run("await storage.set('a', 'x'.repeat(600000));")
+        val lines = run("await atm.storage.set('a', 'x'.repeat(600000));")
         assertEquals(listOf(true), lines.map { it.isError })
     }
 
@@ -65,11 +65,12 @@ class ScriptLimitsTest {
     fun tenFetchesAllAnswer() {
         val lines = run(
             """
-            const all = await Promise.all(Array.from({ length: 10 }, () => fetch('https://example.invalid/')));
-            all.forEach(r => console.log(r.error));
+            const all = await Promise.all(Array.from({ length: 10 }, () =>
+                atm.http.request('https://example.invalid/').then(() => 'answered', e => e.message)));
+            all.forEach(message => console.log(message));
             """
         )
-        assertEquals(lines.toString(), 10, lines.size)
+        assertEquals(lines.toString(), 10, lines.count { !it.text.startsWith("Warning: ") })
         assertTrue(lines.toString(), lines.none { it.isError || "times in a run" in it.text })
     }
 
@@ -80,8 +81,8 @@ class ScriptLimitsTest {
         val lines = run(
             """
             const huge = 'x'.repeat(10000001);
-            toast(huge);
-            console.log((await storage.set('a', huge)).error);
+            atm.notify.toast(huge);
+            try { await atm.storage.set('a', huge) } catch (e) { console.log(e.message) }
             """
         )
         assertEquals(listOf(refused, refused, JsBridge.OutputLine(refused.text, false)), lines)
@@ -90,8 +91,8 @@ class ScriptLimitsTest {
     @Test
     fun theTwentyFirstNotificationFailsTheRun() {
         val reached = mutableListOf<String>()
-        val lines = runBridgeScript("for (let i = 0; i < 21; i++) notify('t', 'b');", reached = reached)
-        assertEquals(listOf(JsBridge.OutputLine("notify() can be used 20 times in a run", true)), lines)
+        val lines = runBridgeScript("for (let i = 0; i < 21; i++) atm.notify.show('t');", reached = reached)
+        assertEquals(listOf(JsBridge.OutputLine("notify.show() can be used 20 times in a run", true)), lines)
         assertEquals(20, reached.size)
     }
 
@@ -100,12 +101,14 @@ class ScriptLimitsTest {
         // They are counted as they arrive on their threads, so any one of them may be the one refused
         val lines = run(
             """
-            const all = await Promise.all(Array.from({ length: 501 }, () => fetch('nowhere')));
-            console.log(all.map(r => r.error).filter(e => e.startsWith('fetch')).join('|'));
+            const all = await Promise.all(Array.from({ length: 501 }, () =>
+                atm.http.request('nowhere').catch(e => e.message)));
+            console.log(all.filter(e => e.startsWith('http.request()')).join('|'));
             """
         )
-        val refused = "fetch() can be used 500 times in a run"
-        assertEquals(listOf(JsBridge.OutputLine(refused, true), JsBridge.OutputLine(refused, false)), lines)
+        val refused = "http.request() can be used 500 times in a run"
+        assertEquals(listOf(JsBridge.OutputLine(refused, true), JsBridge.OutputLine(refused, false)), lines.take(2))
+        assertTrue(lines.drop(2).all { !it.isError })
     }
 
     @Test
@@ -121,7 +124,7 @@ class ScriptLimitsTest {
             Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true
         )
         try {
-            val lines = run("openUrl('https://example.com')")
+            val lines = run("atm.apps.openUrl('https://example.com')")
             // Read at once: the run has waited for it, so nothing is left to open
             assertNull(OpenActivity.request)
             assertEquals(1, opened.hits)

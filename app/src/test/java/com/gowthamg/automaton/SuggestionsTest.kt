@@ -21,7 +21,7 @@ class SuggestionsTest {
         ).undoing(emptyList())!!
         assertEquals(listOf(Trigger.Charger(false)), undo.triggers)
         assertEquals(listOf(soundOn, Action.Torch(false)), undo.actions)
-        assertEquals("setSoundMode('normal');\ntorch(false);", undo.script)
+        assertEquals("atm.sound.setMode('normal');\natm.device.setTorch(false);", undo.script)
     }
 
     @Test

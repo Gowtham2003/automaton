@@ -62,8 +62,8 @@ private val BLOCKED_SCHEMES = setOf("file", "content", "intent", "android-app", 
 /** The address for `openUrl`, which can also be an app's own kind of link, such as `geo:` or `spotify:`. */
 fun linkScheme(url: String): String {
     val scheme = Regex("([A-Za-z][A-Za-z0-9+.-]*):.+").matchEntire(url.trim())?.groupValues?.get(1)?.lowercase()
-    requireNotNull(scheme) { "openUrl() needs a full address, such as https://example.com" }
-    require(scheme !in BLOCKED_SCHEMES) { "openUrl() can't open $scheme: links" }
+    requireNotNull(scheme) { "apps.openUrl() needs a full address, such as https://example.com" }
+    require(scheme !in BLOCKED_SCHEMES) { "apps.openUrl() can't open $scheme: links" }
     return scheme
 }
 
@@ -130,7 +130,7 @@ class ScriptActions(private val context: Context) {
      */
     fun nowPlaying(): JSONObject? {
         check(NotificationListener.isAllowed(context)) {
-            "getNowPlaying() needs notification access. Allow it in Android's settings: " +
+            "media.nowPlaying() needs notification access. Allow it in Android's settings: " +
                 "search there for \"notification access\""
         }
         // Android lists the most relevant first

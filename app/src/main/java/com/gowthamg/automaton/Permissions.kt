@@ -110,7 +110,7 @@ data class Permissions(
         }
     }
 
-    fun requireHost(url: URL, function: String = "fetch()") {
+    fun requireHost(url: URL, function: String = "http.request()") {
         // The HTTP client parses the URL again and may read these differently from java.net.URL,
         // which would let a URL pass the check for one host and connect to another
         if (url.userInfo != null || '\\' in url.toString()) {

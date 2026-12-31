@@ -15,8 +15,8 @@ class Dispatcher(functions: List<ScriptFunction<*>>) {
     init {
         require(byName.size == functions.size) { "Two script functions have the same name" }
         // The gate lets everything through: only fetch checks what it reaches by itself
-        require(functions.none { it.gate == Gate.ByAddress && it.name != "fetch" }) {
-            "Only fetch may check addresses itself"
+        require(functions.none { it.gate == Gate.ByAddress && it.name != "http.request" }) {
+            "Only http.request may check addresses itself"
         }
     }
 
@@ -30,7 +30,7 @@ class Dispatcher(functions: List<ScriptFunction<*>>) {
         return answer(function, run, args)
     }
 
-    fun failsRun(name: String): Boolean = (byName[name] as? Call<*>)?.failsRun == true
+    fun isCommand(name: String): Boolean = byName[name] is Command<*>
 
     private fun find(name: String) = byName[name] ?: throw UnknownFunctionException("Unknown method: $name")
 

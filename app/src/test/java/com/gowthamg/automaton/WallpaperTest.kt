@@ -77,6 +77,6 @@ class WallpaperTest {
         serving("302 Found\r\nLocation: http://elsewhere.invalid/", "200 OK") { url ->
             val permissions = Permissions(network = setOf("http://127.0.0.1"))
             val error = assertThrows(PermissionDeniedException::class.java) { download(url, permissions) }
-            assertTrue(error.message!!.startsWith("setWallpaper()"))
+            assertTrue(error.message!!.startsWith("display.setWallpaper()"))
         }
 }

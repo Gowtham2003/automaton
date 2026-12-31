@@ -9,6 +9,8 @@ import androidx.javascriptengine.JavaScriptConsoleCallback
 import androidx.javascriptengine.JavaScriptIsolate
 import androidx.javascriptengine.JavaScriptSandbox
 import androidx.javascriptengine.MemoryLimitExceededException
+import com.gowthamg.automaton.script.PREAMBLE_PREFIX
+import com.gowthamg.automaton.script.PREAMBLE_SUFFIX
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -260,79 +262,5 @@ internal class ScriptRunner(
         /** Far more than a script needs, such as for the largest response fetch() accepts. */
         private const val MAX_HEAP_MB = 128
         private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer
-
-        val PREAMBLE_PREFIX = """
-(async () => {
-    const __port = await android.getNamedPort("bridge");
-    const __pending = {};
-    let __nextId = 0;
-
-    __port.onmessage = (event) => {
-        const msg = JSON.parse(event.data);
-        const resolve = __pending[msg.id];
-        if (resolve) { resolve(msg.result); delete __pending[msg.id]; }
-    };
-
-    function __call(method, args) {
-        return new Promise((resolve) => {
-            const id = __nextId++;
-            __pending[id] = resolve;
-            __port.postMessage(JSON.stringify({ id, method, args }));
-        });
-    }
-
-    async function fetch(url, opts)  { return __call('fetch', { url, opts: opts || {} }); }
-    async function getDeviceInfo()   { return __call('getDeviceInfo', {}); }
-    async function sleep(ms)         { return __call('sleep', { ms }); }
-    async function speak(text)       { return __call('speak', { text: String(text) }); }
-    async function setWallpaper(url, screen = 'both') { return __call('setWallpaper', { url: String(url), screen: String(screen) }); }
-    async function ask(question, buttons = ['Yes', 'No'], text = '') {
-        const r = await __call('ask', { question: String(question), buttons: [].concat(buttons).map(String), text: String(text) });
-        return r.answer ?? null;
-    }
-    async function askText(question, text = '') {
-        const r = await __call('askText', { question: String(question), text: String(text) });
-        return r.answer ?? null;
-    }
-
-    async function getNowPlaying() {
-        const r = await __call('getNowPlaying', {});
-        return r.nowPlaying ?? null;
-    }
-
-    function __send(method, args) { __port.postMessage(JSON.stringify({ id: -1, method, args })); }
-    function toast(msg)           { __send('toast', { msg: String(msg) }); }
-    function vibrate(ms)          { __send('vibrate', { ms: ms || 300 }); }
-    function notify(title, body)  { __send('notify', { title: String(title), body: String(body) }); }
-    function alarm(title = 'Alarm', body = '') { __send('alarm', { title: String(title), body: String(body) }); }
-    function mediaControl(action) { __send('mediaControl', { action: String(action) }); }
-    function setVolume(percent, stream = 'media') { __send('setVolume', { percent: Number(percent), stream: String(stream) }); }
-    function setSoundMode(mode)   { __send('setSoundMode', { mode: String(mode) }); }
-    function setDoNotDisturb(on = true) { __send('setDoNotDisturb', { on: Boolean(on) }); }
-    function torch(on = true)     { __send('torch', { on: Boolean(on) }); }
-    function setBrightness(value) { __send('setBrightness', { value: value === 'auto' ? 'auto' : Number(value) }); }
-    function setScreenTimeout(seconds) { __send('setScreenTimeout', { seconds: Number(seconds) }); }
-    function copyText(text)       { __send('copyText', { text: String(text) }); }
-    function openUrl(url)         { __send('openUrl', { url: String(url) }); }
-    function runRoutine(routine)  { __send('runRoutine', { routine: String(routine) }); }
-    function openApp(app)         { __send('openApp', { app: String(app) }); }
-    function showOnWidget(text = '') { __send('showOnWidget', { text: String(text) }); }
-    const storage = {
-        get: async (key) => { const r = await __call('storageGet', { key }); return r.value !== undefined ? r.value : null; },
-        set: async (key, value) => __call('storageSet', { key, value: String(value) })
-    };
-
-    try {
-        await (async () => {
-""".trimIndent() + "\n"
-
-        val PREAMBLE_SUFFIX = """
-        })();
-    } catch (e) {
-        console.error(e.message || String(e));
-    } finally {
-        __port.postMessage(JSON.stringify({ id: -1, method: '__done', args: {} }));
-    }
-})();""".trimIndent()
     }
 }

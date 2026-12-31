@@ -43,8 +43,6 @@ abstract class Command<A>(name: String, gate: Gate, access: Access? = null, limi
 /** The script gets an answer. */
 abstract class Call<A>(name: String, gate: Gate, access: Access? = null, limit: Limit? = null) :
     ScriptFunction<A>(name, gate, access, limit) {
-    /** Whether a failure also fails the run when the script doesn't look at the result. */
-    open val failsRun: Boolean = false
     abstract suspend fun answer(run: RunContext, args: A): JSONObject
 }
 

@@ -52,9 +52,28 @@ class JsBridge(
 
     private val run = RunContext(phone, permissions, storage, callScope, done, ::appendOutput)
 
+    private class Failure(val method: String, val message: String)
+
+    // What became of failed calls is only known at the end: a script may attach its catch late
+    private val failed = mutableMapOf<Int, Failure>()
+    private val handled = mutableSetOf<Int>()
+    /** Errors that reached the end of the script, which prints them itself. */
+    private val uncaught = mutableSetOf<Int>()
+
     fun bind(p: MessagePort) { port = p }
 
-    fun getLines(): List<OutputLine> = output.lines()
+    /** Adds what became of the failed calls, so only once the run is over. */
+    fun getLines(): List<OutputLine> {
+        failed.forEach { (id, failure) ->
+            when (id) {
+                in uncaught -> {}
+                in handled -> appendOutput("Warning: ${failure.method} failed: ${failure.message}")
+                else -> appendError(failure.message)
+            }
+        }
+        failed.clear()
+        return output.lines()
+    }
 
     fun appendOutput(text: String) { output.add(text, false) }
     fun appendError(text: String)  { output.add(text, true) }
@@ -83,41 +102,47 @@ class JsBridge(
         }.getOrNull() ?: return appendError("The script sent a message that Automaton can't read")
         val (id, method, args) = request
 
-        if (method == "__done") { done.complete(Unit); return }
-
-        if (id == -1) { handleCommand(method, args); return }
-
-        callScope.launch(Dispatchers.IO) {
-            val result = runCatching { DISPATCHER.call(run, method, args) }
-                .getOrElse {
-                    if (it is CancellationException) throw it
-                    // Scripts often ignore a returned error, so also record it and fail the run
-                    if (it is PermissionDeniedException || it is LimitExceededException ||
-                        it is UnknownFunctionException || DISPATCHER.failsRun(method)
-                    ) {
-                        withContext(Dispatchers.Main) { appendError(it.message.orEmpty()) }
-                    }
-                    JSONObject().put("error", it.message)
+        when {
+            method == "__done" -> done.complete(Unit)
+            method == "__handled" -> handled += id
+            method == "__uncaught" -> uncaught += id
+            // Commands run at once, on this thread, so that they happen in the order they were made
+            DISPATCHER.isCommand(method) -> try {
+                DISPATCHER.command(run, method, args)
+                reply(id, JSONObject().put("result", JSONObject()))
+            } catch (e: Exception) {
+                fail(id, method, e)
+            }
+            else -> callScope.launch(Dispatchers.IO) {
+                val result = runCatching { DISPATCHER.call(run, method, args) }
+                ensureActive()
+                withContext(Dispatchers.Main) {
+                    result.fold(
+                        { reply(id, JSONObject().put("result", it)) },
+                        { if (it is CancellationException) throw it else fail(id, method, it) }
+                    )
                 }
-            ensureActive()
-            reply(id, result)
+            }
         }
     }
 
-    private fun reply(id: Int, result: JSONObject) = port.postMessage(
-        Message.createStringMessage(JSONObject().put("id", id).put("result", result).toString())
+    private fun fail(id: Int, method: String, e: Throwable) {
+        val message = e.message ?: "$method() failed"
+        // These fail the run whether or not the script catches them
+        val recorded = e is PermissionDeniedException || e is LimitExceededException || e is UnknownFunctionException
+        if (recorded) appendError(message) else failed[id] = Failure(method, message)
+        reply(id, JSONObject().put("error", message).put("recorded", recorded))
+    }
+
+    private fun reply(id: Int, answer: JSONObject) = port.postMessage(
+        Message.createStringMessage(answer.put("id", id).toString())
     )
 
     /** It isn't read, but a call still gets an answer, or the script would wait for one until it times out. */
     private fun refuseLongMessage(text: String) {
         appendError(TOO_LONG)
-        CALL_ID.find(text.take(20))?.let { reply(it.groupValues[1].toInt(), JSONObject().put("error", TOO_LONG)) }
-    }
-
-    /** Nothing is returned to the script, so a problem is recorded and fails the run. */
-    private fun handleCommand(method: String, args: JSONObject) = try {
-        DISPATCHER.command(run, method, args)
-    } catch (e: Exception) {
-        appendError(e.message ?: "$method() failed")
+        CALL_ID.find(text.take(20))?.let {
+            reply(it.groupValues[1].toInt(), JSONObject().put("error", TOO_LONG).put("recorded", true))
+        }
     }
 }
