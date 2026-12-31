@@ -1,3 +1,11 @@
-New script API: every function is under atm, such as atm.notify.show, and atm.context replaces context.
+Breaking: script functions moved under atm. Rewrite routines written as code and update plugins from Explore. Routines made from actions need nothing.
 
-This breaks older scripts. Rewrite routines written as code, including restored ones, and update plugins from Explore. Routines made from actions need nothing.
+Added:
+- Calendar, sunrise/sunset, screen, VPN and USB triggers
+- Actions for JavaScript, media, brightness, wallpaper and running routines
+- Internet, screen and calendar conditions
+- Settings, wallpaper colours
+
+Changed: clearer home and routine screens, script limits, no cloud backup
+
+Fixed: lost routines and alarms, and more
