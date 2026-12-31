@@ -44,7 +44,7 @@ class ActionScriptTest {
             Action.ShowOnWidget(""), Action.SetSound(SoundMode.SILENT), Action.DoNotDisturb(true),
             Action.SetVolume(VolumeType.RING, 40), Action.Torch(true), Action.Vibrate, Action.OpenApp("a"),
             Action.ControlMedia(MediaCommand.PAUSE), Action.SetBrightness(null), Action.SetScreenTimeout(30),
-            Action.OpenLink("https://example.com/{text}"), Action.CopyText("{link}"), Action.Wait(5), Action.RunRoutine("a"),
+            Action.OpenLink("https://example.com/{text}"), Action.CopyText("{link} {date}"), Action.Wait(5), Action.RunRoutine("a"),
             Action.RunCode("const info = await getDeviceInfo(); // a", ""), Action.RunCode("const info = 1;", ""),
             Action.SetWallpaper("https://example.com/{text}", WallpaperScreen.BOTH)
         )

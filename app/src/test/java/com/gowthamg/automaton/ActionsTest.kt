@@ -58,6 +58,13 @@ class ActionsTest {
     )
 
     @Test
+    fun `the date is the phone's own, also inside a link`() = assertEquals(
+        "await setWallpaper('https://example.com/?date=' + " +
+            "encodeURIComponent(new Date().toLocaleDateString('en-CA')), 'lock');",
+        listOf(Action.SetWallpaper("https://example.com/?date={date}", WallpaperScreen.LOCK)).toScript()
+    )
+
+    @Test
     fun `code stays as written, in a block of its own`() = assertEquals(
         "vibrate(500);\n{\nconst {battery} = await getDeviceInfo(); // {text}\n}\ntorch(true);",
         listOf(
@@ -109,9 +116,9 @@ class ActionsTest {
 
     @Test
     fun `only placeholders the triggers have a value for are offered`() {
-        assertEquals(listOf(Placeholder.BATTERY), Placeholder.offeredFor(listOf(Trigger.Manual)))
+        assertEquals(listOf(Placeholder.BATTERY, Placeholder.DATE), Placeholder.offeredFor(listOf(Trigger.Manual)))
         assertEquals(
-            listOf(Placeholder.BATTERY, Placeholder.TEXT, Placeholder.LINK),
+            listOf(Placeholder.BATTERY, Placeholder.DATE, Placeholder.TEXT, Placeholder.LINK),
             Placeholder.offeredFor(listOf(Trigger.Share))
         )
     }

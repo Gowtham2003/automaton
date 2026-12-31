@@ -58,6 +58,8 @@ enum class MediaCommand { PLAY, PAUSE, NEXT, PREVIOUS }
 /** The user writes it as its [key] in braces, and the run fills in [code]. */
 enum class Placeholder(val label: String, internal val code: String) {
     BATTERY("Battery level (0 to 100)", "info.battery"),
+    // The phone's own date: toISOString() would give the one in UTC. Canadian English writes it as 2026-12-31.
+    DATE("Today's date (2026-12-31)", "new Date().toLocaleDateString('en-CA')"),
     APP("App that sent it", "(context.data.app || '')"),
     TITLE("Notification title", "(context.data.title || '')"),
     TEXT("Text", "(context.data.text || '')"),
@@ -69,7 +71,7 @@ enum class Placeholder(val label: String, internal val code: String) {
         /** Those that at least one of these [triggers] has a value for. */
         fun offeredFor(triggers: List<Trigger>): List<Placeholder> = entries.filter { placeholder ->
             when (placeholder) {
-                BATTERY -> true
+                BATTERY, DATE -> true
                 APP, TITLE -> triggers.any { it is Trigger.AppNotification }
                 TEXT -> triggers.any { it is Trigger.AppNotification || it is Trigger.Share }
                 LINK -> Trigger.Share in triggers

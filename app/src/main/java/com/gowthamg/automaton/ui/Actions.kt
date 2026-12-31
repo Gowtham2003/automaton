@@ -662,7 +662,7 @@ private fun ActionTextField(
                 }
             }
         },
-        supportingText = if (placeholders.any { it != Placeholder.BATTERY && it.key in text }) {
+        supportingText = if (placeholders.any { it !in setOf(Placeholder.BATTERY, Placeholder.DATE) && it.key in text }) {
             { Text("Values in braces come from the trigger, so they are empty when you tap Run now") }
         } else null,
         modifier = Modifier.fillMaxWidth()
