@@ -250,6 +250,8 @@ fun AutomatonApp(
                 }
                 entry<SetupRoute> {
                     fun done() {
+                        // A second tap while the screen is leaving must not close the one underneath
+                        if (navigator.currentRoute != SetupRoute) return
                         onSetupDone()
                         navigator.goBack()
                     }
