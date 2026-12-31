@@ -181,7 +181,8 @@ fun EditAutomationScreen(
         isIdeaUsed = true
     }
     // An idea that was opened and left as it is has nothing to lose
-    val hasEdits = isChanged && (newIdea == null || chosenIdea != newIdea)
+    // chosenIdea doesn't look at code, so writing code counts as a change
+    val hasEdits = isChanged && !(newIdea != null && usesActions && chosenIdea == newIdea)
 
     /** The part of the form with code that isn't JavaScript, or null. It would keep every action from running. */
     suspend fun findSyntaxProblem(): Any? {
