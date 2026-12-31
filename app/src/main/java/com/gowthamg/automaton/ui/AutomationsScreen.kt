@@ -110,6 +110,8 @@ fun AutomationsScreen(
             item(key = "header") { Header(runs, now, hasRoutines = automations.isNotEmpty(), onSettings) }
             // In a wide window the button gets a column of its own, or it would cover a switch
             val besideButton = Modifier.padding(end = if (isWide) 72.dp else 0.dp)
+            // While they load, neither the ideas nor a list: an idea could be tapped by mistake
+            if (!triggerManager.isLoaded) return@LazyColumn
             if (automations.isEmpty()) {
                 item(key = "empty") {
                     FirstRoutine(onIdea, onBrowsePlugins, onRestore, besideButton)

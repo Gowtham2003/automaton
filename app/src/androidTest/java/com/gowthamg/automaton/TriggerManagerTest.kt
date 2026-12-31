@@ -50,6 +50,15 @@ class TriggerManagerTest {
     }
 
     @Test
+    fun routinesAreOnlyCalledLoadedOnceTheyAreRead() = onMain {
+        val fresh = TriggerManager(instrumentation.targetContext, scope)
+        assertFalse(fresh.isLoaded)
+        delay(1_000)
+        assertTrue(fresh.isLoaded)
+        fresh.close()
+    }
+
+    @Test
     fun concurrentFirstRunsShareOneSandbox() = onMain {
         val results = (1..4).map { n -> async { manager.runScript("console.log($n)") } }.awaitAll()
         assertEquals(listOf("1", "2", "3", "4"), results.map { it.single().text })

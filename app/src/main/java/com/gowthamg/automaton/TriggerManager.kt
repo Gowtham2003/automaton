@@ -70,6 +70,10 @@ class TriggerManager(
     private val host = TriggerHost(context, scope, automations, fire = ::fireAutomation)
     private val sources = TriggerSources(host, find = ::find)
 
+    /** Whether the saved routines have been read. Until then, an empty list doesn't mean there are none. */
+    var isLoaded by mutableStateOf(false)
+        private set
+
     private val loading: Job
 
     init {
@@ -78,6 +82,7 @@ class TriggerManager(
             // Unreadable automations get their copy too. If some are unknown, the shared data has to stay
             store.savedIds()?.let { StorageStore.migrateShared(context, it + StorageStore.EDITOR) }
             automations.addAll(saved)
+            isLoaded = true
             automations.forEach { sources.prime(it) }
             if (saved.isNotEmpty()) syncTriggers() else sources.syncNotifications()
             recorder.load()
