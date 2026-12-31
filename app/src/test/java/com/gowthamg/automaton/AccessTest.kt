@@ -68,4 +68,21 @@ class AccessTest {
         // A restricted script can't show them, whatever it contains
         assertNull(listOf(notifying.copy(permissions = Permissions())).neededAccess(missing))
     }
+
+    private fun routine(vararg triggers: Trigger, enabled: Boolean = true) =
+        Automation(name = "r", triggers = triggers.toList(), script = "", enabled = enabled)
+
+    @Test fun setupWaitsForARoutineThatRunsOnItsOwn() {
+        val missing = setOf(Access.BACKGROUND, Access.NOTIFICATIONS)
+        val atNight = routine(Trigger.DailyTime(22, 0))
+        val both = routine(Trigger.Manual, Trigger.PhoneStart)
+        val manual = routine(Trigger.Manual)
+        val shared = routine(Trigger.Share)
+        val off = routine(Trigger.PhoneStart, enabled = false)
+
+        assertEquals(listOf(atNight, both), listOf(manual, atNight, shared, off, both).awaitingSetup(missing))
+        assertEquals(emptyList<Automation>(), listOf(manual, shared, off).awaitingSetup(missing))
+        assertEquals(listOf(atNight), listOf(atNight).awaitingSetup(setOf(Access.NOTIFICATIONS)))
+        assertEquals(emptyList<Automation>(), listOf(atNight).awaitingSetup(setOf(Access.EXACT_ALARMS)))
+    }
 }

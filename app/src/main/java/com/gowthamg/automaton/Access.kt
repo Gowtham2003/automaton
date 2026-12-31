@@ -49,6 +49,15 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
     }
 }
 
+/**
+ * The routines that run on their own, if running in the background or showing notifications isn't allowed yet.
+ * Empty if there is nothing to set up for them.
+ */
+fun List<Automation>.awaitingSetup(missing: Set<Access>): List<Automation> {
+    if (Access.BACKGROUND !in missing && Access.NOTIFICATIONS !in missing) return emptyList()
+    return filter { it.enabled && it.triggers.any { t -> t !is Trigger.Manual && t !is Trigger.Share } }
+}
+
 /** A restricted script without the permission can't, whatever it contains. */
 private val Automation.readsNowPlaying
     get() = permissions?.let { Permission.NOW_PLAYING in it } != false && script.calls(*functionsNeeding(Access.READ_NOTIFICATIONS))
