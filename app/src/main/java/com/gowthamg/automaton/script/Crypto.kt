@@ -8,7 +8,7 @@ import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-// What scripts compute with, and can't do themselves: the sandbox is bare JavaScript
+// Behind atm.base64 and atm.crypto: the sandbox is bare JavaScript, so scripts can't compute these themselves
 
 /** [urlSafe] uses "-" and "_", without padding. */
 internal fun base64Encode(bytes: ByteArray, urlSafe: Boolean): String =
@@ -27,8 +27,16 @@ internal fun base64Decode(data: String): String = try {
     throw IllegalArgumentException("\"data\" isn't UTF-8 text")
 }
 
-/** The names scripts use, and the platform's. */
-private val SIGNING = mapOf("sha256" to "SHA256", "sha1" to "SHA1", "sha512" to "SHA512")
+/** By the names scripts use: the platform's for the digest, and for the signature. MD5 never signs. */
+private class Algorithm(val digest: String, val mac: String?)
+
+private val ALGORITHMS = mapOf(
+    "sha256" to Algorithm("SHA-256", "HmacSHA256"),
+    "sha1" to Algorithm("SHA-1", "HmacSHA1"),
+    "sha512" to Algorithm("SHA-512", "HmacSHA512"),
+    // Only for older services that still ask for it
+    "md5" to Algorithm("MD5", null)
+)
 
 internal fun encoded(bytes: ByteArray, encoding: String): String = when (encoding) {
     "hex" -> bytes.joinToString("") { "%02x".format(it) }
@@ -38,15 +46,14 @@ internal fun encoded(bytes: ByteArray, encoding: String): String = when (encodin
 }
 
 internal fun hashOf(text: String, algorithm: String, encoding: String): String {
-    // MD5 is only for older services that still ask for it, and never signs
-    val name = requireNotNull(
-        mapOf("sha256" to "SHA-256", "sha1" to "SHA-1", "sha512" to "SHA-512", "md5" to "MD5")[algorithm]
-    ) { "\"algorithm\" must be \"sha256\", \"sha1\", \"sha512\" or \"md5\"" }
+    val name = requireNotNull(ALGORITHMS[algorithm]?.digest) {
+        "\"algorithm\" must be \"sha256\", \"sha1\", \"sha512\" or \"md5\""
+    }
     return encoded(MessageDigest.getInstance(name).digest(text.toByteArray()), encoding)
 }
 
 internal fun hmacOf(message: String, key: String, keyEncoding: String, algorithm: String, encoding: String): String {
-    val name = "Hmac" + requireNotNull(SIGNING[algorithm]) { "\"algorithm\" must be \"sha256\", \"sha1\" or \"sha512\"" }
+    val name = requireNotNull(ALGORITHMS[algorithm]?.mac) { "\"algorithm\" must be \"sha256\", \"sha1\" or \"sha512\"" }
     val bytes = when (keyEncoding) {
         "text" -> key.toByteArray()
         "hex" -> hexBytes(key)
@@ -72,11 +79,3 @@ internal fun randomBytes(count: Long, encoding: String): String {
     require(count in 1..MAX_RANDOM) { "\"count\" must be from 1 to $MAX_RANDOM" }
     return encoded(ByteArray(count.toInt()).also(random::nextBytes), encoding)
 }
-
-private val WEB_APIS = Regex("""(?<![\w$])(URL|URLSearchParams|atob|btoa|DOMException)(?![\w$])""")
-
-/**
- * Whether [script] names one of the web APIs that the sandbox lacks. Loading them takes a while, so a script that
- * doesn't does without, and one that only builds a name from pieces doesn't find it.
- */
-internal fun usesWebApis(script: String): Boolean = WEB_APIS.containsMatchIn(script)

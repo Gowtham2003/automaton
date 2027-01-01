@@ -13,7 +13,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class HelpersTest {
+class CryptoTest {
 
     @Test fun encodesAndDecodesTheStandardVectors() {
         listOf("" to "", "f" to "Zg==", "fo" to "Zm8=", "foo" to "Zm9v", "foobar" to "Zm9vYmFy", "héllo 😀" to "aMOpbGxvIPCfmIA=")

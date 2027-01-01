@@ -1,4 +1,7 @@
-// Makes the script that gives every run URL, URLSearchParams, atob and btoa: npm ci --ignore-scripts && node build.mjs
+// Makes app/src/main/assets/web-apis.js, which gives scripts URL, URLSearchParams, atob and btoa:
+//     npm ci --ignore-scripts && node build.mjs
+// To update core-js, change both versions in package.json, run npm install --ignore-scripts and build.mjs, then the
+// instrumented tests WebApisTest and WebPlatformUrlTest. A new global also goes in WEB_API_NAMES (script/WebApis.kt).
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import builder from 'core-js-builder';
 

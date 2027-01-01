@@ -12,6 +12,7 @@ import androidx.javascriptengine.JavaScriptSandbox
 import androidx.javascriptengine.MemoryLimitExceededException
 import com.gowthamg.automaton.script.PREAMBLE_PREFIX
 import com.gowthamg.automaton.script.PREAMBLE_SUFFIX
+import com.gowthamg.automaton.script.WEB_APIS_ASSET
 import com.gowthamg.automaton.script.usesWebApis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -45,8 +46,8 @@ internal class ScriptRunner(
 ) {
     private val scriptActions = ScriptActions(context)
 
-    /** URL, URLSearchParams, atob and btoa, which the sandbox lacks. Made by tools/web-apis. */
-    private val webApis: String by lazy { context.assets.open("web-apis.js").bufferedReader().use { it.readText() } }
+    /** The source of [WEB_APIS_ASSET], read once. */
+    private val webApis: String by lazy { context.assets.open(WEB_APIS_ASSET).bufferedReader().use { it.readText() } }
 
     // The library allows one sandbox per process, so creating it must be serialized
     private val sandboxMutex = Mutex()

@@ -1,7 +1,10 @@
 package com.gowthamg.automaton
 
+import androidx.javascriptengine.JavaScriptSandbox
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gowthamg.automaton.script.WEB_APIS_ASSET
+import com.gowthamg.automaton.script.WEB_API_NAMES
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -174,6 +177,30 @@ class WebApisTest {
     fun theyAreOnlyAddedToAScriptThatNamesOne() {
         assertEquals(listOf("undefined"), output("console.log(typeof globalThis['U' + 'RL']);"))
         assertEquals(listOf("function"), output("// URL\nconsole.log(typeof globalThis['U' + 'RL']);"))
+    }
+
+    // The app loads the asset for a script that names one of these, so one it lacks would never be found
+    @Test
+    fun theAssetAddsJustTheNamesThatAreLookedFor() {
+        val added = output(
+            """
+            // URL
+            const added = Object.getOwnPropertyNames(globalThis);
+            console.log(${WEB_API_NAMES.joinToString { "'$it'" }.let { "[$it]" }}.filter((n) => added.includes(n)).length);
+            """
+        )
+        assertEquals(listOf(WEB_API_NAMES.size.toString()), added)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val library = context.assets.open(WEB_APIS_ASSET).bufferedReader().use { it.readText() }
+        JavaScriptSandbox.createConnectedInstanceAsync(context).get().use { sandbox ->
+            sandbox.createIsolate().use { isolate ->
+                fun run(code: String) = isolate.evaluateJavaScriptAsync(code).get()
+                run("globalThis.before = Object.getOwnPropertyNames(globalThis); ''")
+                run(library)
+                val new = run("Object.getOwnPropertyNames(globalThis).filter((n) => n !== 'before' && !before.includes(n)).join()")
+                assertEquals(WEB_API_NAMES.toSet(), new.split(',').toSet())
+            }
+        }
     }
 
     @Test
