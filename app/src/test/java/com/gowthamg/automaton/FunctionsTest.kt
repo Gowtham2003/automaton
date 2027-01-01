@@ -241,6 +241,21 @@ class FunctionsTest {
         }
     }
 
+    @Test fun whatIsEncodedHashedAndSignedCanBeAMillionCharacters() {
+        listOf(
+            "base64.encode" to "text", "base64.decode" to "data", "crypto.hash" to "text",
+            "crypto.hmac" to "message", "crypto.hmac" to "key"
+        ).forEach { (name, key) ->
+            fun call(length: Int) = runBlocking {
+                // Also valid Base64 at the limit, for decoding
+                dispatcher.call(runOn(Recorder().phone), name, argumentsOf(name).put(key, "A".repeat(length)))
+            }
+            call(1_000_000)
+            val error = assertThrows("$name $key", IllegalArgumentException::class.java) { call(1_000_001) }
+            assertEquals("\"$key\" can be at most 1,000,000 characters", error.message)
+        }
+    }
+
     @Test fun wrappersMatchTheDefinitions() {
         val sent = Regex("__call\\(\\s*'([\\w.]+)'").findAll(PREAMBLE_PREFIX).map { it.groupValues[1] }.toSet()
         assertEquals(SCRIPT_FUNCTIONS.map { it.name }.toSet(), sent)

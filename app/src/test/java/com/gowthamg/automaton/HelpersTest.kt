@@ -85,6 +85,18 @@ class HelpersTest {
         }
     }
 
+    // The expected values are from Python's hashlib and hmac, over the UTF-8 bytes
+    @Test fun whatIsNotAsciiIsHashedAndSignedAsUtf8() {
+        val text = "héllo 😀"
+        assertEquals("a53c56966616f0ec3ed9db7ea07a6034430149528bbaba8966c284f9373669c2", hashOf(text, "sha256", "hex"))
+        assertEquals("628b3695e32b5f3b3789dcd4fe8100e5dba231da", hashOf(text, "sha1", "hex"))
+        assertEquals("207dd4f0cd7a4f13b4932646cd1f8f2b", hashOf(text, "md5", "hex"))
+        assertEquals(
+            "8d92a467b911fbfc56844ffbd48c6a89ce7db9ed23e7fb64de7fafeac84d2ac3",
+            hmacOf(text, text, "text", "sha256", "hex")
+        )
+    }
+
     @Test fun badSigningArgumentsAreRefused() {
         fun sign(key: String = "k", keyEncoding: String = "text", algorithm: String = "sha256", encoding: String = "hex") =
             problem { hmacOf("m", key, keyEncoding, algorithm, encoding) }

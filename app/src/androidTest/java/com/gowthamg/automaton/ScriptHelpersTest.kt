@@ -36,6 +36,38 @@ class ScriptHelpersTest {
         )
     }
 
+    // An option the wrapper's default replaced would give the default's value
+    @Test
+    fun optionsReplaceTheDefaults() {
+        val lines = runBridgeScript(
+            """
+            const message = 'what do ya want for nothing?';
+            console.log(await atm.base64.encode('??', { urlSafe: true }));
+            console.log(await atm.crypto.hash('abc', { algorithm: 'sha1' }));
+            console.log(await atm.crypto.hash('abc', { encoding: 'base64' }));
+            console.log(await atm.crypto.hmac(message, { key: 'Jefe', algorithm: 'sha1' }));
+            console.log(await atm.crypto.hmac(message, { key: 'Jefe', encoding: 'base64url' }));
+            console.log(await atm.crypto.hmac(message, { key: '4a656665', keyEncoding: 'hex' }));
+            console.log(await atm.crypto.hmac(message, { key: 'SmVmZQ==', keyEncoding: 'base64' }));
+            console.log(/^[A-Za-z0-9+\/]{11}=$/.test(await atm.crypto.randomBytes(8, { encoding: 'base64' })));
+            """
+        )
+        assertEquals(emptyList<JsBridge.OutputLine>(), lines.filter { it.isError })
+        assertEquals(
+            listOf(
+                "Pz8",
+                "a9993e364706816aba3e25717850c26c9cd0d89d",
+                "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=",
+                "effcdf6ae5eb2fa2d27416d5f184df9c259a7c79",
+                "W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM",
+                "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+                "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+                "true"
+            ),
+            lines.map { it.text }
+        )
+    }
+
     @Test
     fun signingWithoutOptionsSaysTheKeyIsMissing() {
         val lines = runBridgeScript("await atm.crypto.hmac('m');")
