@@ -10,28 +10,34 @@ import com.gowthamg.automaton.script.calls
 import com.gowthamg.automaton.script.functionsNeeding
 import com.gowthamg.automaton.script.suggestPermissions
 
+/** The order to ask in: what more routines depend on comes first. */
+internal val ACCESS_ORDER = listOf(
+    Access.BACKGROUND, Access.WIFI_NAMES, Access.BLUETOOTH, Access.CALENDAR, Access.CALENDAR_EDIT,
+    Access.READ_NOTIFICATIONS, Access.DO_NOT_DISTURB, Access.SYSTEM_SETTINGS, Access.EXACT_ALARMS,
+    Access.NOTIFICATIONS
+)
+
 /** The most important of the [missing] access that these automations need now, or null. */
 fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
     val enabled = filter { it.enabled }
-    return when {
-        enabled.isEmpty() -> null
-        Access.BACKGROUND in missing && enabled.any { it.runsOnItsOwn } -> Access.BACKGROUND
-        Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames || it.readsWifiName } ->
-            Access.WIFI_NAMES
-        Access.BLUETOOTH in missing && enabled.any { a -> a.triggers.any { it is Trigger.Bluetooth } } -> Access.BLUETOOTH
-        Access.CALENDAR in missing && enabled.any { it.usesCalendar || it.readsCalendarEvents } ->
-            Access.CALENDAR
-        Access.CALENDAR_EDIT in missing && enabled.any { it.addsCalendarEvents } -> Access.CALENDAR_EDIT
-        Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications || it.readsNowPlaying } ->
-            Access.READ_NOTIFICATIONS
-        Access.DO_NOT_DISTURB in missing && enabled.any { it.silences } -> Access.DO_NOT_DISTURB
-        Access.SYSTEM_SETTINGS in missing && enabled.any { it.changesSettings } -> Access.SYSTEM_SETTINGS
-        Access.EXACT_ALARMS in missing && enabled.any { it.isTimed } -> Access.EXACT_ALARMS
-        Access.NOTIFICATIONS in missing &&
-            enabled.any { (it.permissions ?: suggestPermissions(it.script)).usesNotifications } -> Access.NOTIFICATIONS
-        else -> null
-    }
+    return ACCESS_ORDER.firstOrNull { access -> access in missing && enabled.any { it.needs(access) } }
 }
+
+/** Because of what starts or limits it, or what its script calls. */
+private fun Automation.needs(access: Access): Boolean = mayCall(script, permissions, access) || when (access) {
+    Access.BACKGROUND -> runsOnItsOwn
+    Access.WIFI_NAMES -> usesWifiNames
+    Access.BLUETOOTH -> triggers.any { it is Trigger.Bluetooth }
+    Access.CALENDAR -> usesCalendar
+    Access.READ_NOTIFICATIONS -> readsNotifications
+    Access.EXACT_ALARMS -> isTimed
+    Access.NOTIFICATIONS -> (permissions ?: suggestPermissions(script)).usesNotifications
+    Access.CALENDAR_EDIT, Access.DO_NOT_DISTURB, Access.SYSTEM_SETTINGS -> false
+}
+
+/** The access that [script] needs for what it calls. With [permissions], only what it is allowed to call. */
+fun scriptAccess(script: String, permissions: Permissions? = null): List<Access> =
+    ACCESS_ORDER.filter { mayCall(script, permissions, it) }
 
 /**
  * The routines that run on their own, if running in the background or showing notifications isn't allowed yet.
@@ -45,27 +51,29 @@ fun List<Automation>.awaitingSetup(missing: Set<Access>): List<Automation> {
 /** Has a trigger other than the user starting it, so Android must not stop Automaton. */
 private val Automation.runsOnItsOwn get() = triggers.any { it !is Trigger.Manual && it !is Trigger.Share }
 
-private val Automation.readsNowPlaying get() = mayCall(Permission.NOW_PLAYING, Access.READ_NOTIFICATIONS)
-
-private val Automation.readsWifiName get() = mayCall(Permission.WIFI_NAME, Access.WIFI_NAMES)
-
-private val Automation.readsCalendarEvents get() = mayCall(Permission.CALENDAR, Access.CALENDAR)
-
-private val Automation.addsCalendarEvents get() = mayCall(Permission.CALENDAR_ADD, Access.CALENDAR_EDIT)
-
-private val Automation.silences get() = mayCall(Permission.SOUND, Access.DO_NOT_DISTURB)
-
-private val Automation.changesSettings get() = mayCall(Permission.DISPLAY, Access.SYSTEM_SETTINGS)
-
 /** Runs on alarms, which are late without [Access.EXACT_ALARMS]. */
 private val Automation.isTimed
     get() = triggers.any {
         it is Trigger.DailyTime || it is Trigger.Sun || it is Trigger.Interval || it is Trigger.CalendarEvent
     }
 
-/** A restricted script without the [permission] can't, whatever it contains. */
-private fun Automation.mayCall(permission: Permission, access: Access) =
-    permissions?.let { permission in it } != false && script.calls(*functionsNeeding(access))
+/** The permission that lets a script call what needs this access, or null if no function does. */
+private val Access.scriptPermission
+    get() = when (this) {
+        Access.WIFI_NAMES -> Permission.WIFI_NAME
+        Access.CALENDAR -> Permission.CALENDAR
+        Access.CALENDAR_EDIT -> Permission.CALENDAR_ADD
+        Access.READ_NOTIFICATIONS -> Permission.NOW_PLAYING
+        Access.DO_NOT_DISTURB -> Permission.SOUND
+        Access.SYSTEM_SETTINGS -> Permission.DISPLAY
+        Access.BACKGROUND, Access.BLUETOOTH, Access.EXACT_ALARMS, Access.NOTIFICATIONS -> null
+    }
+
+/** A restricted script without the permission can't, whatever it contains. */
+private fun mayCall(script: String, permissions: Permissions?, access: Access): Boolean {
+    val permission = access.scriptPermission ?: return false
+    return permissions?.let { permission in it } != false && script.calls(*functionsNeeding(access))
+}
 
 /** An alarm is stopped from its notification, and what can't be opened from the background is offered in one. */
 private val Permissions.usesNotifications get() = Permission.NOTIFY in this || Permission.SOUND in this || Permission.OPEN in this

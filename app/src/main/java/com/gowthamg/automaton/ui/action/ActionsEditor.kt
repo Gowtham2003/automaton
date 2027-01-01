@@ -22,6 +22,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.access.scriptAccess
 import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.model.Action
 import com.gowthamg.automaton.model.ActionJson
@@ -31,8 +32,6 @@ import com.gowthamg.automaton.model.cleaned
 import com.gowthamg.automaton.model.problem
 import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.script.JsBridge
-import com.gowthamg.automaton.script.calls
-import com.gowthamg.automaton.script.functionsNeeding
 import com.gowthamg.automaton.ui.common.AddStepButton
 import com.gowthamg.automaton.ui.common.Draft
 import com.gowthamg.automaton.ui.common.MenuItem
@@ -47,6 +46,7 @@ import com.gowthamg.automaton.ui.common.SectionTitle
 import com.gowthamg.automaton.ui.common.StepCard
 import com.gowthamg.automaton.ui.common.TypeRow
 import com.gowthamg.automaton.ui.common.draftsSaver
+import com.gowthamg.automaton.ui.common.hint
 import com.gowthamg.automaton.ui.common.hint
 import com.gowthamg.automaton.ui.common.rememberReorderState
 import com.gowthamg.automaton.ui.common.stepLine
@@ -163,14 +163,7 @@ private fun ActionCard(
     val unfinished = action.problem(LocalRoutines.current.map { it.id }.toSet())
     val syntaxProblem = if (action is Action.RunCode) syntaxProblems[listOf(action).toScript()] else null
     val problem = tryProblem ?: unfinished.takeIf { showProblem } ?: syntaxProblem?.let { "Mistake in the code: $it" }
-    val silences = action is Action.SetSound || action is Action.DoNotDisturb ||
-        action is Action.RunCode && action.code.calls(*functionsNeeding(Access.DO_NOT_DISTURB))
-    val changesScreen = action is Action.SetBrightness || action is Action.SetScreenTimeout ||
-        action is Action.RunCode && action.code.calls(*functionsNeeding(Access.SYSTEM_SETTINGS))
-    val needed = listOfNotNull(
-        Access.DO_NOT_DISTURB.takeIf { silences && it in missingAccess },
-        Access.SYSTEM_SETTINGS.takeIf { changesScreen && it in missingAccess }
-    )
+    val needed = remember(action) { scriptAccess(listOf(action).toScript()) }.filter { it in missingAccess }
     // A closed one stays short, unless something went wrong
     val shownOutput = output?.takeIf { lines -> draft.isOpen || lines.any { it.isError } }
     // Without its fields, a closed one has to say that something is left to fill in
@@ -189,10 +182,11 @@ private fun ActionCard(
         notice = if (problem == null && hint == null && shownOutput == null && needed.isEmpty()) null else ({
             needed.forEach { access ->
                 SecondaryText(
-                    if (access == Access.DO_NOT_DISTURB) {
-                        "Automaton needs Do Not Disturb access for this. Choose Automaton in the list that opens."
-                    } else {
-                        "Automaton needs permission to modify system settings for this."
+                    when (access) {
+                        Access.DO_NOT_DISTURB ->
+                            "Automaton needs Do Not Disturb access for this. Choose Automaton in the list that opens."
+                        Access.SYSTEM_SETTINGS -> "Automaton needs permission to modify system settings for this."
+                        else -> access.hint()
                     }
                 )
                 TextButton(onClick = { onAllow(access) }) { Text("Allow") }
