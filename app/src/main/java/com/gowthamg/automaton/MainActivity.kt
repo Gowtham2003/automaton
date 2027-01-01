@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
+import com.gowthamg.automaton.access.AccessStep
+import com.gowthamg.automaton.access.SettingsPage
+import com.gowthamg.automaton.access.nextStep
 import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.ui.app.AutomatonApp
 import com.gowthamg.automaton.ui.theme.AutomatonTheme
@@ -46,19 +49,9 @@ class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("setup", MODE_PRIVATE) }
 
     // The result is read in onResume, which follows the dialog
-    private val askForNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    private val askForBluetooth = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    private val askForCalendar = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    private val askForCalendarEdit = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
-
-    private val askForBackgroundLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    // Android only lets apps ask for location all the time once they have it while in use
-    private val askForLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) askForWifiNames()
+    private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        // Straight on to location all the time, which Android asks for separately
+        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) ask(Access.WIFI_NAMES)
     }
 
     private val serviceConnection = object : ServiceConnection {
@@ -150,77 +143,46 @@ class MainActivity : ComponentActivity() {
     private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     private fun ask(access: Access) {
-        when (access) {
-            Access.NOTIFICATIONS -> askForNotifications()
-            Access.BACKGROUND -> askForBackground()
-            Access.WIFI_NAMES -> askForWifiNames()
-            Access.BLUETOOTH -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val permission = Manifest.permission.BLUETOOTH_CONNECT
-                if (canAsk(permission, KEY_ASKED_BLUETOOTH)) askForBluetooth.launch(permission) else openAppSettings()
+        val step = nextStep(
+            access, Build.VERSION.SDK_INT, ::isGranted, ::canAsk,
+            getSystemService(LocationManager::class.java).isLocationEnabled
+        )
+        when (step) {
+            is AccessStep.Ask -> {
+                prefs.edit { putBoolean(step.askedKey, true) }
+                requestPermissions.launch(step.permissions.toTypedArray())
             }
-            Access.CALENDAR -> {
-                val permission = Manifest.permission.READ_CALENDAR
-                if (canAsk(permission, KEY_ASKED_CALENDAR)) askForCalendar.launch(permission) else openAppSettings()
-            }
-            Access.CALENDAR_EDIT -> {
-                val permission = Manifest.permission.WRITE_CALENDAR
-                if (canAsk(permission, KEY_ASKED_CALENDAR_EDIT)) {
-                    askForCalendarEdit.launch(arrayOf(Manifest.permission.READ_CALENDAR, permission))
-                } else {
-                    openAppSettings()
-                }
-            }
-            Access.READ_NOTIFICATIONS -> askToReadNotifications()
-            // A list of apps: Android has no public way to open Automaton's own switch
-            Access.DO_NOT_DISTURB -> startFirst(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-            Access.SYSTEM_SETTINGS -> startFirst(
-                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")),
-                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
-            )
-            Access.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
-            }
+            is AccessStep.Open -> open(step.page)
+            null -> {}
         }
     }
 
-    private fun askForNotifications() {
-        val permission = Manifest.permission.POST_NOTIFICATIONS
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canAsk(permission, KEY_ASKED_NOTIFICATIONS)) {
-            askForNotifications.launch(permission)
-        } else {
-            startActivity(
+    /** Once refused for good, Android no longer shows its dialog for a permission. */
+    private fun canAsk(permission: String, askedKey: String) =
+        !prefs.getBoolean(askedKey, false) || shouldShowRequestPermissionRationale(permission)
+
+    private fun open(page: SettingsPage) {
+        val ownPackage = Uri.parse("package:$packageName")
+        when (page) {
+            SettingsPage.APP -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ownPackage))
+            SettingsPage.APP_NOTIFICATIONS -> startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             )
+            SettingsPage.LOCATION -> startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            SettingsPage.BATTERY -> askForBackground()
+            SettingsPage.NOTIFICATION_ACCESS -> askToReadNotifications()
+            // A list of apps: Android has no public way to open Automaton's own switch
+            SettingsPage.DO_NOT_DISTURB -> startFirst(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            SettingsPage.SYSTEM_SETTINGS -> startFirst(
+                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, ownPackage),
+                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
+            )
+            // Only asked for where Android has it
+            SettingsPage.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, ownPackage))
+            }
         }
     }
-
-    /**
-     * Whether Android will show its dialog for [permission]; if so, call it only right before asking.
-     * Once refused for good, Android no longer shows the dialog, so only Settings can change it.
-     */
-    private fun canAsk(permission: String, askedKey: String): Boolean {
-        val canAsk = !prefs.getBoolean(askedKey, false) || shouldShowRequestPermissionRationale(permission)
-        if (canAsk) prefs.edit { putBoolean(askedKey, true) }
-        return canAsk
-    }
-
-    /** Asks for the next thing that is missing. */
-    private fun askForWifiNames() {
-        val fine = Manifest.permission.ACCESS_FINE_LOCATION
-        val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION
-        when {
-            !isGranted(fine) && canAsk(fine, KEY_ASKED_LOCATION) ->
-                askForLocation.launch(arrayOf(fine, Manifest.permission.ACCESS_COARSE_LOCATION))
-            isGranted(fine) && !isGranted(background) && canAsk(background, KEY_ASKED_BACKGROUND_LOCATION) ->
-                askForBackgroundLocation.launch(background)
-            !isGranted(fine) || !isGranted(background) -> openAppSettings()
-            !getSystemService(LocationManager::class.java).isLocationEnabled ->
-                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-        }
-    }
-
-    private fun openAppSettings() =
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
 
     // Automations must run whenever their trigger happens, which is an accepted use of the exemption
     @SuppressLint("BatteryLife")
@@ -270,11 +232,5 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_SETUP_DONE = "done"
-        const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
-        const val KEY_ASKED_BLUETOOTH = "asked_bluetooth"
-        const val KEY_ASKED_CALENDAR = "asked_calendar"
-        const val KEY_ASKED_CALENDAR_EDIT = "asked_calendar_edit"
-        const val KEY_ASKED_LOCATION = "asked_location"
-        const val KEY_ASKED_BACKGROUND_LOCATION = "asked_background_location"
     }
 }
