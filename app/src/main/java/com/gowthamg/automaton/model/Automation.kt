@@ -283,6 +283,14 @@ data class Automation(
     }
 }
 
+/** What to say when a tapped tag runs nothing. */
+fun List<Automation>.idleTagMessage(tagId: String): String {
+    // Only routines that are off can have the tag and not run for it
+    val off = filter { a -> a.triggers.any { it is Trigger.Nfc && it.tagId == tagId } }.map { it.name }
+    if (off.isEmpty()) return "No routine uses this NFC tag"
+    return "${off.joinToString(" and ")} ${if (off.size == 1) "is" else "are"} turned off"
+}
+
 /** A copy for the user to change: off, no longer the plugin or what was exported, and without the tile. */
 fun Automation.duplicated(): Automation = copy(
     id = UUID.randomUUID().toString(),

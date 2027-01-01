@@ -26,6 +26,7 @@ import com.gowthamg.automaton.model.Permissions
 import com.gowthamg.automaton.model.SEEN_EVENTS
 import com.gowthamg.automaton.model.Situation
 import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.model.idleTagMessage
 import com.gowthamg.automaton.model.cleaned
 import com.gowthamg.automaton.model.flatten
 import com.gowthamg.automaton.model.freeTileSlot
@@ -233,7 +234,7 @@ class TriggerManager(
             loading.join()
             val matches = automations.mapNotNull { a -> a.nfcTrigger(tagId)?.let { a to it } }
             // Automaton took the tag from Android, so say why nothing happens
-            if (matches.isEmpty()) host.toast("No routine uses this NFC tag", true)
+            if (matches.isEmpty()) host.toast(automations.idleTagMessage(tagId), true)
             matches.filter { (automation) -> !firing.isBusy(automation.id) }.forEach { (automation, trigger) ->
                 fireAutomation(
                     automation, trigger.displayName, trigger.scriptType, JSONObject().put("name", trigger.name)
