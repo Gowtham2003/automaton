@@ -191,7 +191,24 @@ While Do Not Disturb is on, `sound.getMode()` returns `"silent"`. Setting `"norm
 | `storage.get(key, fallback)` | The saved value, else the fallback, else `null` | |
 | `storage.set(key, value)` | Saves text, a number, `true` or `false`, a list or an object | |
 | `storage.delete(key)` | Forgets it | |
+| `storage.keys()` | The saved keys, sorted | |
+| `base64.encode(text, { urlSafe })` | The text, as UTF-8, in Base64. `urlSafe: true` uses `-` and `_` without padding | |
+| `base64.decode(data)` | The text. Takes both alphabets, with or without padding, and ignores line breaks and spaces. What isn't UTF-8 text is an error | |
+| `crypto.hash(text, { algorithm, encoding })` | The digest | |
+| `crypto.hmac(message, { key, keyEncoding, algorithm, encoding })` | The HMAC signature. Only `key` is required | |
+| `crypto.randomBytes(count, { encoding })` | 1 to 1024 secure random bytes. Use it rather than `Math.random()` for secrets | |
+| `crypto.randomUUID()` | A random version 4 UUID | |
 | `time.sleep(ms)` | Waits | |
+
+#### Encoding and signing
+
+| Option | |
+|---|---|
+| `algorithm` | `"sha256"` (default), `"sha1"` or `"sha512"`. `hash` also takes `"md5"`, for older services |
+| `encoding` | Of the result: `"hex"` (default), `"base64"` or `"base64url"` |
+| `keyEncoding` | How the key is written: `"text"` (default), `"hex"` or `"base64"`. With `"hex"`, one signature can be the next one's key |
+
+Text, message, key and data can be up to 1,000,000 characters each.
 
 #### Web requests
 
@@ -262,6 +279,18 @@ atm.notify.toast(list.length + ' saved');
 
 ```js
 await atm.http.post('https://example.com/events', { json: atm.context.trigger, attempts: 3 });
+```
+
+**Sign a request**
+
+```js
+const time = String(Date.now());
+const body = JSON.stringify(atm.context.trigger);
+const signature = await atm.crypto.hmac(time + body, { key: atm.context.settings.secret });
+await atm.http.post('https://example.com/events', {
+    body,
+    headers: { 'X-Time': time, 'X-Signature': signature },
+});
 ```
 
 **Tell you when a site is down**
