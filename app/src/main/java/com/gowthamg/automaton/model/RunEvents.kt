@@ -13,3 +13,21 @@ internal val SCREEN_EVENTS = ScreenState.entries.map { Trigger.Screen(it).displa
 
 /** Runs that follow something the user just did with the phone, so they should see the result. */
 internal val SEEN_EVENTS = USER_EVENTS + Trigger.Nfc("", "").displayName
+
+/** What kind of thing started a run, as far as its event tells. [OTHER] events read well as they are. */
+internal enum class EventKind { USER, SHARE, PHONE_START, NFC, NOTIFICATION, CALENDAR, ROUTINE, REPEAT, DAILY, OTHER }
+
+// The digits are the phone's own, which needn't be 0 to 9
+private val DAILY_EVENT = Regex("""\p{Nd}{2}:\p{Nd}{2} daily""")
+
+internal fun eventKind(event: String): EventKind = when (event) {
+    EVENT_MANUAL -> EventKind.USER
+    Trigger.Share.displayName -> EventKind.SHARE
+    Trigger.PhoneStart.displayName -> EventKind.PHONE_START
+    Trigger.Nfc("", "").displayName -> EventKind.NFC
+    Trigger.AppNotification("", "").displayName -> EventKind.NOTIFICATION
+    Trigger.CalendarEvent().displayName -> EventKind.CALENDAR
+    EVENT_ROUTINE -> EventKind.ROUTINE
+    in INTERVALS.map { Trigger.Interval(it).displayName } -> EventKind.REPEAT
+    else -> if (DAILY_EVENT.matches(event)) EventKind.DAILY else EventKind.OTHER
+}

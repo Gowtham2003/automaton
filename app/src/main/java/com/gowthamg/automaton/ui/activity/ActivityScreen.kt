@@ -49,13 +49,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.gowthamg.automaton.model.EVENT_ROUTINE
-import com.gowthamg.automaton.model.INTERVALS
+import com.gowthamg.automaton.model.EventKind
 import com.gowthamg.automaton.model.NO_OUTPUT
 import com.gowthamg.automaton.model.RunRecord
 import com.gowthamg.automaton.model.RunStats
-import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.durationText
+import com.gowthamg.automaton.model.eventKind
 import com.gowthamg.automaton.model.foldRepeats
 import com.gowthamg.automaton.ui.action.duration
 import com.gowthamg.automaton.ui.common.EmptyMessage
@@ -359,7 +358,7 @@ internal fun RunRow(
 private fun RunDetails(run: RunRecord) {
     val duration = run.durationMs
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        run.event?.let { DetailRow("Started by", startedBy(it, isDaily = run.scheduledAt != null)) }
+        run.event?.let { DetailRow("Started by", startedBy(it)) }
         run.scheduledAt?.let { DetailRow("Set for", exactTime(it)) }
         if (duration == null) {
             // Older runs only have the time they ended
@@ -390,23 +389,19 @@ private fun DetailRow(label: String, value: String) {
 internal const val NOTABLE_DELAY_MS = 60_000L
 
 /** In words, what the script gets as `atm.context.trigger.label`. */
-internal fun startedBy(event: String, isDaily: Boolean): String = when (event) {
-    Trigger.Manual.displayName -> "You"
-    Trigger.Share.displayName -> "Something you shared"
-    Trigger.PhoneStart.displayName -> "The phone starting"
-    NFC_EVENT -> "An NFC tag"
-    NOTIFICATION_EVENT -> "A notification"
-    CALENDAR_EVENT -> "A calendar event"
-    EVENT_ROUTINE -> "Another routine"
-    in REPEAT_EVENTS -> "Repeat: ${event.replaceFirstChar { it.lowercase() }}"
+internal fun startedBy(event: String): String = when (eventKind(event)) {
+    EventKind.USER -> "You"
+    EventKind.SHARE -> "Something you shared"
+    EventKind.PHONE_START -> "The phone starting"
+    EventKind.NFC -> "An NFC tag"
+    EventKind.NOTIFICATION -> "A notification"
+    EventKind.CALENDAR -> "A calendar event"
+    EventKind.ROUTINE -> "Another routine"
+    EventKind.REPEAT -> "Repeat: ${event.replaceFirstChar { it.lowercase() }}"
     // The event itself always has a 24-hour time
-    else -> if (isDaily) "Time of day" else event
+    EventKind.DAILY -> "Time of day"
+    EventKind.OTHER -> event
 }
-
-private val NFC_EVENT = Trigger.Nfc("", "").displayName
-private val NOTIFICATION_EVENT = Trigger.AppNotification("", "").displayName
-private val CALENDAR_EVENT = Trigger.CalendarEvent().displayName
-private val REPEAT_EVENTS = INTERVALS.map { Trigger.Interval(it).displayName }
 
 /** With seconds, and like [timeOfDay] in the phone's 12 or 24 hour setting. */
 @Composable
