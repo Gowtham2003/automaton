@@ -122,4 +122,12 @@ class BackupTest {
         assertEquals(listOf(Action.RunRoutine("new")).toScript(), restored[0].first.script)
         assertEquals(mapOf("n" to "1"), restored[1].second)
     }
+
+    @Test fun restoringLeavesCodeAndUnchangedIdsAsTheyAre() {
+        val byHand = own.copy(script = "atm.routine.run('plugin')")
+        val actions = listOf(Action.RunRoutine("elsewhere"))
+        val caller = own.copy(id = "caller", script = actions.toScript(), actions = actions)
+        val restored = Backup(1, listOf(byHand, caller), emptyMap()).restoredInto(listOf(plugin)).map { it.first }
+        assertEquals(listOf(byHand, caller), restored)
+    }
 }
