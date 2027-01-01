@@ -50,13 +50,13 @@ class ChargerTest {
     @Test
     fun `a routine asking for any power and the one that changed runs once`() {
         val both = listOf(on(PlugType.ANY), on(PlugType.AC))
-        assertEquals(listOf(on(PlugType.AC)), both.runsFor(chargerTriggers(null, PlugType.AC)))
+        assertEquals(listOf(on(PlugType.AC)), both.run(chargerTriggers(null, PlugType.AC)))
     }
 
     @Test
     fun `a change of source runs a routine for what was lost and for what came`() {
         val both = listOf(on(PlugType.WIRELESS), off(PlugType.AC))
-        assertEquals(both.reversed(), both.runsFor(chargerTriggers(PlugType.AC, PlugType.WIRELESS)))
+        assertEquals(both, both.run(chargerTriggers(PlugType.AC, PlugType.WIRELESS)))
     }
 
     @Test
@@ -65,4 +65,7 @@ class ChargerTest {
         assertEquals("usb", sourceKey(on(PlugType.USB), PlugType.AC, PlugType.USB))
         assertEquals(null, sourceKey(on(PlugType.ANY), null, PlugType.ANY))
     }
+
+    private fun List<Trigger.Charger>.run(fired: List<Trigger.Charger>) =
+        listOf(Automation(name = "Lamp", triggers = this, script = "")).runsFor { it in fired }.map { it.second }
 }

@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.RequiresApi
+import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.UNREADABLE_SSID
 import com.gowthamg.automaton.phone.ssidName
 import org.json.JSONObject
@@ -96,8 +97,11 @@ internal class WifiSource(private val host: TriggerHost) : TriggerSource {
 
     private fun settleWifi() {
         settling.after {
-            wifiCallback?.tracker?.update(latestWifi)?.forEach {
-                host.fireAll(it, JSONObject().put("name", it.ssid).put("connected", it.connected))
+            val fired = wifiCallback?.tracker?.update(latestWifi).orEmpty()
+            host.automations.runsFor { it in fired }.forEach { (automation, trigger) ->
+                val wifi = trigger as Trigger.Wifi
+                val data = JSONObject().put("name", wifi.ssid).put("connected", wifi.connected)
+                host.fire(automation, wifi, data, null)
             }
         }
     }

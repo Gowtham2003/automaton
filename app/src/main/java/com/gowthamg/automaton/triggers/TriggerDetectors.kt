@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.triggers
 
+import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.PlugType
 import com.gowthamg.automaton.model.ShownNotification
 import com.gowthamg.automaton.model.Trigger
@@ -29,11 +30,33 @@ fun chargerTriggers(old: PlugType?, new: PlugType?): List<Trigger.Charger> {
 }
 
 /**
- * Which of the [fired] charger triggers a routine with these triggers runs for: at most one for connecting and one
- * for disconnecting, the one that names a source if it has that too.
+ * Which triggers a change runs: [matches] says which ones it is about, and each enabled routine runs for at most
+ * one of them. Connecting and disconnecting are changes of their own, such as when one Wi-Fi network is left for
+ * another. Of two for the same change, the one that says more wins, such as a named network over any network.
  */
-fun List<Trigger>.runsFor(fired: List<Trigger.Charger>): List<Trigger.Charger> =
-    fired.filter { it in this }.groupBy { it.connected }.values.map { it.last() }
+fun List<Automation>.runsFor(matches: (Trigger) -> Boolean): List<Pair<Automation, Trigger>> =
+    filter { it.enabled }.flatMap { automation ->
+        automation.triggers.filter(matches).groupBy { it.connection }.values
+            .map { alike -> automation to alike.maxBy { it.detail } }
+    }
+
+/** Whether a trigger is about connecting or disconnecting, where one change can be both. */
+private val Trigger.connection
+    get() = when (this) {
+        is Trigger.Wifi -> connected
+        is Trigger.Charger -> connected
+        else -> null
+    }
+
+/** How much a trigger names of what it waits for. */
+private val Trigger.detail
+    get() = when (this) {
+        is Trigger.Wifi -> if (ssid.isEmpty()) 0 else 1
+        is Trigger.Charger -> if (source == PlugType.ANY) 0 else 1
+        is Trigger.Bluetooth -> if (address.isEmpty()) 0 else 1
+        is Trigger.AppNotification -> listOf(app, words).count { it.isNotBlank() }
+        else -> 0
+    }
 
 /** The script's `source`: what [trigger] is about, or null if Android doesn't say which kind it is. */
 fun sourceKey(trigger: Trigger.Charger, old: PlugType?, new: PlugType?): String? =

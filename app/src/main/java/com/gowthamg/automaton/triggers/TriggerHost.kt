@@ -22,11 +22,9 @@ internal class TriggerHost(
     /** For a source to wait until a change has settled. */
     fun settling() = Settling(::launchAwake)
 
-    /** Fire all enabled automations that have exactly this [trigger] (used for network, Wi-Fi, charger, screen and headphones). */
+    /** Runs the routines with exactly this [trigger] (used for network, VPN, screen, headphones and the like). */
     fun fireAll(trigger: Trigger, data: JSONObject) {
-        automations
-            .filter { it.enabled && trigger in it.triggers }
-            .forEach { fire(it, trigger, data, null) }
+        automations.runsFor { it == trigger }.forEach { (automation) -> fire(automation, trigger, data, null) }
     }
 }
 

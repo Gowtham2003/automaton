@@ -104,14 +104,13 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
     private fun onPlug(plug: PlugType?) {
         charger?.report(plug) { old, new ->
             val fired = chargerTriggers(old, new)
-            host.automations.filter { it.enabled }.forEach { automation ->
-                automation.triggers.runsFor(fired).forEach { trigger ->
-                    val data = JSONObject()
-                        .put("connected", trigger.connected)
-                        .put("level", context.currentBatteryLevel())
-                        .putOpt("source", sourceKey(trigger, old, new))
-                    host.fire(automation, trigger, data, null)
-                }
+            host.automations.runsFor { it in fired }.forEach { (automation, trigger) ->
+                val changed = trigger as Trigger.Charger
+                val data = JSONObject()
+                    .put("connected", changed.connected)
+                    .put("level", context.currentBatteryLevel())
+                    .putOpt("source", sourceKey(changed, old, new))
+                host.fire(automation, changed, data, null)
             }
         }
     }

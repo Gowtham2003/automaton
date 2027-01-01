@@ -16,9 +16,8 @@ internal class NotificationSource(private val host: TriggerHost) : TriggerSource
     }
 
     private fun onNotification(shown: ShownNotification) {
-        host.automations.filter { it.enabled }.forEach { automation ->
-            val trigger = automation.triggers.filterIsInstance<Trigger.AppNotification>()
-                .firstOrNull { it.isFor(shown) } ?: return@forEach
+        val matches = { trigger: Trigger -> trigger is Trigger.AppNotification && trigger.isFor(shown) }
+        host.automations.runsFor(matches).forEach { (automation, trigger) ->
             val data = notificationData(shown, context.appLabel(shown.app) ?: shown.app, automation.permissions)
             host.fire(automation, trigger, data, null)
         }
