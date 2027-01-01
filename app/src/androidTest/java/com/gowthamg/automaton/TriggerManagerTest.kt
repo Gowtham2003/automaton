@@ -216,7 +216,8 @@ class TriggerManagerTest {
     private fun onMain(block: suspend CoroutineScope.() -> Unit) =
         runBlocking { withContext(Dispatchers.Main, block) }
 
-    private fun sandboxPid() = shell("pgrep -f ${instrumentation.targetContext.packageName}:.*js_sandbox").trim()
+    // The process is named after the app on newer Android, and after WebView on Android 14
+    private fun sandboxPid() = shell("pgrep -f js_sandboxed_process").trim()
 
     private fun shell(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
