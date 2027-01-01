@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
-import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -18,6 +17,7 @@ import java.util.concurrent.FutureTask
 const val PLAYGROUND = "playground"
 
 private const val FILE = "debug.log"
+
 private const val OLDER_FILE = "debug.1.log"
 
 /** A link: its scheme, then any user name, password and host, then the rest, which can hold keys. */
@@ -74,30 +74,12 @@ fun skipText(reason: SkipReason): String = when (reason) {
     SkipReason.NotStarted -> "Android didn't let Automaton start"
 }
 
-/** What came back for a request. The [url] is where the redirects led. */
-data class RequestInfo(
-    val url: URL,
-    val status: Int,
-    val bytes: Long?,
-    /** By name in lower case. */
-    val headers: Map<String, String>,
-    /** Tells whether two downloads got the same picture. */
-    val fingerprint: String?,
-    /** What the routine asked for, before any redirects. */
-    val asked: URL? = null,
-    /** Why there was no answer. */
-    val failure: String? = null
-)
-
 /** The whole link, and the one that was asked for if it led elsewhere. */
 fun requestDetail(info: RequestInfo): String {
     val got = info.url.toString()
     val asked = info.asked?.toString()
     return if (asked == null || asked == got) got else "$asked -> $got"
 }
-
-/** Those that tell how old an answer is, and whether it came from a cache. */
-val LOGGED_HEADERS = listOf("date", "cache-control", "age", "x-cache", "x-vercel-cache", "cf-cache-status")
 
 /** Without the path and query. */
 fun requestText(info: RequestInfo): String = buildList {

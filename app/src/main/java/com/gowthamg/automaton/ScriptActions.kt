@@ -1,10 +1,8 @@
 package com.gowthamg.automaton
 
-import android.app.Activity
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -20,12 +18,10 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
 import android.net.wifi.WifiManager
-import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.widget.Toast
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -57,20 +53,6 @@ private val MEDIA_KEYS = mapOf(
     "next" to KeyEvent.KEYCODE_MEDIA_NEXT,
     "previous" to KeyEvent.KEYCODE_MEDIA_PREVIOUS
 )
-
-/** These reach files or parts of apps that a link in a browser can't. */
-private val BLOCKED_SCHEMES = setOf("file", "content", "intent", "android-app", "javascript", "data")
-
-/**
- * The scheme of an address to open, which can also be an app's own kind of link, such as `geo:` or `spotify:`.
- * [function] is who the refusal is from.
- */
-fun linkScheme(url: String, function: String = "apps.openUrl"): String {
-    val scheme = Regex("([A-Za-z][A-Za-z0-9+.-]*):.+").matchEntire(url.trim())?.groupValues?.get(1)?.lowercase()
-    requireNotNull(scheme) { "$function() needs a full address, such as https://example.com" }
-    require(scheme !in BLOCKED_SCHEMES) { "$function() can't open $scheme: links" }
-    return scheme
-}
 
 /** The name of an app, or null if it isn't installed or Android hides it from Automaton. */
 fun Context.appLabel(packageName: String): String? = try {
@@ -379,34 +361,5 @@ class ScriptActions(private val context: Context) {
         const val OPEN_WAIT_MS = 1_500L
         const val SPEECH_START_MS = 10_000L
         const val SPEECH_MAX_MS = 4 * 60_000L
-    }
-}
-
-/** Shows nothing; opens the target of [request]. See [ScriptActions.openUrl]. Main thread only. */
-class OpenActivity : Activity() {
-
-    class Request(val target: Intent) {
-        val started = CompletableDeferred<Unit>()
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        request?.let {
-            request = null
-            it.started.complete(Unit)
-            try {
-                startActivity(it.target)
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(this, "No app can open this", Toast.LENGTH_SHORT).show()
-            } catch (_: SecurityException) {
-                Toast.makeText(this, "That app doesn't allow being opened", Toast.LENGTH_SHORT).show()
-            }
-        }
-        finish()
-    }
-
-    companion object {
-        /** Kept here rather than in the intent, so that nothing else can choose the target. */
-        var request: Request? = null
     }
 }

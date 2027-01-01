@@ -1,6 +1,5 @@
 package com.gowthamg.automaton.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,7 +24,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,15 +37,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.JsBridge
-import com.gowthamg.automaton.ui.theme.LocalPanelColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,29 +163,5 @@ private fun Output(output: List<JsBridge.OutputLine>, scrollTo: Boolean) {
     ) {
         SectionTitle("Output")
         OutputPanel(output)
-    }
-}
-
-/** What a script printed, with its errors in another colour. */
-@Composable
-internal fun OutputPanel(output: List<JsBridge.OutputLine>) {
-    val panel = LocalPanelColors.current
-    SelectionContainer(
-        Modifier
-            .fillMaxWidth()
-            .background(panel.background, RoundedCornerShape(20.dp))
-            .padding(16.dp)
-    ) {
-        Text(
-            text = buildAnnotatedString {
-                output.forEachIndexed { i, line ->
-                    if (i > 0) append('\n')
-                    if (line.isError) withStyle(SpanStyle(color = panel.failure)) { append(line.text) }
-                    else append(line.text)
-                }
-            },
-            color = panel.content,
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-        )
     }
 }

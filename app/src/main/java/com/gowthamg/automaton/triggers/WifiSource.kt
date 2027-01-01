@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.triggers
 
+import com.gowthamg.automaton.UNREADABLE_SSID
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -73,7 +74,7 @@ internal class WifiSource(private val host: TriggerHost) : TriggerSource {
 
         // Follows onAvailable
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            if (network == current) onWifi(if (readNames) readName(caps) else WifiTracker.UNREADABLE)
+            if (network == current) onWifi(if (readNames) readName(caps) else UNREADABLE_SSID)
         }
 
         override fun onLost(network: Network) {

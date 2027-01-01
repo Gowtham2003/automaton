@@ -203,7 +203,7 @@ object AutomationJson {
             } ?: emptyMap(),
             plugin = if (has("plugin")) getJSONObject("plugin").toPluginInfo() else null,
             exportedAs = optJSONObject("exportedAs")?.toPluginInfo(),
-            tileSlot = optInt("tileSlot").takeIf { it in Tiles.SLOTS },
+            tileSlot = optInt("tileSlot").takeIf { it in TILE_SLOTS },
             // As for permissions: without its conditions it would run when it shouldn't
             conditions = if (has("conditions")) ConditionJson.decode(getJSONObject("conditions")) else NO_CONDITIONS
         )

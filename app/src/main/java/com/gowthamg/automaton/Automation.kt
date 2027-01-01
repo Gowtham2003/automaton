@@ -198,6 +198,12 @@ enum class ScreenState { ON, OFF, UNLOCKED }
 
 enum class SunEvent { SUNRISE, SUNSET }
 
+/** Stands for the name of a Wi-Fi network that Android doesn't let us see. */
+const val UNREADABLE_SSID = ""
+
+/** The Quick Settings tiles there are; see [Automation.tileSlot]. */
+val TILE_SLOTS = 1..5
+
 /** In minutes. Each divides a day evenly, so the clock times are the same every day. Declare before [TRIGGER_TYPES]. */
 val INTERVALS = listOf(15, 30, 60, 120, 180, 240, 360, 480, 720)
 
@@ -239,7 +245,7 @@ data class Automation(
     val plugin: PluginInfo? = null,
     /** How the user last exported this automation, so that the next version gets the same ID. */
     val exportedAs: PluginInfo? = null,
-    /** The Quick Settings tile that runs this, from [Tiles.SLOTS], or null. No two automations share one. */
+    /** The Quick Settings tile that runs this, from [TILE_SLOTS], or null. No two automations share one. */
     val tileSlot: Int? = null,
     /** Checked when a trigger fires, but not when the user starts it. */
     val conditions: Condition.Group = NO_CONDITIONS,

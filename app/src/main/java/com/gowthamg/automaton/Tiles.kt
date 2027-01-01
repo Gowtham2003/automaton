@@ -41,7 +41,7 @@ object Tiles {
         TileService1::class.java, TileService2::class.java, TileService3::class.java,
         TileService4::class.java, TileService5::class.java
     )
-    val SLOTS = 1..SERVICES.size
+    val SLOTS = TILE_SLOTS
 
     /** The tile's name in the manifest, which Android shows until the tile has been added. */
     fun label(slot: Int) = "Automaton $slot"

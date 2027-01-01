@@ -7,8 +7,6 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.widget.Toast
 import com.gowthamg.automaton.script.Phone
-import com.gowthamg.automaton.triggers.currentPower
-import com.gowthamg.automaton.triggers.hasHeadphonesNow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

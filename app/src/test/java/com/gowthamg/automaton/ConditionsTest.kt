@@ -78,7 +78,7 @@ class ConditionsTest {
 
     @Test
     fun aNetworkWhoseNameCannotBeReadIsNeitherOneNorTheOther() {
-        val unreadable = now.copy(wifi = WifiTracker.UNREADABLE)
+        val unreadable = now.copy(wifi = UNREADABLE_SSID)
         assertFalse(Condition.Wifi("Home", connected = true).isMet(unreadable))
         assertFalse(Condition.Wifi("Home", connected = false).isMet(unreadable))
         assertTrue(Condition.Wifi("", connected = true).isMet(unreadable))

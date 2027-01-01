@@ -50,7 +50,7 @@ data class Situation(
     val dayOfWeek: Int,
     val isPluggedIn: Boolean,
     val batteryLevel: Int,
-    /** The network's name, null for no Wi-Fi, or [WifiTracker.UNREADABLE]. */
+    /** The network's name, null for no Wi-Fi, or [UNREADABLE_SSID]. */
     val wifi: String?,
     val isScreenOn: Boolean,
     val isOnline: Boolean,
@@ -85,7 +85,7 @@ fun Condition.isMet(now: Situation): Boolean = when (this) {
     is Condition.Wifi -> when {
         ssid.isEmpty() -> (now.wifi != null) == connected
         // It may or may not be this network, so don't claim either
-        now.wifi == WifiTracker.UNREADABLE -> false
+        now.wifi == UNREADABLE_SSID -> false
         else -> (now.wifi == ssid) == connected
     }
     is Condition.Internet -> now.isOnline == connected

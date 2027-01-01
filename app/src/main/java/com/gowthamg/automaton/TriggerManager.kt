@@ -11,8 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.gowthamg.automaton.triggers.TriggerHost
 import com.gowthamg.automaton.triggers.TriggerSources
-import com.gowthamg.automaton.triggers.currentBatteryLevel
-import com.gowthamg.automaton.triggers.isPluggedInNow
 import java.security.GeneralSecurityException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

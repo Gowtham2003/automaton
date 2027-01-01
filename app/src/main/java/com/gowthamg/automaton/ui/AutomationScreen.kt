@@ -19,15 +19,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,21 +46,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.Skip
 import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.PermissionSummary
-import com.gowthamg.automaton.Permissions
-import com.gowthamg.automaton.PluginInfo
 import com.gowthamg.automaton.RunRecord
 import com.gowthamg.automaton.RunStats
 import com.gowthamg.automaton.Setting
 import com.gowthamg.automaton.SettingType
 import com.gowthamg.automaton.Tiles
-import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.durationText
 import com.gowthamg.automaton.missingSettings
 
@@ -332,22 +325,6 @@ private fun PermissionSection(summary: List<PermissionSummary>) {
     if (expanded) others.forEach { PermissionRow(it) }
 }
 
-/** The name and what kind of trigger starts it, at the top of an automation's or plugin's page. */
-@Composable
-internal fun AutomationHeader(name: String, trigger: Trigger, active: Boolean = true, trailing: @Composable () -> Unit = {}) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        TriggerTile(trigger, size = 64.dp, active = active)
-        Text(
-            name,
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() }
-        )
-        trailing()
-    }
-}
-
 private fun Automation.shownValue(setting: Setting): String {
     val value = settingValues[setting.key] ?: setting.default
     return when {
@@ -356,71 +333,4 @@ private fun Automation.shownValue(setting: Setting): String {
         value is Boolean -> if (value) "On" else "Off"
         else -> setting.inputFor(value).ifEmpty { "Empty" }
     }
-}
-
-@Composable
-internal fun PluginDetails(plugin: PluginInfo) {
-    if (plugin.description.isNotEmpty()) Text(plugin.description)
-    PluginSource(plugin)
-}
-
-@Composable
-private fun PluginSource(plugin: PluginInfo) {
-    val source = when {
-        plugin.official -> "Official plugin"
-        plugin.author.isNotEmpty() -> "Plugin by ${plugin.author}"
-        else -> "Plugin"
-    }
-    SecondaryText("$source, version ${plugin.version}")
-}
-
-@Composable
-internal fun PermissionList(permissions: Permissions, settings: List<Setting>) {
-    SectionTitle("Allowed to")
-    val summary = permissions.summarize(settings)
-    if (summary.isEmpty()) SecondaryText("Nothing that needs permission")
-    summary.forEach { PermissionRow(it) }
-}
-
-@Composable
-internal fun PermissionRow(permission: PermissionSummary) {
-    val color = MaterialTheme.colorScheme.run { if (permission.isWarning) error else onSurface }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(
-            if (permission.isWarning) Icons.Filled.Warning else Icons.Filled.Check,
-            contentDescription = if (permission.isWarning) "Warning" else null,
-            tint = MaterialTheme.colorScheme.run { if (permission.isWarning) error else primary }
-        )
-        Text(permission.text, color = color)
-    }
-}
-
-@Composable
-internal fun ScriptSection(script: String) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    // Its text lines up with the other sections, without the button's own padding
-    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.offset(x = (-12).dp)) {
-        Text(if (expanded) "Hide script" else "Show script")
-    }
-    if (expanded) {
-        SelectionContainer {
-            Text(highlighted(script), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
-        }
-    }
-}
-
-@Composable
-internal fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier
-            .padding(top = 16.dp)
-            .semantics { heading() }
-    )
-}
-
-@Composable
-internal fun SecondaryText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
