@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.ui.plugin
 
+import com.gowthamg.automaton.model.permissionsNeededBy
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,7 +38,6 @@ import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Permission
 import com.gowthamg.automaton.model.Permissions
 import com.gowthamg.automaton.model.PluginInfo
-import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.plugin.AutomatonPackage
 import com.gowthamg.automaton.plugin.InvalidPackageException
 import com.gowthamg.automaton.script.suggestPermissions
@@ -68,11 +68,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
     var description by rememberSaveable { mutableStateOf(previous?.description.orEmpty()) }
     var hosts by rememberSaveable { mutableStateOf(suggested.network.joinToString("\n")) }
     var granted by rememberSaveable {
-        val reads = automation.triggers.any { it is Trigger.AppNotification }
-        var needed = suggested.granted
-        if (reads) needed = needed + Permission.READ_NOTIFICATIONS
-        if (automation.usesCalendar) needed = needed + Permission.CALENDAR
-        mutableStateOf(needed)
+        mutableStateOf(suggested.granted + permissionsNeededBy(automation.triggers, automation.conditions))
     }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 

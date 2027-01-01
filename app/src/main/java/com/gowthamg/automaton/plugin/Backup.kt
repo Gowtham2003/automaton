@@ -1,8 +1,8 @@
 package com.gowthamg.automaton.plugin
 
+import com.gowthamg.automaton.model.missingSetup
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.SettingType
-import com.gowthamg.automaton.model.missingSettings
 import com.gowthamg.automaton.store.AutomationJson
 import org.json.JSONArray
 import org.json.JSONException
@@ -114,5 +114,5 @@ fun Automation.restoredOver(current: Automation?): Automation {
         tileSlot = current?.tileSlot,
         settingValues = settingValues + keptSecrets
     )
-    return restored.copy(enabled = enabled && restored.missingSettings().isEmpty())
+    return restored.copy(enabled = enabled && restored.missingSetup().isEmpty())
 }

@@ -1,11 +1,11 @@
 package com.gowthamg.automaton.ui.routines
 
+import com.gowthamg.automaton.model.missingSetup
 import com.gowthamg.automaton.access.ownNeededAccess
 import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.RunRecord
 import com.gowthamg.automaton.model.Trigger
-import com.gowthamg.automaton.model.missingSettings
 import com.gowthamg.automaton.model.nextAlarm
 
 /** Why the home list puts a routine first. */
@@ -21,8 +21,8 @@ sealed interface Attention {
  * the rest only matters for one that is on. [lastRun] is its latest.
  */
 fun Automation.attention(lastRun: RunRecord?, missing: Set<Access>): Attention? {
-    val unfilled = missingSettings()
-    if (unfilled.isNotEmpty()) return Attention.NeedsSetup(unfilled.map { it.label })
+    val unfilled = missingSetup()
+    if (unfilled.isNotEmpty()) return Attention.NeedsSetup(unfilled)
     if (!enabled) return null
     ownNeededAccess(missing)?.let { return Attention.NeedsAccess(it) }
     return lastRun?.takeUnless { it.success }?.let { Attention.Failed(it) }

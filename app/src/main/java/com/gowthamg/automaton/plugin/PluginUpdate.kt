@@ -1,9 +1,9 @@
 package com.gowthamg.automaton.plugin
 
+import com.gowthamg.automaton.model.missingSetup
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Permissions
 import com.gowthamg.automaton.model.effectiveSettings
-import com.gowthamg.automaton.model.missingSettings
 
 /** What [newer] allows that this doesn't. */
 fun Permissions.addedIn(newer: Permissions) = Permissions(newer.network - network, newer.granted - granted)
@@ -43,7 +43,7 @@ fun Automation.updatedTo(newer: AutomatonPackage): Automation {
     require(current.id == newer.info.id) { "A different plugin" }
     val updated = withPackage(newer).copy(plugin = newer.info.copy(official = current.official))
     val asksForMore = newPermissions(newer) != Permissions()
-    return updated.copy(enabled = enabled && !asksForMore && updated.missingSettings().isEmpty())
+    return updated.copy(enabled = enabled && !asksForMore && updated.missingSetup().isEmpty())
 }
 
 enum class Change { NONE, ADDED, REMOVED }

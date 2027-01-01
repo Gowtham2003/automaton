@@ -184,16 +184,16 @@ internal fun TriggerRows(triggers: List<Trigger>) {
     }
 }
 
-/** For example "When the battery is below 20%". */
+/** For example "When the battery is below 20%". With [noteMissing], it says what is still to be set up. */
 @Composable
-internal fun Trigger.sentence(): String = when (this) {
+internal fun Trigger.sentence(noteMissing: Boolean = true): String = when (this) {
     is Trigger.Manual -> "When you start it"
     is Trigger.Share -> "When you share text or a link to Automaton"
     is Trigger.NetworkChange -> "When the network changes"
     is Trigger.Wifi -> if (connected) "When connected to $network" else "When disconnected from $network"
     is Trigger.DailyTime -> "Every day at ${timeOfDay(hour, minute)}"
     is Trigger.Interval -> displayName
-    is Trigger.Sun -> (if (offset == 0) "At $time" else displayName) + if (hasLocation) "" else " (no location yet)"
+    is Trigger.Sun -> (if (offset == 0) "At $time" else displayName) + note(noteMissing && !hasLocation, "no location yet")
     is Trigger.PhoneStart -> "When the phone starts"
     is Trigger.BatteryLevel -> "When the battery is ${condition.label} $threshold%"
     is Trigger.Charger -> when (source) {
@@ -213,12 +213,12 @@ internal fun Trigger.sentence(): String = when (this) {
     is Trigger.Headphones -> if (connected) "When headphones are connected" else "When headphones are disconnected"
     is Trigger.Bluetooth -> if (connected) "When connected to $device" else "When disconnected from $device"
     is Trigger.Nfc -> when {
-        tagId.isEmpty() -> "When you tap an NFC tag (not scanned yet)"
+        tagId.isEmpty() -> "When you tap an NFC tag" + note(noteMissing, "not scanned yet")
         name.isEmpty() -> "When you tap your NFC tag"
         else -> "When you tap the NFC tag $name"
     }
     is Trigger.AppNotification -> when {
-        !isChosen -> "When an app shows a notification (not chosen yet)"
+        !isChosen -> "When an app shows a notification" + note(noteMissing, "not chosen yet")
         words.isEmpty() -> "When ${appName(app)} shows a notification"
         app.isEmpty() -> "When a notification contains “$words”"
         else -> "When a notification from ${appName(app)} contains “$words”"
@@ -231,6 +231,8 @@ internal fun Trigger.sentence(): String = when (this) {
         if (calendar.isNotEmpty()) append(" in the $calendar calendar")
     }
 }
+
+private fun note(show: Boolean, text: String) = if (show) " ($text)" else ""
 
 /** All the triggers in one sentence, short enough for a list: many daily times are only counted. */
 @Composable

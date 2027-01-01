@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.ui.routines
 
+import com.gowthamg.automaton.model.missingSetup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +22,6 @@ import com.gowthamg.automaton.model.NO_CONDITIONS
 import com.gowthamg.automaton.model.RunRecord
 import com.gowthamg.automaton.model.Skip
 import com.gowthamg.automaton.model.SkipReason
-import com.gowthamg.automaton.model.missingSettings
 import com.gowthamg.automaton.model.nextAlarm
 import com.gowthamg.automaton.model.skipToShow
 import com.gowthamg.automaton.ui.activity.timeAgo
@@ -50,8 +50,8 @@ internal fun RoutineStatus(
         listOf(automation).neededAccess(missingAccess)?.let { access ->
             Problem(access.hint(), "Allow") { onAllow(access) }
         }
-        val missing = automation.missingSettings()
-        if (missing.isNotEmpty()) Problem("Needs setup: ${missing.joinToString { it.label }}", "Set up", onSetUp)
+        val missing = automation.missingSetup()
+        if (missing.isNotEmpty()) Problem("Needs setup: ${missing.joinToString()}", "Set up", onSetUp)
         if (automation.enabled && latest?.success == false) {
             val error = latest.summaryLine.removePrefix("Error: ")
             Problem("Failed ${timeAgo(latest.triggeredAt)}" + if (error.isEmpty()) "" else ": $error")

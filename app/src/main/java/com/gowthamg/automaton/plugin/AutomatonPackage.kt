@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.plugin
 
+import com.gowthamg.automaton.model.permissionsNeededBy
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Condition
 import com.gowthamg.automaton.model.ConditionJson
@@ -15,7 +16,6 @@ import com.gowthamg.automaton.model.SunEvent
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.cleaned
 import com.gowthamg.automaton.model.contains
-import com.gowthamg.automaton.model.flatten
 import com.gowthamg.automaton.model.optionalSsid
 import com.gowthamg.automaton.model.requireBatteryCondition
 import com.gowthamg.automaton.model.requireBoolean
@@ -216,12 +216,11 @@ class AutomatonPackage(
             val permissions =
                 if (json.has("permissions")) Permissions.fromJson(json.getJSONObject("permissions")) else Permissions()
             val urlKeys = settings.filter { it.type == SettingType.URL }.map { it.key }.toSet()
-            require(Permission.READ_NOTIFICATIONS in permissions || triggers.none { it is Trigger.AppNotification }) {
+            val needed = permissionsNeededBy(triggers, conditions)
+            require(Permission.READ_NOTIFICATIONS !in needed || Permission.READ_NOTIFICATIONS in permissions) {
                 "The notification trigger needs the \"readNotifications\" permission"
             }
-            val readsCalendar = triggers.any { it is Trigger.CalendarEvent } ||
-                conditions.flatten().any { it is Condition.CalendarEvent }
-            require(Permission.CALENDAR in permissions || !readsCalendar) {
+            require(Permission.CALENDAR !in needed || Permission.CALENDAR in permissions) {
                 "Calendar triggers and conditions need the \"readCalendar\" permission"
             }
             val badKeys = permissions.settingKeys - urlKeys

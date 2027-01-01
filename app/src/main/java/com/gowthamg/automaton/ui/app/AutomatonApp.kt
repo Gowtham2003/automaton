@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.ui.app
 
+import com.gowthamg.automaton.model.missingSetup
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,7 +34,6 @@ import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.IDEAS
 import com.gowthamg.automaton.model.duplicated
-import com.gowthamg.automaton.model.missingSettings
 import com.gowthamg.automaton.model.undoing
 import com.gowthamg.automaton.plugin.AutomatonPackage
 import com.gowthamg.automaton.plugin.OfficialPlugins
@@ -101,7 +101,7 @@ fun AutomatonApp(
     }
 
     fun toggle(automation: Automation) {
-        if (!automation.enabled && automation.missingSettings().isNotEmpty()) {
+        if (!automation.enabled && automation.missingSetup().isNotEmpty()) {
             navigator.open(EditAutomationRoute(automation.id))
         } else {
             triggerManager.update(automation.copy(enabled = !automation.enabled))

@@ -16,6 +16,7 @@ import com.gowthamg.automaton.model.Setting
 import com.gowthamg.automaton.model.SettingType
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.cleaned
+import com.gowthamg.automaton.model.missing
 import com.gowthamg.automaton.model.problem
 import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.store.AutomationJson
@@ -73,7 +74,7 @@ internal class EditorForm(
     var usesActions by mutableStateOf(initialUsesActions)
         private set
     val actionDrafts = initialActions.toDrafts(routineIds)
-    val triggers = initialTriggers.map { Draft(it, isOpen = it.isUnfinished) }.toMutableStateList()
+    val triggers = initialTriggers.map { Draft(it, isOpen = it.missing != null) }.toMutableStateList()
     var conditions by mutableStateOf(initialConditions)
     val inputs = mutableStateMapOf<String, String>().apply { putAll(initialInputs) }
 
@@ -146,7 +147,7 @@ internal class EditorForm(
     fun use(idea: Idea) {
         name = idea.name
         triggers.clear()
-        triggers.add(Draft(idea.trigger, isOpen = idea.trigger.isUnfinished))
+        triggers.add(Draft(idea.trigger, isOpen = idea.trigger.missing != null))
         conditions = idea.conditions
         actionDrafts.clear()
         actionDrafts.addAll(idea.actions.toDrafts())
@@ -190,13 +191,13 @@ internal class EditorForm(
             savedName.isEmpty() && !usesActions -> NAME_PROBLEM
             problems.isNotEmpty() -> settings.first { it.key in problems }
             triggers.isEmpty() -> TRIGGERS_PROBLEM
-            else -> triggers.firstOrNull { it.value.isUnfinished }
+            else -> triggers.firstOrNull { it.value.missing != null }
                 ?: actionDrafts.firstOrNull { usesActions && it.value.problem(routineIds) != null }
                 ?: ACTIONS_PROBLEM.takeIf { usesActions && actions.problem() != null }
         }
         if (firstProblem != null) {
             showProblems = true
-            triggers.forEach { if (it.value.isUnfinished) it.isOpen = true }
+            triggers.forEach { if (it.value.missing != null) it.isOpen = true }
             actionDrafts.forEach { if (it.value.problem(routineIds) != null) it.isOpen = true }
             return SaveAttempt.Wrong(firstProblem)
         }
@@ -282,11 +283,6 @@ internal class EditorForm(
         isIdeaUsed = saved[8] as Boolean
     }
 }
-
-/** It could never fire like this. */
-private val Trigger.isUnfinished
-    get() = this is Trigger.Nfc && tagId.isEmpty() || this is Trigger.AppNotification && !isChosen ||
-        this is Trigger.Sun && !hasLocation
 
 private val TriggerDraftsSaver =
     draftsSaver(encode = AutomationJson::encodeTriggers, decode = AutomationJson::decodeTriggers)
