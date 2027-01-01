@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -54,7 +55,8 @@ class AutomationService : Service() {
                     }
                 }
             },
-            onNotify = { title, body -> postNotification(title, body) },
+            onNotify = ::postNotification,
+            onRemoveNotification = ::removeNotification,
             onAutomationRan = { name ->
                 if (!isAppForeground) updateNotification("Ran: $name")
             },
@@ -119,7 +121,8 @@ class AutomationService : Service() {
         }
     }
 
-    fun postNotification(title: String, body: String) {
+    /** With a [tag], replaces the notification that has the same one, without sounding again. */
+    private fun postNotification(title: String, body: String, tag: String?, url: String?) {
         val nm = getSystemService(NotificationManager::class.java)
         val notification = Notification.Builder(this, ALERTS_CHANNEL_ID)
             .setContentTitle(title)
@@ -127,10 +130,27 @@ class AutomationService : Service() {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(getColor(R.color.brand_green))
-            .setContentIntent(openAppIntent())
+            .setContentIntent(if (url == null) openAppIntent() else openLinkIntent(url, tag))
+            .setOnlyAlertOnce(tag != null)
             .setAutoCancel(true)
             .build()
-        nm.notify(nextNotificationId(), notification)
+        if (tag == null) nm.notify(nextNotificationId(), notification)
+        else nm.notify(tag, TAGGED_NOTIFICATION_ID, notification)
+    }
+
+    private fun removeNotification(tag: String) =
+        getSystemService(NotificationManager::class.java).cancel(tag, TAGGED_NOTIFICATION_ID)
+
+    /** Opens the link the way `apps.openUrl` does. A tap may start an activity, so it needs no [OpenActivity]. */
+    private fun openLinkIntent(url: String, tag: String?): PendingIntent {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url.trim()).normalizeScheme())
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Keeps one notification's PendingIntent from being another's
+        intent.identifier = tag ?: "link:${nextNotificationId()}"
+        return PendingIntent.getActivity(
+            this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private fun createNotificationChannels() {
@@ -205,6 +225,8 @@ class AutomationService : Service() {
         const val CHANNEL_ID = "automaton_automations"
         const val ALERTS_CHANNEL_ID = "alerts"
         private const val NOTIFICATION_ID = 1
+        /** Of every notification with a tag, which tells them apart. */
+        private const val TAGGED_NOTIFICATION_ID = 0
         private val notifyCounter = AtomicInteger(100)
 
         fun nextNotificationId(): Int = notifyCounter.getAndIncrement()

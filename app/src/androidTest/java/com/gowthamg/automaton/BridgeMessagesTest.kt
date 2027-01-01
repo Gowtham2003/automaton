@@ -42,6 +42,7 @@ class BridgeMessagesTest {
         "storage.delete" to listOf("{}"),
         "notify.toast" to listOf("{}"),
         "notify.show" to listOf("{}", "{title: 't'}", "{text: 'b'}"),
+        "notify.remove" to listOf("{}"),
         "device.vibrate" to listOf("{}", "{ms: 'long'}", "{ms: []}"),
         "alarm.ring" to listOf("{}", "{title: 't'}", "{text: 'b'}"),
         "sound.setVolume" to listOf("{}", "{percent: 50}", "{percent: 'loud', stream: 'media'}", "{percent: -1, stream: 5}"),

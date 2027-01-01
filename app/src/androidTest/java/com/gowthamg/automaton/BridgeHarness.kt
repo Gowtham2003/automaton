@@ -30,7 +30,8 @@ fun runBridgeScript(
         val manager = TriggerManager(
             InstrumentationRegistry.getInstrumentation().targetContext, scope,
             onToast = { msg, _ -> reached.add("toast"); details.add("toast:$msg") },
-            onNotify = { title, body -> reached.add("notify"); details.add("notify:$title|$body") },
+            onNotify = { title, body, _, _ -> reached.add("notify"); details.add("notify:$title|$body") },
+            onRemoveNotification = { reached.add("removeNotification") },
             onAlarm = { _, _ -> reached.add("alarm") },
             onAsk = { _, _, _, _ -> reached.add("ask"); askError?.let { error(it) }; null },
             onAskText = { _, _, _ -> reached.add("askText"); null }

@@ -34,7 +34,8 @@ class TriggerManager(
     private val isAppForeground: () -> Boolean = { true },
     /** `byUser` if it's about something the user just did, so they should see it even outside the app. */
     private val onToast: ((msg: String, byUser: Boolean) -> Unit)? = null,
-    private val onNotify: ((title: String, body: String) -> Unit)? = null,
+    private val onNotify: ((title: String, body: String, tag: String?, url: String?) -> Unit)? = null,
+    private val onRemoveNotification: ((tag: String) -> Unit)? = null,
     private val onAutomationRan: ((name: String) -> Unit)? = null,
     private val onAlarm: ((title: String, body: String) -> Unit)? = null,
     private val onAsk: (suspend (question: String, text: String, buttons: List<String>, maxMs: Long) -> String?)? = null,
@@ -62,7 +63,8 @@ class TriggerManager(
     private val store = AutomationStore(context)
     private val secretBox = SecretBox()
     private val runner = ScriptRunner(
-        context, scope, isAppForeground, onToast, onNotify, onAlarm, onAsk, onAskText,
+        context, scope, isAppForeground, onToast, onNotify, onRemoveNotification,
+        onAlarm, onAsk, onAskText,
         onWidgetText = recorder::showOnWidget,
         onRunRoutine = ::runRoutine,
         decrypt = secretBox::decrypt

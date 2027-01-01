@@ -55,6 +55,7 @@ class FunctionsTest {
         "notify.toast" to free, "device.vibrate" to free, "device.setTorch" to free, "widget.set" to free,
         "time.sleep" to free, "storage.get" to free, "storage.set" to free, "storage.delete" to free,
         "notify.show" to Gate.Needs(Permission.NOTIFY),
+        "notify.remove" to Gate.Needs(Permission.NOTIFY),
         "ask.choice" to Gate.Needs(Permission.NOTIFY),
         "ask.text" to Gate.Needs(Permission.NOTIFY),
         "device.info" to Gate.Needs(Permission.DEVICE_INFO),
@@ -94,7 +95,8 @@ class FunctionsTest {
         "storage.get" to mapOf("key" to "k"),
         "storage.set" to mapOf("key" to "k", "value" to "v"),
         "storage.delete" to mapOf("key" to "k"),
-        "notify.show" to mapOf("title" to "t", "text" to "b"),
+        "notify.show" to mapOf("title" to "t", "text" to "b", "id" to "i", "url" to "https://example.com"),
+        "notify.remove" to mapOf("id" to "i"),
         "ask.choice" to mapOf("question" to "q", "buttons" to JSONArray(listOf("a")), "text" to ""),
         "ask.text" to mapOf("question" to "q", "text" to ""),
         "device.info" to emptyMap(),
@@ -204,6 +206,55 @@ class FunctionsTest {
         }
     }
 
+    private fun show(run: RunContext, vararg options: Pair<String, String>) = dispatcher.command(
+        run, "notify.show",
+        JSONObject().put("title", "t").put("text", "b").also { json -> options.forEach { json.put(it.first, it.second) } }
+    )
+
+    @Test fun aNotificationsIdAndLinkReachThePhone() {
+        val recorder = Recorder()
+        val run = runOn(recorder.phone)
+        show(run)
+        show(run, "id" to "i", "url" to "geo:0,0?q=London")
+        dispatcher.command(run, "notify.remove", JSONObject().put("id", "i"))
+        assertEquals(listOf("notify|t|b|null|null", "notify|t|b|i|geo:0,0?q=London", "removeNotification|i"), recorder.reached)
+    }
+
+    @Test fun badNotificationIdsAndLinksAreRefused() {
+        val recorder = Recorder()
+        val run = runOn(recorder.phone)
+        listOf("id" to "", "url" to "", "url" to "example.com", "url" to "file:///sdcard/a", "url" to "intent:#Intent;end")
+            .forEach { option ->
+                assertThrows(option.toString(), IllegalArgumentException::class.java) { show(run, option) }
+            }
+        assertThrows(IllegalArgumentException::class.java) {
+            dispatcher.command(run, "notify.remove", JSONObject().put("id", ""))
+        }
+        assertEquals(
+            "notify.show() can't open file: links",
+            assertThrows(IllegalArgumentException::class.java) { show(run, "url" to "file:///a") }.message
+        )
+        assertEquals(emptyList<String>(), recorder.reached)
+    }
+
+    @Test fun aLinkInAPluginNeedsOpenToo() {
+        val recorder = Recorder()
+        fun run(vararg granted: Permission) = RunContext(
+            recorder.phone, Permissions(granted = granted.toSet()), null, CoroutineScope(Dispatchers.Unconfined),
+            CompletableDeferred(), {}
+        )
+        val link = "url" to "https://example.com"
+        assertEquals(
+            "notify.show() with \"url\" needs the \"open\" permission",
+            assertThrows(PermissionDeniedException::class.java) { show(run(Permission.NOTIFY), link) }.message
+        )
+        assertThrows(PermissionDeniedException::class.java) { show(run(Permission.OPEN), link) }
+        assertEquals(emptyList<String>(), recorder.reached)
+        show(run(Permission.NOTIFY))
+        show(run(Permission.NOTIFY, Permission.OPEN), link)
+        assertEquals(listOf("notify|t|b|null|null", "notify|t|b|null|https://example.com"), recorder.reached)
+    }
+
     @Test fun aVibrationOfNoTimeDoesNothing() {
         val recorder = Recorder()
         dispatcher.command(runOn(recorder.phone), "device.vibrate", JSONObject().put("ms", 0))
@@ -221,7 +272,7 @@ class FunctionsTest {
         )
         val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
         val gated = SCRIPT_FUNCTIONS.filter { it.gate is Gate.Needs || it.gate == Gate.OwnScriptsOnly }
-        assertEquals(27, gated.size)
+        assertEquals(28, gated.size)
         gated.forEach { function ->
             assertThrows(function.name, PermissionDeniedException::class.java) {
                 if (function is Command) dispatcher.command(run, function.name, argumentsOf(function.name))
@@ -360,7 +411,7 @@ class FunctionsTest {
         }
         // One that just fits stays whole
         assertEquals(
-            listOf("toast|$toast", "notify|$text|${text.drop(1)}$emoji", "ask|$text||[$text]"),
+            listOf("toast|$toast", "notify|$text|${text.drop(1)}$emoji|null|null", "ask|$text||[$text]"),
             recorder.reached
         )
     }
@@ -375,7 +426,7 @@ class FunctionsTest {
         send("notify.show", "title" to long, "text" to long)
         send("alarm.ring", "title" to long, "text" to long)
         val text = "x".repeat(5_000)
-        assertEquals(listOf("toast|${"x".repeat(500)}", "notify|$text|$text", "alarm|$text|$text"), recorder.reached)
+        assertEquals(listOf("toast|${"x".repeat(500)}", "notify|$text|$text|null|null", "alarm|$text|$text"), recorder.reached)
 
         recorder.reached.clear()
         val question = JSONObject().put("question", long).put("text", long)

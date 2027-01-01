@@ -163,7 +163,13 @@ internal val FUNCTIONS = listOf(
     HelpEntry("console.log(text)", "Adds a line to the output, of which about 10,000 characters are kept. Use JSON.stringify(value) to print an object."),
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
     HelpEntry("atm.notify.toast(text)", "Shows a short message on screen if you started the script or Automaton is open. Otherwise it only appears in Automaton's own notification. Up to 50 a run, each cut to 500 characters."),
-    HelpEntry("atm.notify.show(title, {text})", "Shows a notification. The text can be left out. Up to 20 a run, with each text cut to 5,000 characters."),
+    HelpEntry(
+        "atm.notify.show(title, {text, id, url})",
+        "Shows a notification. All three options can be left out. One with an id replaces this routine's earlier " +
+            "one with that id, without sounding again. Tapping it opens url, which in a plugin also needs the " +
+            "\"open\" permission. Up to 20 a run, with each text cut to 5,000 characters."
+    ),
+    HelpEntry("atm.notify.remove(id)", "Removes this routine's notification with that id, if there is one."),
     HelpEntry(
         "await atm.ask.choice(question, {buttons, text})",
         "Asks you in a notification and returns the button you tapped, such as \"Yes\". " +

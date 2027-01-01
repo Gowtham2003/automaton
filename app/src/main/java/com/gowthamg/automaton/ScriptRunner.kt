@@ -31,7 +31,9 @@ internal class ScriptRunner(
     private val scope: CoroutineScope,
     private val isAppForeground: () -> Boolean,
     private val onToast: ((msg: String, byUser: Boolean) -> Unit)?,
-    private val onNotify: ((title: String, body: String) -> Unit)?,
+    /** A notification with the [tag] of one that is showing replaces it. */
+    private val onNotify: ((title: String, body: String, tag: String?, url: String?) -> Unit)?,
+    private val onRemoveNotification: ((tag: String) -> Unit)?,
     private val onAlarm: ((title: String, body: String) -> Unit)?,
     private val onAsk: (suspend (question: String, text: String, buttons: List<String>, maxMs: Long) -> String?)?,
     private val onAskText: (suspend (question: String, text: String, maxMs: Long) -> String?)?,
@@ -92,7 +94,12 @@ internal class ScriptRunner(
                 val endsAt = SystemClock.elapsedRealtime() + TIMEOUT_MS
                 val phone = AndroidPhone(
                     context, scope, scriptActions, onToast?.let { show -> { msg -> show(msg, byUser) } },
-                    onNotify, onAlarm,
+                    // Each routine has its own notification IDs
+                    onNotify = onNotify?.let { show ->
+                        { title, body, id, url -> show(title, body, id?.let { "$storageOwner:$it" }, url) }
+                    },
+                    onRemoveNotification = onRemoveNotification?.let { remove -> { id -> remove("$storageOwner:$id") } },
+                    onAlarm = onAlarm,
                     // The Playground has no widget
                     onWidgetText = if (storageOwner == StorageStore.EDITOR) null
                         else { text -> onWidgetText(storageOwner, text) },

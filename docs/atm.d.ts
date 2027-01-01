@@ -69,7 +69,13 @@ declare namespace atm {
           };
 
     namespace notify {
-        function show(title: string, options?: { text?: string }): Promise<void>;
+        /**
+         * With an `id`, replaces the routine's notification that has the same one, without sounding again.
+         * Tapping it opens `url`, or Automaton without one. In a plugin, `url` also needs the "open" permission.
+         */
+        function show(title: string, options?: { text?: string; id?: string; url?: string }): Promise<void>;
+        /** Removes the routine's notification with this `id`, if there is one. */
+        function remove(id: string): Promise<void>;
         function toast(text: string): Promise<void>;
     }
     namespace alarm {

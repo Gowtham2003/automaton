@@ -52,6 +52,7 @@ class ScriptPermissionsTest {
         gated("ask.choice", "'q'", "notify", noNotify),
         gated("ask.text", "'q'", "notify", noNotify),
         gated("notify.show", "'t'", "notify", noNotify),
+        gated("notify.remove", "'i'", "notify", noNotify),
         gated("alarm.ring", "'t'", "sound", noSound),
         gated("sound.setVolume", "-1", "sound", noSound),
         gated("sound.setMode", "'none'", "sound", noSound),

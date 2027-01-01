@@ -202,6 +202,7 @@ internal val PREAMBLE_PREFIX = """
         context: __freeze(typeof __context === 'undefined' ? {} : __context),
         notify: Object.freeze({
             show: (title, options) => __call('notify.show', { text: '', ...__options(options), title }),
+            remove: (id) => __call('notify.remove', { id }),
             toast: (text) => __call('notify.toast', { text })
         }),
         alarm: Object.freeze({

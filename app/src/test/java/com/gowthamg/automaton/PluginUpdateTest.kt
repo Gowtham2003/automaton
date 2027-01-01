@@ -144,6 +144,18 @@ class PluginUpdateTest {
         assertEquals(Permissions(granted = setOf(Permission.OPEN, Permission.CLIPBOARD)), suggestPermissions("atm.clipboard.copy('a'); atm.apps.open('Clock')"))
     }
 
+    @Test fun aNotificationWithALinkAlsoNeedsOpen() {
+        assertEquals(
+            Permissions(granted = setOf(Permission.NOTIFY, Permission.OPEN)),
+            suggestPermissions("atm.notify.show('a', { url : link })")
+        )
+        assertEquals(
+            Permissions(granted = setOf(Permission.NOTIFY)),
+            suggestPermissions("atm.notify.show('a', { text: atm.context.trigger.url })")
+        )
+        assertEquals(Permissions(), suggestPermissions("console.log({ url: 'a' })"))
+    }
+
     @Test fun diffShowsAddedAndRemovedLines() {
         fun diff(old: String, new: String) = diffLines(old, new).joinToString("") {
             when (it.change) { Change.NONE -> " "; Change.ADDED -> "+"; Change.REMOVED -> "-" } + it.text

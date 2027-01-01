@@ -5,9 +5,12 @@ import java.io.IOException
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.MediaCommand
 import com.gowthamg.automaton.Permission
+import com.gowthamg.automaton.PermissionDeniedException
 import com.gowthamg.automaton.WallpaperScreen
 import com.gowthamg.automaton.cancellableFetch
+import com.gowthamg.automaton.contains
 import com.gowthamg.automaton.cutTo
+import com.gowthamg.automaton.linkScheme
 import com.gowthamg.automaton.questionButtons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -46,6 +49,17 @@ private const val MAX_VIBRATION_MS = 10_000L
 
 private fun Args.cut(key: String) = text(key).cutTo(MAX_TEXT)
 
+private class Notice(val title: String, val body: String, val id: String?, val url: String?)
+
+private fun Args.notification() = Notice(
+    cut("title"), cut("text"),
+    id = if (value("id") == null) null else notificationId(),
+    url = if (value("url") == null) null else textUpTo("url", MAX_WHOLE).also { linkScheme(it, "notify.show") }
+)
+
+// Refused rather than cut, which could make two IDs the same
+private fun Args.notificationId() = textUpTo("id", MAX_TEXT).also { require(it.isNotEmpty()) { "\"id\" can't be empty" } }
+
 private val COMMANDS: List<Command<*>> = listOf(
     command("notify.toast", Gate.Free("A passing message on screen"), { text("text").cutTo(MAX_TOAST) }, limit = TOASTS) {
         phone.toast(it)
@@ -57,9 +71,14 @@ private val COMMANDS: List<Command<*>> = listOf(
     command("widget.set", Gate.Free("Only the routine's own widget"), { text("text") }) {
         if (!phone.showOnWidget(it)) output("On the widget: $it")
     },
-    command("notify.show", NOTIFY, { cut("title") to cut("text") }, limit = NOTIFICATIONS) { (title, body) ->
-        phone.notify(title, body)
+    command("notify.show", NOTIFY, { notification() }, limit = NOTIFICATIONS) {
+        // Tapping it opens the link, so it takes what apps.openUrl() does
+        if (it.url != null && permissions != null && Permission.OPEN !in permissions) {
+            throw PermissionDeniedException("notify.show() with \"url\" needs the \"open\" permission")
+        }
+        phone.notify(it.title, it.body, it.id, it.url)
     },
+    command("notify.remove", NOTIFY, { notificationId() }) { phone.removeNotification(it) },
     command("alarm.ring", SOUND, { cut("title") to cut("text") }, limit = ALARMS) { (title, body) ->
         phone.alarm(title, body)
     },

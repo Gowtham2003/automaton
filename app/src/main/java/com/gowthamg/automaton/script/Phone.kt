@@ -16,7 +16,10 @@ interface ScriptStorage {
 /** What script functions do outside the sandbox. */
 interface Phone {
     fun toast(text: String)
-    fun notify(title: String, body: String)
+    /** With an [id], replaces this routine's notification with the same one. Tapping it opens [url], if there is one. */
+    fun notify(title: String, body: String, id: String?, url: String?)
+    /** Does nothing if there is no notification with this [id]. */
+    fun removeNotification(id: String)
     fun alarm(title: String, body: String)
     fun vibrate(ms: Long)
     fun torch(on: Boolean)

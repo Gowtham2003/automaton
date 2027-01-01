@@ -21,7 +21,8 @@ class AndroidPhone(
     private val scope: CoroutineScope,
     private val actions: ScriptActions = ScriptActions(context),
     private val onToast: ((String) -> Unit)? = null,
-    private val onNotify: ((title: String, body: String) -> Unit)? = null,
+    private val onNotify: ((title: String, body: String, id: String?, url: String?) -> Unit)? = null,
+    private val onRemoveNotification: ((id: String) -> Unit)? = null,
     private val onAlarm: ((title: String, body: String) -> Unit)? = null,
     private val onWidgetText: ((String) -> Unit)? = null,
     /** Takes a routine's ID or name, and throws if it can't be run. */
@@ -42,8 +43,12 @@ class AndroidPhone(
         }
     }
 
-    override fun notify(title: String, body: String) {
-        onNotify?.invoke(title, body)
+    override fun notify(title: String, body: String, id: String?, url: String?) {
+        onNotify?.invoke(title, body, id, url)
+    }
+
+    override fun removeNotification(id: String) {
+        onRemoveNotification?.invoke(id)
     }
 
     override fun alarm(title: String, body: String) {

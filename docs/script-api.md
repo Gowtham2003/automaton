@@ -124,7 +124,8 @@ A caught error leaves a warning in the output, such as `Warning: sound.setMode f
 
 | Function | Does | Permission |
 |---|---|---|
-| `notify.show(title, { text })` | Shows a notification | `notify` |
+| `notify.show(title, { text, id, url })` | Shows a notification. One with an `id` replaces the routine's earlier one with that `id`, without sounding again. Tapping it opens `url`, or Automaton without one | `notify`, and `open` for `url` |
+| `notify.remove(id)` | Removes the routine's notification with this `id`, if there is one | `notify` |
 | `notify.toast(text)` | Shows a short message, if you started the run or Automaton is open. Otherwise it appears in Automaton's own notification | |
 | `alarm.ring(title, { text })` | Rings the alarm sound, even in silent mode, until you tap Stop or 5 minutes pass | `sound` |
 | `speech.say(text)` | Says the text aloud. `await` waits until it has finished | `sound` |

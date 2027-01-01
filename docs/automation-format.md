@@ -157,11 +157,11 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | Key | Value | Allows |
 |---|---|---|
 | `network` | list of hosts, or `"setting:<key>"` | `http` requests and `display.setWallpaper()` downloads from those hosts |
-| `notify` | `true` | `notify.show()`, `ask.choice()` and `ask.text()` |
+| `notify` | `true` | `notify.show()`, `notify.remove()`, `ask.choice()` and `ask.text()` |
 | `deviceInfo` | `true` | `device.info()`, `sound.getVolume()`, `sound.getMode()`, `sound.getDoNotDisturb()`, `display.getBrightness()` and `display.getTimeout()` |
 | `wifiName` | `true` | `network.wifiName()`: the name of the connected Wi-Fi network. Always shown as a warning. The user also has to allow location access |
 | `sound` | `true` | `alarm.ring()`, `speech.say()`, `media.play()`, `media.pause()`, `media.next()`, `media.previous()`, `sound.setVolume()`, `sound.setMode()` and `sound.setDoNotDisturb()` |
-| `open` | `true` | `apps.openUrl()` and `apps.open()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
+| `open` | `true` | `apps.openUrl()`, `apps.open()` and the `url` of `notify.show()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
 | `clipboard` | `true` | `clipboard.copy()` |
 | `display` | `true` | `display.setBrightness()` and `display.setTimeout()`. The user also has to let Automaton modify system settings |
 | `wallpaper` | `true` | `display.setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
@@ -196,6 +196,7 @@ These apply to every script, including ones written in the app. Using a function
 - `atm.display.setWallpaper()`: 3 a run, each image at most 20 MB.
 - `atm.notify.toast()`: 50 a run, each cut to 500 characters.
 - `atm.http.request()`, `atm.http.get()` and `atm.http.post()`: 500 a run between them, each attempt counted, 6 at once. The others wait their turn.
+- The `url` of `atm.notify.show()` takes the same links as `atm.apps.openUrl()` and can be as long. A notification `id` can be up to 5,000 characters.
 - The texts of `atm.notify.show()`, `atm.alarm.ring()`, `atm.ask.choice()` and `atm.ask.text()` are cut to 5,000 characters.
 - `atm.device.vibrate()` is cut to 10 seconds.
 - The address for `atm.apps.openUrl()` and the text for `atm.clipboard.copy()` can be up to 100,000 characters.
