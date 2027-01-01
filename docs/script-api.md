@@ -1,6 +1,6 @@
 # Script API
 
-A routine's script is JavaScript with `console` and `atm`. You can write it in the Playground, in a routine, or in a **Run JavaScript** action. This page describes version 1 of the API. For an editor that reads TypeScript types, use [`atm.d.ts`](atm.d.ts).
+A routine's script is JavaScript with `console`, `atm` and the [web APIs listed below](#basics). Where a function takes an address, a `URL` works too. You can write it in the Playground, in a routine, or in a **Run JavaScript** action. This page describes version 1 of the API. For an editor that reads TypeScript types, use [`atm.d.ts`](atm.d.ts).
 
 - [Basics](#basics)
 - [When a run ends](#when-a-run-ends)

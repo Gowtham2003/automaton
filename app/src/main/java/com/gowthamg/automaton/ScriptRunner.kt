@@ -145,7 +145,15 @@ internal class ScriptRunner(
                     }
 
                     // On its own, so that the script's line numbers stay as they are
-                    isolate.evaluateJavaScriptAsync(withContext(Dispatchers.IO) { webApis }).await()
+                    val library = withContext(Dispatchers.IO) { webApis }
+                    try {
+                        isolate.evaluateJavaScriptAsync(library).await()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Said as for a failure while the script runs, not in the library's words
+                        return@use errorLines(failureText(e, userCode, actions))
+                    }
 
                     val evalFuture = isolate.evaluateJavaScriptAsync(
                         contextPrefix + PREAMBLE_PREFIX + userCode + PREAMBLE_SUFFIX

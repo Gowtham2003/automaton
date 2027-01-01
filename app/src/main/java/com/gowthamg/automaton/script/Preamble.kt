@@ -10,6 +10,8 @@ internal val PREAMBLE_PREFIX = """
     // Each of these can finish work after the run looks over, which nothing tells us about
     for (const name of ['WebAssembly', 'Atomics', 'FinalizationRegistry', 'android']) delete globalThis[name];
     const __pending = {};
+    // Kept, as a script may put something else under the name
+    const __SearchParams = URLSearchParams;
     let __nextId = 0;
     let __waiting = 0;
     let __settled = false;
@@ -171,7 +173,7 @@ internal val PREAMBLE_PREFIX = """
 
     // A URLSearchParams body is sent as a form, as fetch does: JSON would make "{}" of it
     function __form(options) {
-        if (!(options.body instanceof URLSearchParams)) return options;
+        if (!(options.body instanceof __SearchParams)) return options;
         const headers = { ...options.headers };
         if (!Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')) {
             headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';

@@ -56,16 +56,27 @@ class WebApisTest {
         assertEquals(listOf("mine own"), output("const URL = 'mine'; function btoa() { return 'own'; } console.log(URL + ' ' + btoa());"))
     }
 
+    // core-js swaps this out to make its functions look built in. Only native functions have no prototype.
+    @Test
+    fun nothingThatWasThereIsReplaced() {
+        assertEquals(listOf("false"), output("console.log('prototype' in Function.prototype.toString);"))
+    }
+
     @Test
     fun addressesAreTakenWhereTextIs() {
-        val lines = output(
-            """
-            atm.clipboard.copy(new URL('https://example.com/a b'));
-            console.log((await atm.base64.encode(new URL('https://e.com').href)).length > 0);
-            console.log(Promise.resolve(1) instanceof (async () => {})().constructor);
-            """
+        // Refused for its scheme, so it arrived as text
+        assertEquals(
+            listOf("apps.openUrl() can't open file: links"),
+            output("try { await atm.apps.openUrl(new URL('file:///none')) } catch (e) { console.log(e.message) }")
+                .filterNot { it.startsWith("Warning: ") }
         )
-        assertEquals(listOf("true", "true"), lines)
+        assertEquals("/a%20b?x=1", requested("await atm.http.get(new URL('a b?x=1', 'http://127.0.0.1:PORT/'))"))
+    }
+
+    // A script may use the name for itself, also on the global object
+    @Test
+    fun requestsWorkAfterAScriptOverwritesURLSearchParams() {
+        assertEquals("/", requested("globalThis.URLSearchParams = 5; await atm.http.get('http://127.0.0.1:PORT/')"))
     }
 
     // The standard gives the kind of error, not its words
@@ -125,27 +136,37 @@ class WebApisTest {
     }
 
     /** The content type and body of what posting with [options] sends. */
-    private fun sent(options: String): Pair<String, String> {
-        var request = "" to ""
+    private fun sent(options: String): Pair<String, String> =
+        serve("await atm.http.post('http://127.0.0.1:PORT/', $options)").let { it.headers.getValue("content-type") to it.body }
+
+    /** The path [script] asks for. */
+    private fun requested(script: String): String = serve(script).line.split(' ')[1]
+
+    private class Request(val line: String, val headers: Map<String, String>, val body: String)
+
+    /** Runs [script], in which PORT is that of a server on the phone, and returns the one request it gets. */
+    private fun serve(script: String): Request {
+        var request: Request? = null
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 10_000
             val served = thread {
                 server.accept().use {
                     val reader = it.getInputStream().bufferedReader()
-                    val headers = generateSequence { reader.readLine() }.takeWhile { line -> line.isNotEmpty() }
-                        .drop(1).associate { line -> line.substringBefore(':').lowercase() to line.substringAfter(':').trim() }
-                    val body = CharArray(headers.getValue("content-length").toInt())
+                    val head = generateSequence { reader.readLine() }.takeWhile { line -> line.isNotEmpty() }.toList()
+                    val headers = head.drop(1)
+                        .associate { line -> line.substringBefore(':').lowercase() to line.substringAfter(':').trim() }
+                    val body = CharArray(headers["content-length"]?.toInt() ?: 0)
                     var read = 0
                     while (read < body.size) read += reader.read(body, read, body.size - read)
-                    request = headers.getValue("content-type") to String(body)
+                    request = Request(head.first(), headers, String(body))
                     it.getOutputStream()
                         .write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                 }
             }
-            output("await atm.http.post('http://127.0.0.1:${server.localPort}/', $options)")
+            output(script.replace("PORT", server.localPort.toString()))
             served.join()
         }
-        return request
+        return checkNotNull(request)
     }
 
     @Test

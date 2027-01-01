@@ -6,7 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** URL in the sandbox against the data of web-platform-tests (assets/wpt), which browsers are tested with. */
+/** URL in the sandbox against the data of web-platform-tests (assets/wpt), which browsers are tested with.
+ *  The data is url/resources/ at commit 2aa891eb3024f058cba64dd21b947b49320ecafd. */
 @RunWith(AndroidJUnit4::class)
 class WebPlatformUrlTest {
 

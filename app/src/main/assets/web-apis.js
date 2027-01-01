@@ -1,5 +1,8 @@
 // Generated from core-js 3.52.0 (MIT, see licenses/core-js-MIT.txt). Don't edit. To make it again:
 // cd tools/web-apis && npm ci --ignore-scripts && node build.mjs
+// core-js replaces this to make its functions look built in, so it is put back
+{
+const toString = Function.prototype.toString;
 /**
  * core-js 3.52.0
  * © 2013–2025 Denis Pushkarev (zloirock.ru), 2025–2026 CoreJS Company (core-js.io). All rights reserved.
@@ -7115,6 +7118,8 @@ if (DESCRIPTORS && !('size' in URLSearchParamsPrototype)) {
 /***/ })
 /******/ ]); }();
 
+Function.prototype.toString = toString;
 delete globalThis['__core-js_shared__'];
+}
 // The sandbox takes only text as the result
 '';

@@ -20,8 +20,13 @@ const bundle = await builder({ modules, format: 'bundle' });
 
 await writeFile(new URL('web-apis.js', assets), `// Generated from core-js ${version} (MIT, see licenses/core-js-MIT.txt). Don't edit. To make it again:
 // cd tools/web-apis && npm ci --ignore-scripts && node build.mjs
+// core-js replaces this to make its functions look built in, so it is put back
+{
+const toString = Function.prototype.toString;
 ${bundle}
+Function.prototype.toString = toString;
 delete globalThis['__core-js_shared__'];
+}
 // The sandbox takes only text as the result
 '';
 `);

@@ -58,7 +58,7 @@ if (chance >= threshold) atm.notify.show('Rain likely', { text: `${chance}% chan
 
 ## The script
 
-A script uses `console` and `atm`. [`atm.d.ts`](atm.d.ts) lists every function with its arguments and results, and the app explains them under **Help** in the Playground. `atm.context` has `trigger` (what started the run), `settings` and `appOpen`, and can't be changed.
+A script uses `console`, `atm`, and `URL`, `URLSearchParams`, `atob` and `btoa`, which work as in a browser. [`atm.d.ts`](atm.d.ts) lists every function with its arguments and results, and the app explains them under **Help** in the Playground. `atm.context` has `trigger` (what started the run), `settings` and `appOpen`, and can't be changed.
 
 A run ends when nothing can happen any more, as in Node and Bun: calls, sleeps and questions nobody awaits are waited for, and their callbacks run. It can take 5 minutes. [When a run ends](script-api.md#when-a-run-ends) has the details. `WebAssembly`, `Atomics`, `FinalizationRegistry` and `android` don't exist.
 

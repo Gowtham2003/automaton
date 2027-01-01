@@ -73,7 +73,7 @@ declare namespace atm {
          * With an `id`, replaces the routine's notification that has the same one, without sounding again.
          * Tapping it opens `url`, or Automaton without one. In a plugin, `url` also needs the "open" permission.
          */
-        function show(title: string, options?: { text?: string; id?: string; url?: string }): Promise<void>;
+        function show(title: string, options?: { text?: string; id?: string; url?: string | URL }): Promise<void>;
         /** Removes the routine's notification with this `id`, if there is one. */
         function remove(id: string): Promise<void>;
         function toast(text: string): Promise<void>;
@@ -105,7 +105,7 @@ declare namespace atm {
     namespace display {
         function setBrightness(percent: number | "auto"): Promise<void>;
         function setTimeout(seconds: number): Promise<void>;
-        function setWallpaper(url: string, options?: { screen?: "both" | "home" | "lock" }): Promise<void>;
+        function setWallpaper(url: string | URL, options?: { screen?: "both" | "home" | "lock" }): Promise<void>;
         /** From 0 to 100, or "auto". */
         function getBrightness(): Promise<number | "auto">;
         /** In seconds. */
@@ -163,7 +163,7 @@ declare namespace atm {
     }
     namespace apps {
         function open(name: string): Promise<void>;
-        function openUrl(url: string): Promise<void>;
+        function openUrl(url: string | URL): Promise<void>;
     }
     namespace clipboard {
         function copy(text: string): Promise<void>;
@@ -198,9 +198,9 @@ declare namespace atm {
             status: number;
             response: Response;
         }
-        function request(url: string, options?: Options & { method?: string }): Promise<Response>;
-        function get(url: string, options?: Options): Promise<Response>;
-        function post(url: string, options?: Options): Promise<Response>;
+        function request(url: string | URL, options?: Options & { method?: string }): Promise<Response>;
+        function get(url: string | URL, options?: Options): Promise<Response>;
+        function post(url: string | URL, options?: Options): Promise<Response>;
     }
     /** Text, data and keys can be up to 1,000,000 characters. */
     namespace base64 {
