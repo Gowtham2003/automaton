@@ -55,7 +55,8 @@ fun suggestPermissions(script: String) = Permissions(
         listOfNotNull(Permission.OPEN.takeIf { script.calls("notify.show") && URL_OPTION.containsMatchIn(script) })
 )
 
-private val URL_OPTION = Regex("\\burl\\s*:")
+// As "url: link" or the shorthand "{ url }"
+private val URL_OPTION = Regex("\\burl\\s*:|[{,]\\s*url\\s*[,}]")
 
 /** Whether a script calls any of these [functions], as far as can be told without running it. */
 internal fun String.calls(vararg functions: String) =

@@ -212,6 +212,8 @@ class ScriptActions(private val context: Context) {
         val id = streamId(stream)
         val audio = context.getSystemService(AudioManager::class.java)
         val step = volumeStep(percent, audio.getStreamMinVolume(id), audio.getStreamMaxVolume(id))
+        // Writing the same step back still counts as a change, which Android refuses on a silent phone
+        if (audio.getStreamVolume(id) == step) return
         try {
             audio.setStreamVolume(id, step, 0)
         } catch (_: SecurityException) {

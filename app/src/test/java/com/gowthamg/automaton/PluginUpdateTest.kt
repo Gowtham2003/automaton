@@ -153,6 +153,10 @@ class PluginUpdateTest {
             Permissions(granted = setOf(Permission.NOTIFY)),
             suggestPermissions("atm.notify.show('a', { text: atm.context.trigger.url })")
         )
+        assertEquals(
+            Permissions(granted = setOf(Permission.NOTIFY, Permission.OPEN)),
+            suggestPermissions("atm.notify.show('a', { text, url })")
+        )
         assertEquals(Permissions(), suggestPermissions("console.log({ url: 'a' })"))
     }
 
