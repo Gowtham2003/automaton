@@ -2,6 +2,7 @@ package com.gowthamg.automaton.script
 
 import kotlinx.coroutines.delay
 import java.io.IOException
+import java.util.UUID
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.MediaCommand
 import com.gowthamg.automaton.NewEvent
@@ -228,7 +229,12 @@ private val CALLS: List<Call<*>> = listOf(
     },
     call("crypto.hmac", COMPUTES, { signing() }) {
         value(hmacOf(it.message, it.key, it.keyEncoding, it.algorithm, it.encoding))
-    }
+    },
+    call("crypto.randomBytes", COMPUTES, { long("count") to text("encoding") }) { (count, encoding) ->
+        value(randomBytes(count, encoding))
+    },
+    // Android's randomUUID takes its bytes from SecureRandom
+    call("crypto.randomUUID", COMPUTES, {}) { value(UUID.randomUUID().toString()) }
 )
 
 val SCRIPT_FUNCTIONS: List<ScriptFunction<*>> = COMMANDS + CALLS

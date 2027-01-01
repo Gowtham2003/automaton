@@ -3,6 +3,7 @@ package com.gowthamg.automaton.script
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -61,4 +62,13 @@ internal fun hmacOf(message: String, key: String, keyEncoding: String, algorithm
 private fun hexBytes(key: String): ByteArray {
     require(key.length % 2 == 0 && key.all { Character.digit(it, 16) >= 0 }) { "\"key\" isn't valid hex" }
     return ByteArray(key.length / 2) { key.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+}
+
+private const val MAX_RANDOM = 1024L
+
+private val random = SecureRandom()
+
+internal fun randomBytes(count: Long, encoding: String): String {
+    require(count in 1..MAX_RANDOM) { "\"count\" must be from 1 to $MAX_RANDOM" }
+    return encoded(ByteArray(count.toInt()).also(random::nextBytes), encoding)
 }

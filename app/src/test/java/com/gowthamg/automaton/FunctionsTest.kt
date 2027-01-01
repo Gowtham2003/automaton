@@ -56,6 +56,7 @@ class FunctionsTest {
         "time.sleep" to free, "storage.get" to free, "storage.set" to free, "storage.delete" to free, "storage.keys" to free,
         "base64.encode" to free, "base64.decode" to free,
         "crypto.hash" to free, "crypto.hmac" to free,
+        "crypto.randomBytes" to free, "crypto.randomUUID" to free,
         "notify.show" to Gate.Needs(Permission.NOTIFY),
         "notify.remove" to Gate.Needs(Permission.NOTIFY),
         "calendar.events" to Gate.Needs(Permission.CALENDAR),
@@ -103,6 +104,8 @@ class FunctionsTest {
         "base64.encode" to mapOf("text" to "t", "urlSafe" to false),
         "base64.decode" to mapOf("data" to "dA=="),
         "crypto.hash" to mapOf("text" to "t", "algorithm" to "sha256", "encoding" to "hex"),
+        "crypto.randomBytes" to mapOf("count" to 16, "encoding" to "hex"),
+        "crypto.randomUUID" to emptyMap(),
         "crypto.hmac" to mapOf(
             "message" to "m", "key" to "k", "keyEncoding" to "text", "algorithm" to "sha256", "encoding" to "hex"
         ),
@@ -216,6 +219,11 @@ class FunctionsTest {
             runBlocking { dispatcher.call(runOn(Recorder().phone), "crypto.hmac", args) }
         }
         assertEquals("\"key\" must be text", error.message)
+    }
+
+    @Test fun aUuidIsVersion4() = runBlocking {
+        val value = dispatcher.call(runOn(Recorder().phone), "crypto.randomUUID", JSONObject()).getString("value")
+        assertTrue(value, Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}").matches(value))
     }
 
     @Test fun wrappersMatchTheDefinitions() {

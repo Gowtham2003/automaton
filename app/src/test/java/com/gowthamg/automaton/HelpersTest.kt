@@ -4,8 +4,11 @@ import com.gowthamg.automaton.script.base64Decode
 import com.gowthamg.automaton.script.base64Encode
 import com.gowthamg.automaton.script.hashOf
 import com.gowthamg.automaton.script.hmacOf
+import com.gowthamg.automaton.script.randomBytes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HelpersTest {
@@ -70,6 +73,16 @@ class HelpersTest {
             "11280dd92cc105a086b244b6ec0dc12a8b07f897a25d0b386bc3af1a19a2f1c5",
             hmacOf("next", first, "hex", "sha256", "hex")
         )
+    }
+
+    @Test fun randomBytesHaveTheAskedLengthAndDiffer() {
+        assertTrue(Regex("[0-9a-f]{32}").matches(randomBytes(16, "hex")))
+        assertEquals(2048, randomBytes(1024, "hex").length)
+        assertEquals(4, randomBytes(3, "base64").length)
+        assertNotEquals(randomBytes(16, "hex"), randomBytes(16, "hex"))
+        listOf(0L, 1025L, -1L).forEach { count ->
+            assertEquals("\"count\" must be from 1 to 1024", problem { randomBytes(count, "hex") })
+        }
     }
 
     @Test fun badSigningArgumentsAreRefused() {

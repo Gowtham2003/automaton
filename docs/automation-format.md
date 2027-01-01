@@ -170,7 +170,7 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | `addCalendarEvents` | `true` | `calendar.add()`: adds events to the user's calendar, without inviting anyone. Always shown as a warning. The user also has to allow calendar access |
 | `nowPlaying` | `true` | `media.nowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
 
-`notify.toast`, `device.vibrate`, `device.setTorch`, `widget.set`, `time.sleep` and `storage` (`storage.get`, `storage.set`, `storage.delete` and `storage.keys`), `base64.encode`, `base64.decode`, `crypto.hash` and `crypto.hmac` need no permission. These names, like those in the table, follow `atm.`.
+`notify.toast`, `device.vibrate`, `device.setTorch`, `widget.set`, `time.sleep`, `storage` (`storage.get`, `storage.set`, `storage.delete` and `storage.keys`), `base64` (`base64.encode` and `base64.decode`) and `crypto` (`crypto.hash`, `crypto.hmac`, `crypto.randomBytes` and `crypto.randomUUID`) need no permission. These names, like those in the table, follow `atm.`.
 
 - Hosts match exactly, on any port. `*.example.com` matches subdomains only, and `"*"` matches any host but is shown as a warning.
 - Hosts are `https` only. `"http://192.168.1.5"` also allows plain `http`, which others on the network can read, and is shown as a warning.

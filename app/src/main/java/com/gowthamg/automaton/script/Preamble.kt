@@ -291,7 +291,11 @@ internal val PREAMBLE_PREFIX = """
                 'crypto.hmac',
                 { keyEncoding: 'text', algorithm: 'sha256', encoding: 'hex', ...__options(options), message },
                 (r) => r.value
-            )
+            ),
+            randomBytes: (count, options) => __call(
+                'crypto.randomBytes', { encoding: 'hex', ...__options(options), count }, (r) => r.value
+            ),
+            randomUUID: () => __call('crypto.randomUUID', {}, (r) => r.value)
         }),
         storage: Object.freeze({
             get: (key, fallback = null) => __call('storage.get', { key }, (r) => {

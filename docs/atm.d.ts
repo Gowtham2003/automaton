@@ -219,6 +219,10 @@ declare namespace atm {
             algorithm?: "sha256" | "sha1" | "sha512";
             encoding?: Encoding;
         }): Promise<string>;
+        /** Secure random bytes, 1 to 1024 of them, in "hex" if left out. */
+        function randomBytes(count: number, options?: { encoding?: Encoding }): Promise<string>;
+        /** A random version 4 UUID. */
+        function randomUUID(): Promise<string>;
     }
     namespace storage {
         /** The saved value, else the fallback, else null. */

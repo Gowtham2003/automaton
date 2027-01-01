@@ -278,7 +278,13 @@ internal val FUNCTIONS = listOf(
         "Signs the message with HMAC, as many web services ask for. Only key is required. The keyEncoding says how " +
             "the key is written: \"text\" (if left out), \"hex\" or \"base64\". The algorithm is \"sha256\" (if left out), " +
             "\"sha1\" or \"sha512\", and the encoding as for atm.crypto.hash()."
-    )
+    ),
+    HelpEntry(
+        "await atm.crypto.randomBytes(count, {encoding})",
+        "Returns 1 to 1024 secure random bytes, as \"hex\" (if left out), \"base64\" or \"base64url\". " +
+            "Use it rather than Math.random() for secrets."
+    ),
+    HelpEntry("await atm.crypto.randomUUID()", "Returns a random version 4 UUID.")
 )
 
 private val CONTEXT_VALUES = listOf(
