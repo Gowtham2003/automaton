@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import com.gowthamg.automaton.model.ShownNotification
+import com.gowthamg.automaton.triggers.NotificationTracker
 
 /**
  * Android binds this while the user allows it, and it passes other apps' notifications to

@@ -1,11 +1,11 @@
 package com.gowthamg.automaton.script
 
-import com.gowthamg.automaton.NewEvent
-import org.json.JSONArray
-import com.gowthamg.automaton.Permissions
-import com.gowthamg.automaton.RequestInfo
-import com.gowthamg.automaton.WallpaperScreen
+import com.gowthamg.automaton.model.NewEvent
+import com.gowthamg.automaton.model.Permissions
+import com.gowthamg.automaton.model.WallpaperScreen
+import com.gowthamg.automaton.net.RequestInfo
 import kotlinx.coroutines.CoroutineScope
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** A routine's own `storage`. */

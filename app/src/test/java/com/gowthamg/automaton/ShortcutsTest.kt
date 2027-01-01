@@ -1,5 +1,8 @@
 package com.gowthamg.automaton
 
+import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.Setting
+import com.gowthamg.automaton.model.Trigger
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -1,5 +1,12 @@
 package com.gowthamg.automaton
 
+import com.gowthamg.automaton.engine.failureMessage
+import com.gowthamg.automaton.engine.runStates
+import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.RunRecord
+import com.gowthamg.automaton.model.Setting
+import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.store.AutomationJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

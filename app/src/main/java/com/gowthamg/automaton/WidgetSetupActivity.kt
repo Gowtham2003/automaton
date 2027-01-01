@@ -12,7 +12,9 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
-import com.gowthamg.automaton.ui.WidgetSetupScreen
+import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.store.AutomationStore
+import com.gowthamg.automaton.ui.routines.WidgetSetupScreen
 import com.gowthamg.automaton.ui.theme.AutomatonTheme
 import kotlinx.coroutines.launch
 

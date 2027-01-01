@@ -3,7 +3,6 @@ package com.gowthamg.automaton.script
 // The JavaScript around every script. It defines `atm`, whose functions ask the app by name over the message
 // port, and decides when the run is over: when nothing can happen any more, as in Node. A script can post to
 // the port itself, so nothing here is a check: those are in Kotlin.
-
 internal val PREAMBLE_PREFIX = """
 (async () => {
     const __port = await android.getNamedPort("bridge");

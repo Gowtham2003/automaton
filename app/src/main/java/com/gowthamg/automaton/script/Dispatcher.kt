@@ -1,7 +1,7 @@
 package com.gowthamg.automaton.script
 
-import com.gowthamg.automaton.PermissionDeniedException
-import com.gowthamg.automaton.contains
+import com.gowthamg.automaton.model.PermissionDeniedException
+import com.gowthamg.automaton.model.contains
 import org.json.JSONObject
 
 /** No function has this name, or it doesn't answer the way the script asked. */

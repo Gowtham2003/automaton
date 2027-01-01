@@ -9,7 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
-import com.gowthamg.automaton.ui.ShareSheet
+import com.gowthamg.automaton.store.AutomationStore
+import com.gowthamg.automaton.ui.routines.ShareSheet
 import com.gowthamg.automaton.ui.theme.AutomatonTheme
 import kotlinx.coroutines.launch
 

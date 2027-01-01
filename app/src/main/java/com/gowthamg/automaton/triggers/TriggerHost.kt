@@ -1,9 +1,8 @@
 package com.gowthamg.automaton.triggers
 
 import android.content.Context
-import com.gowthamg.automaton.Automation
-import com.gowthamg.automaton.Trigger
-import com.gowthamg.automaton.launchAwake
+import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.Trigger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import org.json.JSONObject

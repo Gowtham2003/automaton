@@ -1,15 +1,12 @@
 package com.gowthamg.automaton.triggers
 
-import com.gowthamg.automaton.hasHeadphonesNow
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import com.gowthamg.automaton.ChangeDetector
-import com.gowthamg.automaton.LOAD_WAKE_MS
-import com.gowthamg.automaton.Trigger
-import com.gowthamg.automaton.launchAwake
+import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.phone.hasHeadphonesNow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import org.json.JSONObject

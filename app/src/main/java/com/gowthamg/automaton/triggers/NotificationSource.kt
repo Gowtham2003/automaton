@@ -1,10 +1,10 @@
 package com.gowthamg.automaton.triggers
 
 import com.gowthamg.automaton.NotificationListener
-import com.gowthamg.automaton.ShownNotification
-import com.gowthamg.automaton.Trigger
-import com.gowthamg.automaton.appLabel
-import com.gowthamg.automaton.notificationData
+import com.gowthamg.automaton.model.ShownNotification
+import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.model.notificationData
+import com.gowthamg.automaton.phone.appLabel
 
 /** Android binds [NotificationListener] itself, so this only says who is listening. */
 internal class NotificationSource(private val host: TriggerHost) : TriggerSource {

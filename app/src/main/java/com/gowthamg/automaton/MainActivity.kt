@@ -32,7 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
-import com.gowthamg.automaton.ui.AutomatonApp
+import com.gowthamg.automaton.model.Access
+import com.gowthamg.automaton.ui.app.AutomatonApp
 import com.gowthamg.automaton.ui.theme.AutomatonTheme
 import com.gowthamg.automaton.ui.theme.ThemeChoice
 import kotlinx.coroutines.launch

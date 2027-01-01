@@ -1,8 +1,8 @@
 package com.gowthamg.automaton.script
 
-import com.gowthamg.automaton.Access
-import com.gowthamg.automaton.Permission
-import com.gowthamg.automaton.Permissions
+import com.gowthamg.automaton.model.Access
+import com.gowthamg.automaton.model.Permission
+import com.gowthamg.automaton.model.Permissions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.sync.Semaphore

@@ -7,10 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.IntentCompat
-import com.gowthamg.automaton.BluetoothTracker
-import com.gowthamg.automaton.LOAD_WAKE_MS
-import com.gowthamg.automaton.Trigger
-import com.gowthamg.automaton.launchAwake
+import com.gowthamg.automaton.model.Trigger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import org.json.JSONObject

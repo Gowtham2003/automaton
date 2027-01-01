@@ -1,6 +1,6 @@
 package com.gowthamg.automaton.triggers
 
-import com.gowthamg.automaton.Automation
+import com.gowthamg.automaton.model.Automation
 
 /** Everything that listens for triggers. They fire through [TriggerHost.fire]. Main-thread only. */
 internal class TriggerSources(host: TriggerHost, find: suspend (id: String) -> Automation?) {

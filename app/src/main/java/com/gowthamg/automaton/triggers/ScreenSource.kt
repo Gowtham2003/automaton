@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
-import com.gowthamg.automaton.ScreenState
-import com.gowthamg.automaton.Trigger
+import com.gowthamg.automaton.model.ScreenState
+import com.gowthamg.automaton.model.Trigger
 import org.json.JSONObject
 import java.util.Locale
 

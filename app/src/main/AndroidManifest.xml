@@ -215,7 +215,7 @@
 
         <!-- Opens apps and links for scripts, see ScriptActions -->
         <activity
-            android:name=".OpenActivity"
+            android:name=".phone.OpenActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""

@@ -1,31 +1,29 @@
 package com.gowthamg.automaton.script
 
-import kotlinx.coroutines.delay
-import java.io.IOException
-import java.util.UUID
-import com.gowthamg.automaton.Access
-import com.gowthamg.automaton.MediaCommand
-import com.gowthamg.automaton.NewEvent
-import com.gowthamg.automaton.Permission
-import com.gowthamg.automaton.PermissionDeniedException
-import com.gowthamg.automaton.WallpaperScreen
-import com.gowthamg.automaton.cancellableFetch
-import com.gowthamg.automaton.contains
-import com.gowthamg.automaton.cutTo
-import com.gowthamg.automaton.linkScheme
-import com.gowthamg.automaton.questionButtons
+import com.gowthamg.automaton.model.Access
+import com.gowthamg.automaton.model.MediaCommand
+import com.gowthamg.automaton.model.NewEvent
+import com.gowthamg.automaton.model.Permission
+import com.gowthamg.automaton.model.PermissionDeniedException
+import com.gowthamg.automaton.model.WallpaperScreen
+import com.gowthamg.automaton.model.contains
+import com.gowthamg.automaton.model.cutTo
+import com.gowthamg.automaton.model.linkScheme
+import com.gowthamg.automaton.net.cancellableFetch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
+import java.util.UUID
 
 // Every function scripts can use, by its name after "atm.". Each wrapper in Preamble.kt has its definition here,
 // which must read every argument the wrapper sends.
-
 private val NOTIFY = Gate.Needs(Permission.NOTIFY)
 private val SOUND = Gate.Needs(Permission.SOUND)
 private val OPEN = Gate.Needs(Permission.OPEN)

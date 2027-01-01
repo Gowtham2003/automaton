@@ -7,7 +7,7 @@ import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import androidx.core.content.IntentCompat
-import com.gowthamg.automaton.Trigger
+import com.gowthamg.automaton.model.Trigger
 import org.json.JSONObject
 
 /** Devices for which the phone is the USB host, which says nothing about chargers or computers. */

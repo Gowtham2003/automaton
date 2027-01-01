@@ -1,7 +1,6 @@
 package com.gowthamg.automaton.script
 
 // The web's own APIs that the sandbox lacks. tools/web-apis makes the asset that adds them.
-
 /** What the asset adds to a script's globals. WebApisTest checks that it adds these and nothing else. */
 internal val WEB_API_NAMES = listOf("URL", "URLSearchParams", "atob", "btoa", "DOMException")
 

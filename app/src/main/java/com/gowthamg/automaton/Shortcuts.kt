@@ -7,6 +7,9 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.os.Bundle
+import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.model.missingSettings
 
 /** Those to show on a long press of the app icon: the first few that the user starts by hand and that can run. */
 fun shortcutAutomations(automations: List<Automation>, max: Int = Shortcuts.MAX): List<Automation> =

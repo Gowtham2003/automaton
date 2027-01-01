@@ -7,10 +7,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import com.gowthamg.automaton.ChangeDetector
-import com.gowthamg.automaton.LOAD_WAKE_MS
-import com.gowthamg.automaton.Trigger
-import com.gowthamg.automaton.launchAwake
+import com.gowthamg.automaton.model.Trigger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import org.json.JSONObject

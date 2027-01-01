@@ -1,15 +1,12 @@
 package com.gowthamg.automaton.triggers
 
 import android.os.PowerManager
-import com.gowthamg.automaton.Alarms
-import com.gowthamg.automaton.Automation
-import com.gowthamg.automaton.LOAD_WAKE_MS
-import com.gowthamg.automaton.Logs
-import com.gowthamg.automaton.Trigger
-import com.gowthamg.automaton.dueTrigger
-import com.gowthamg.automaton.lastOccurrence
-import com.gowthamg.automaton.launchAwake
-import com.gowthamg.automaton.overdueTrigger
+import com.gowthamg.automaton.log.Logs
+import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.model.dueTrigger
+import com.gowthamg.automaton.model.lastOccurrence
+import com.gowthamg.automaton.model.overdueTrigger
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date

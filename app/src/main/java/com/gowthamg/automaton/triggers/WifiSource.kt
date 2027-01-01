@@ -1,6 +1,5 @@
 package com.gowthamg.automaton.triggers
 
-import com.gowthamg.automaton.UNREADABLE_SSID
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -11,10 +10,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.RequiresApi
-import com.gowthamg.automaton.LOAD_WAKE_MS
-import com.gowthamg.automaton.WifiTracker
-import com.gowthamg.automaton.launchAwake
-import com.gowthamg.automaton.ssidName
+import com.gowthamg.automaton.model.UNREADABLE_SSID
+import com.gowthamg.automaton.phone.ssidName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import org.json.JSONObject

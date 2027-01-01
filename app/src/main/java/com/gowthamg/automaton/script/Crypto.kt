@@ -9,7 +9,6 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 // Behind atm.base64 and atm.crypto: the sandbox is bare JavaScript, so scripts can't compute these themselves
-
 /** [urlSafe] uses "-" and "_", without padding. */
 internal fun base64Encode(bytes: ByteArray, urlSafe: Boolean): String =
     (if (urlSafe) Base64.getUrlEncoder().withoutPadding() else Base64.getEncoder()).encodeToString(bytes)

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.gowthamg.automaton.phone.setCalendarAlarm
 
 /** The alarm for the next calendar moment. */
 class CalendarReceiver : BroadcastReceiver() {
