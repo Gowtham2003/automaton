@@ -44,6 +44,9 @@ internal class ScriptRunner(
 ) {
     private val scriptActions = ScriptActions(context)
 
+    /** URL, URLSearchParams, atob and btoa, which the sandbox lacks. Made by tools/web-apis. */
+    private val webApis: String by lazy { context.assets.open("web-apis.js").bufferedReader().use { it.readText() } }
+
     // The library allows one sandbox per process, so creating it must be serialized
     private val sandboxMutex = Mutex()
     private var jsSandbox: JavaScriptSandbox? = null
@@ -140,6 +143,9 @@ internal class ScriptRunner(
                             }
                         }
                     }
+
+                    // On its own, so that the script's line numbers stay as they are
+                    isolate.evaluateJavaScriptAsync(withContext(Dispatchers.IO) { webApis }).await()
 
                     val evalFuture = isolate.evaluateJavaScriptAsync(
                         contextPrefix + PREAMBLE_PREFIX + userCode + PREAMBLE_SUFFIX

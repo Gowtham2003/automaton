@@ -1,0 +1,9 @@
+{
+  "name": "web-apis",
+  "private": true,
+  "description": "Makes app/src/main/assets/web-apis.js",
+  "dependencies": {
+    "core-js": "3.52.0",
+    "core-js-builder": "3.52.0"
+  }
+}

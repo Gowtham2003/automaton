@@ -64,3 +64,5 @@ Copyright © 2026 Gowtham2003
 Automaton is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE).
 
 The font Bricolage Grotesque has its own licence, the [SIL Open Font License](app/src/main/assets/licenses/BricolageGrotesque-OFL.txt).
+
+Scripts get `URL`, `URLSearchParams`, `atob` and `btoa` from [core-js](https://github.com/zloirock/core-js), under the [MIT License](app/src/main/assets/licenses/core-js-MIT.txt).
