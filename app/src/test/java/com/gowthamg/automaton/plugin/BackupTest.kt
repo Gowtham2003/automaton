@@ -1,6 +1,8 @@
 package com.gowthamg.automaton.plugin
 
 import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.toScript
+import com.gowthamg.automaton.model.Action
 import com.gowthamg.automaton.model.Condition
 import com.gowthamg.automaton.model.Permissions
 import com.gowthamg.automaton.model.PluginInfo
@@ -101,5 +103,23 @@ class BackupTest {
     fun aBackupTooLargeToRestoreIsNotMade() {
         val backup = Backup(0, emptyList(), mapOf("a" to mapOf("k" to "x".repeat(21 * 1024 * 1024))))
         org.junit.Assert.assertThrows(InvalidPackageException::class.java) { backup.encode() }
+    }
+
+    @Test fun runningARoutineFollowsOneThatKeepsItsIdOnThePhone() {
+        val actions = listOf(Action.RunRoutine("plugin"))
+        val caller = Automation(
+            id = "caller", name = "Morning", triggers = listOf(Trigger.Manual),
+            script = actions.toScript(), actions = actions
+        )
+        val installedAgain = plugin.copy(id = "new")
+        // The caller comes first, before the routine it names has been looked at
+        val backup = Backup(1, listOf(caller, plugin), mapOf("plugin" to mapOf("n" to "1")))
+
+        val restored = backup.restoredInto(listOf(installedAgain))
+
+        assertEquals(listOf("caller", "new"), restored.map { it.first.id })
+        assertEquals(listOf(Action.RunRoutine("new")), restored[0].first.actions)
+        assertEquals(listOf(Action.RunRoutine("new")).toScript(), restored[0].first.script)
+        assertEquals(mapOf("n" to "1"), restored[1].second)
     }
 }

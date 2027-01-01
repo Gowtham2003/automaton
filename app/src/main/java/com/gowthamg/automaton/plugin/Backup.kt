@@ -2,6 +2,8 @@ package com.gowthamg.automaton.plugin
 
 import com.gowthamg.automaton.model.missingSetup
 import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.toScript
+import com.gowthamg.automaton.model.Action
 import com.gowthamg.automaton.model.SettingType
 import com.gowthamg.automaton.store.AutomationJson
 import org.json.JSONArray
@@ -102,6 +104,31 @@ private fun Automation.secretKeys() = settings.filter { it.type == SettingType.S
 /** The one that [saved] stands for: a plugin can only be installed once, so it may have another ID. */
 fun List<Automation>.replacedBy(saved: Automation): Automation? = firstOrNull { it.id == saved.id }
     ?: firstOrNull { it.plugin != null && it.plugin.id == saved.plugin?.id }
+
+/**
+ * What restoring puts on a phone with the [current] routines: each routine of the backup as it will be, with its
+ * script storage. "Run a routine" follows a routine that keeps the ID it has on the phone.
+ */
+fun Backup.restoredInto(current: List<Automation>): List<Pair<Automation, Map<String, String>>> {
+    // Each one takes its place before the next is looked at, as two can stand for the same one
+    val after = current.toMutableList()
+    val restored = automations.map { saved ->
+        val old = after.replacedBy(saved)
+        val routine = saved.restoredOver(old)
+        if (old == null) after.add(routine) else after[after.indexOf(old)] = routine
+        saved to routine
+    }
+    val newIds = restored.associate { (saved, routine) -> saved.id to routine.id }
+    return restored.map { (saved, routine) -> routine.following(newIds) to storage[saved.id].orEmpty() }
+}
+
+private fun Automation.following(newIds: Map<String, String>): Automation {
+    val before = actions ?: return this
+    val after = before.map {
+        if (it is Action.RunRoutine) Action.RunRoutine(newIds[it.routine] ?: it.routine) else it
+    }
+    return if (after == before) this else copy(actions = after, script = after.toScript())
+}
 
 /**
  * This automation from a backup, taking the place of [current] if there is one. It keeps what only this

@@ -41,8 +41,7 @@ import com.gowthamg.automaton.phone.currentBatteryLevel
 import com.gowthamg.automaton.phone.isPluggedInNow
 import com.gowthamg.automaton.phone.readOccurrences
 import com.gowthamg.automaton.plugin.Backup
-import com.gowthamg.automaton.plugin.replacedBy
-import com.gowthamg.automaton.plugin.restoredOver
+import com.gowthamg.automaton.plugin.restoredInto
 import com.gowthamg.automaton.script.JsBridge
 import com.gowthamg.automaton.store.AutomationStore
 import com.gowthamg.automaton.store.SecretBox
@@ -196,10 +195,9 @@ class TriggerManager(
         // On this scope, so that leaving or rotating the screen doesn't stop it halfway
         scope.async {
             loading.join()
-            backup.automations.forEach { saved ->
-                val restored = saved.restoredOver(automations.replacedBy(saved))
+            backup.restoredInto(automations).forEach { (restored, storage) ->
                 // First, since a trigger may run it as soon as it is added
-                StorageStore(context, restored.id).replaceAll(backup.storage[saved.id].orEmpty())
+                StorageStore(context, restored.id).replaceAll(storage)
                 save(restored)
             }
         }.await()
