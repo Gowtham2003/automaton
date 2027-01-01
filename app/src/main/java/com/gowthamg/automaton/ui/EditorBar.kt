@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Action
 import com.gowthamg.automaton.JsBridge
+import com.gowthamg.automaton.NO_OUTPUT
 
 /** What the button that tries [actions] says, or null if there is nothing it could show. */
 internal fun tryLabel(actions: List<Action>, isTrying: Boolean, isDone: Boolean): String? = when {
@@ -46,14 +47,17 @@ internal fun tryLabel(actions: List<Action>, isTrying: Boolean, isDone: Boolean)
 }
 
 /** One line about the last try. If it [hasMore], the whole output can be shown. */
-internal data class TryNotice(val text: String, val isError: Boolean, val hasMore: Boolean)
+internal data class TryNotice(val text: String, val isError: Boolean, val hasMore: Boolean) {
+    /** Cut off only if the rest can be read with "Show". */
+    val maxLines get() = if (hasMore) 1 else Int.MAX_VALUE
+}
 
 /** [problem] is what kept [actions] from being tried, and [output] what they printed. */
 internal fun tryNotice(actions: List<Action>, problem: String?, output: List<JsBridge.OutputLine>?): TryNotice? {
     if (problem != null) return TryNotice(problem, isError = true, hasMore = false)
     // Only the user's own code prints something worth reading
     val line = output?.firstOrNull { it.isError }
-        ?: output?.firstOrNull()?.takeIf { actions.any { it is Action.RunCode } }
+        ?: output?.firstOrNull()?.takeIf { it.text != NO_OUTPUT && actions.any { action -> action is Action.RunCode } }
         ?: return null
     return TryNotice(line.text.substringBefore('\n'), line.isError, hasMore = true)
 }
@@ -90,7 +94,7 @@ internal fun EditorBar(
                         it.text,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.run { if (it.isError) error else onSurfaceVariant },
-                        maxLines = 1,
+                        maxLines = it.maxLines,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f)

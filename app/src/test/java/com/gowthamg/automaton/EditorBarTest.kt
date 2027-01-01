@@ -56,6 +56,17 @@ class EditorBarTest {
     }
 
     @Test
+    fun `a message with nothing more to show is not cut off`() {
+        assertEquals(Int.MAX_VALUE, tryNotice(listOf(torch), "Fill in every action first", null)?.maxLines)
+        assertEquals(1, tryNotice(listOf(code), null, listOf(line("1")))?.maxLines)
+    }
+
+    @Test
+    fun `code that prints nothing says nothing`() {
+        assertNull(tryNotice(listOf(code), null, listOf(line(NO_OUTPUT))))
+    }
+
+    @Test
     fun `only code has output worth reading`() {
         assertEquals(TryNotice("1", isError = false, hasMore = true), tryNotice(listOf(code), null, listOf(line("1"))))
         assertNull(tryNotice(listOf(torch), null, listOf(line("1"))))
