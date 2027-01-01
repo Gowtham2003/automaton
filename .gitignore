@@ -15,3 +15,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+docs/adr
+docs/superpowers
+.scratch
+docs/research
+.kotlin
