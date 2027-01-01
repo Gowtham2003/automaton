@@ -13,7 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-class ScriptActionsTest {
+class PhoneValuesTest {
 
     @Test
     fun linksNeedASchemeThatIsSafeToOpen() {

@@ -38,6 +38,7 @@ import com.gowthamg.automaton.model.sharedData
 import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.model.triggerInput
 import com.gowthamg.automaton.model.unmet
+import com.gowthamg.automaton.phone.RunHost
 import com.gowthamg.automaton.phone.currentBatteryLevel
 import com.gowthamg.automaton.phone.isPluggedInNow
 import com.gowthamg.automaton.phone.readOccurrences
@@ -71,15 +72,7 @@ import java.security.GeneralSecurityException
 class TriggerManager(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val isAppForeground: () -> Boolean = { true },
-    /** `byUser` if it's about something the user just did, so they should see it even outside the app. */
-    private val onToast: ((msg: String, byUser: Boolean) -> Unit)? = null,
-    private val onNotify: ((title: String, body: String, tag: String?, url: String?) -> Unit)? = null,
-    private val onRemoveNotification: ((tag: String) -> Unit)? = null,
-    private val onAutomationRan: ((name: String) -> Unit)? = null,
-    private val onAlarm: ((title: String, body: String) -> Unit)? = null,
-    private val onAsk: (suspend (question: String, text: String, buttons: List<String>, maxMs: Long) -> String?)? = null,
-    private val onAskText: (suspend (question: String, text: String, maxMs: Long) -> String?)? = null
+    private val host: RunHost = RunHost.None
 ) {
     val automations = mutableStateListOf<Automation>()
     private val recorder = RunRecorder(context, scope, automations)
@@ -103,16 +96,15 @@ class TriggerManager(
     private val store = AutomationStore(context)
     private val secretBox = SecretBox()
     private val runner = ScriptRunner(
-        context, scope, isAppForeground, onToast, onNotify, onRemoveNotification,
-        onAlarm, onAsk, onAskText,
+        context, scope, host,
         onWidgetText = recorder::showOnWidget,
         onRunRoutine = ::runRoutine,
         decrypt = secretBox::decrypt
     )
-    private val host = TriggerHost(context, scope, automations) { automation, trigger, data, scheduledAt ->
+    private val triggerHost = TriggerHost(context, scope, automations) { automation, trigger, data, scheduledAt ->
         fireAutomation(automation, trigger.displayName, trigger.scriptType, data, scheduledAt)
     }
-    private val sources = TriggerSources(host, find = ::find)
+    private val sources = TriggerSources(triggerHost, find = ::find)
 
     /** Whether the saved routines have been read. Until then, an empty list doesn't mean there are none. */
     var isLoaded by mutableStateOf(false)
@@ -182,7 +174,7 @@ class TriggerManager(
                 val encrypted = withContext(Dispatchers.IO) { secrets.mapValues { secretBox.encrypt(it.value) } }
                 apply(automation.copy(settingValues = automation.settingValues + encrypted))
             } catch (e: GeneralSecurityException) {
-                onToast?.invoke("Couldn't save: ${e.message}", true)
+                host.toast("Couldn't save: ${e.message}", true)
             }
         }
     }
@@ -216,8 +208,8 @@ class TriggerManager(
         launchAwake(LOAD_WAKE_MS) {
             val automation = find(id)
             when {
-                automation == null -> onToast?.invoke("This routine was deleted", true)
-                !automation.enabled -> onToast?.invoke("${automation.name} is turned off", true)
+                automation == null -> host.toast("This routine was deleted", true)
+                !automation.enabled -> host.toast("${automation.name} is turned off", true)
                 !runQueue.isBusy(id) -> runNow(automation)
             }
         }
@@ -237,7 +229,7 @@ class TriggerManager(
             loading.join()
             val matches = automations.mapNotNull { a -> a.nfcTrigger(tagId)?.let { a to it } }
             // Automaton took the tag from Android, so say why nothing happens
-            if (matches.isEmpty()) onToast?.invoke("No routine uses this NFC tag", true)
+            if (matches.isEmpty()) host.toast("No routine uses this NFC tag", true)
             matches.filter { (automation) -> !runQueue.isBusy(automation.id) }.forEach { (automation, trigger) ->
                 fireAutomation(
                     automation, trigger.displayName, trigger.scriptType, JSONObject().put("name", trigger.name)
@@ -250,7 +242,7 @@ class TriggerManager(
     fun phoneStarted() {
         launchAwake(LOAD_WAKE_MS) {
             loading.join()
-            host.fireAll(Trigger.PhoneStart, JSONObject())
+            triggerHost.fireAll(Trigger.PhoneStart, JSONObject())
         }
     }
 
@@ -287,7 +279,7 @@ class TriggerManager(
         val contextJson = JSONObject()
             .put("trigger", triggerInput(Trigger.Manual.scriptType, EVENT_MANUAL, System.currentTimeMillis(), null, data))
             .put("settings", JSONObject())
-            .put("appOpen", isAppForeground())
+            .put("appOpen", host.isAppForeground)
         launchAwake(ScriptRunner.TIMEOUT_MS + LOAD_WAKE_MS) {
             val cleaned = actions.cleaned()
             onDone(runScript(cleaned.toScript(), contextJson, actions = cleaned))
@@ -411,7 +403,7 @@ class TriggerManager(
             val unmet = if (event in USER_EVENTS) null else unmetCondition(automation)
             if (unmet != null) {
                 recorder.setSkip(automation.id, Skip(triggeredAt, event, SkipReason.NotMet(unmet)))
-                if (event in SEEN_EVENTS) onToast?.invoke("${automation.name}: its conditions aren't met", true)
+                if (event in SEEN_EVENTS) host.toast("${automation.name}: its conditions aren't met", true)
                 return@launchAwake
             }
             // No waiting between these checks and joining the queue, so they stay true
@@ -422,7 +414,7 @@ class TriggerManager(
                 return@launchAwake
             }
             if (isBusy && event in SEEN_EVENTS) {
-                onToast?.invoke("${automation.name} will run after its current run", true)
+                host.toast("${automation.name} will run after its current run", true)
             }
             val queued = runQueue.run(automation.id) { waited ->
                 var current = automation
@@ -437,7 +429,7 @@ class TriggerManager(
             if (!queued) {
                 recorder.setSkip(automation.id, Skip(triggeredAt, event, SkipReason.QueueFull))
                 if (event in SEEN_EVENTS) {
-                    onToast?.invoke("${automation.name}: too many runs are already waiting", true)
+                    host.toast("${automation.name}: too many runs are already waiting", true)
                 }
             }
         }
@@ -452,13 +444,13 @@ class TriggerManager(
         val lines = recorder.record(automation, event, triggeredAt, scheduledAt) {
             val contextJson = JSONObject()
                 .put("trigger", triggerInput(type, event, triggeredAt, scheduledAt, data))
-                .put("appOpen", isAppForeground())
+                .put("appOpen", host.isAppForeground)
             runner.run(automation, contextJson, chain + automation.id)
         }
-        onAutomationRan?.invoke(automation.name)
+        host.routineRan(automation.name)
         // In the app, the screen already shows the result
-        if (event in SEEN_EVENTS && !isAppForeground()) {
-            lines.firstOrNull { it.isError }?.let { onToast?.invoke(failureMessage(automation.name, it.text), true) }
+        if (event in SEEN_EVENTS && !host.isAppForeground) {
+            lines.firstOrNull { it.isError }?.let { host.toast(failureMessage(automation.name, it.text), true) }
         }
     }
 

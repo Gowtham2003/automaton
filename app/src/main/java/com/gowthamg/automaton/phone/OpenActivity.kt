@@ -7,7 +7,7 @@ import android.os.Bundle
 import android.widget.Toast
 import kotlinx.coroutines.CompletableDeferred
 
-/** Shows nothing; opens the target of [request]. See [ScriptActions.openUrl]. Main thread only. */
+/** Shows nothing; opens the target of [request]. See [AndroidOpener.openUrl]. Main thread only. */
 class OpenActivity : Activity() {
 
     class Request(val target: Intent) {

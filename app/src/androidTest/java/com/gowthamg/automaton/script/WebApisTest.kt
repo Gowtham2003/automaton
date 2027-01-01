@@ -209,8 +209,7 @@ class WebApisTest {
             val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
             // One manager: a process can have only one sandbox
             val manager = TriggerManager(
-                InstrumentationRegistry.getInstrumentation().targetContext, scope,
-                onToast = { _, _ -> }, onNotify = { _, _, _, _ -> }
+                InstrumentationRegistry.getInstrumentation().targetContext, scope
             )
             try {
                 val runs = List(10) {

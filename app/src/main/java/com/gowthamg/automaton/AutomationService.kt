@@ -17,6 +17,7 @@ import android.widget.Toast
 import com.gowthamg.automaton.engine.RunStates
 import com.gowthamg.automaton.engine.TriggerManager
 import com.gowthamg.automaton.log.Logs
+import com.gowthamg.automaton.phone.RunHost
 import com.gowthamg.automaton.phone.AlarmRinger
 import com.gowthamg.automaton.phone.Questions
 import kotlinx.coroutines.CoroutineScope
@@ -43,32 +44,42 @@ class AutomationService : Service() {
     lateinit var triggerManager: TriggerManager
         private set
 
+    private val host = object : RunHost {
+        override val isAppForeground get() = AutomationService.isAppForeground
+
+        override fun toast(text: String, byUser: Boolean) {
+            serviceScope.launch(Dispatchers.Main) {
+                // Outside the app, Android only shows toasts if notifications are allowed
+                if (isAppForeground || byUser) {
+                    Toast.makeText(this@AutomationService, text, Toast.LENGTH_SHORT).show()
+                } else {
+                    updateNotification(text)
+                }
+            }
+        }
+
+        override fun notify(title: String, body: String, tag: String?, url: String?) =
+            postNotification(title, body, tag, url)
+
+        override fun removeNotification(tag: String) = cancelNotification(tag)
+
+        override fun alarm(title: String, body: String) = alarmRinger.ring(title, body)
+
+        override suspend fun ask(question: String, text: String, buttons: List<String>, maxMs: Long) =
+            questions.ask(question, text, buttons, maxMs)
+
+        override suspend fun askText(question: String, text: String, maxMs: Long) =
+            questions.askText(question, text, maxMs)
+
+        override fun routineRan(name: String) {
+            if (!isAppForeground) updateNotification("Ran: $name")
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Logs.init(this)
-        triggerManager = TriggerManager(
-            context = this,
-            scope = serviceScope,
-            isAppForeground = { isAppForeground },
-            onToast = { msg, byUser ->
-                serviceScope.launch(Dispatchers.Main) {
-                    // Outside the app, Android only shows toasts if notifications are allowed
-                    if (isAppForeground || byUser) {
-                        Toast.makeText(this@AutomationService, msg, Toast.LENGTH_SHORT).show()
-                    } else {
-                        updateNotification(msg)
-                    }
-                }
-            },
-            onNotify = ::postNotification,
-            onRemoveNotification = ::removeNotification,
-            onAutomationRan = { name ->
-                if (!isAppForeground) updateNotification("Ran: $name")
-            },
-            onAlarm = { title, body -> alarmRinger.ring(title, body) },
-            onAsk = questions::ask,
-            onAskText = questions::askText
-        )
+        triggerManager = TriggerManager(this, serviceScope, host)
         createNotificationChannels()
         updateNotification()
         serviceScope.launch {
@@ -143,7 +154,7 @@ class AutomationService : Service() {
         else nm.notify(tag, TAGGED_NOTIFICATION_ID, notification)
     }
 
-    private fun removeNotification(tag: String) =
+    private fun cancelNotification(tag: String) =
         getSystemService(NotificationManager::class.java).cancel(tag, TAGGED_NOTIFICATION_ID)
 
     /** Opens the link the way `apps.openUrl` does. A tap may start an activity, so it needs no [OpenActivity]. */

@@ -26,7 +26,11 @@ import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.model.triggerInput
 import com.gowthamg.automaton.model.waitingAfterAskMs
 import com.gowthamg.automaton.phone.AndroidPhone
-import com.gowthamg.automaton.phone.ScriptActions
+import com.gowthamg.automaton.phone.AndroidOpener
+import com.gowthamg.automaton.phone.AndroidScreen
+import com.gowthamg.automaton.phone.AndroidSound
+import com.gowthamg.automaton.phone.RunHost
+import com.gowthamg.automaton.phone.RunMessages
 import com.gowthamg.automaton.script.JsBridge
 import com.gowthamg.automaton.script.PREAMBLE_PREFIX
 import com.gowthamg.automaton.script.PREAMBLE_SUFFIX
@@ -54,19 +58,14 @@ import org.json.JSONObject
 internal class ScriptRunner(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val isAppForeground: () -> Boolean,
-    private val onToast: ((msg: String, byUser: Boolean) -> Unit)?,
-    /** A notification with the [tag] of one that is showing replaces it. */
-    private val onNotify: ((title: String, body: String, tag: String?, url: String?) -> Unit)?,
-    private val onRemoveNotification: ((tag: String) -> Unit)?,
-    private val onAlarm: ((title: String, body: String) -> Unit)?,
-    private val onAsk: (suspend (question: String, text: String, buttons: List<String>, maxMs: Long) -> String?)?,
-    private val onAskText: (suspend (question: String, text: String, maxMs: Long) -> String?)?,
+    private val host: RunHost,
     private val onWidgetText: (automationId: String, text: String) -> Unit,
     private val onRunRoutine: (wanted: String, chain: List<String>) -> Unit,
     private val decrypt: (String) -> String?
 ) {
-    private val scriptActions = ScriptActions(context)
+    private val sound = AndroidSound(context)
+    private val screen = AndroidScreen(context)
+    private val opener = AndroidOpener(context)
 
     /** The source of [WEB_APIS_ASSET], read once. */
     private val webApis: String by lazy { context.assets.open(WEB_APIS_ASSET).bufferedReader().use { it.readText() } }
@@ -111,7 +110,7 @@ internal class ScriptRunner(
                 triggerInput(Trigger.Manual.scriptType, EVENT_MANUAL, System.currentTimeMillis(), null, JSONObject())
             )
             .put("settings", JSONObject())
-            .put("appOpen", isAppForeground())
+            .put("appOpen", host.isAppForeground)
         // Read by the preamble, which gives it to the script as atm.context
         val contextPrefix = "const __context = $ctx;\n"
 
@@ -120,30 +119,18 @@ internal class ScriptRunner(
             isolate.use {
                 val byUser = ctx.optJSONObject("trigger")?.optString("label") in SEEN_EVENTS
                 val endsAt = SystemClock.elapsedRealtime() + TIMEOUT_MS
+                val messages = RunMessages(
+                    host, storageOwner, byUser,
+                    answerTimeMs = { endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS },
+                    waitsAfterAskMs = actions?.waitingAfterAskMs() ?: 0
+                )
+                // The Playground has no widget
+                val isPlayground = storageOwner == StorageStore.EDITOR
                 val phone = AndroidPhone(
-                    context, scope, scriptActions, onToast?.let { show -> { msg -> show(msg, byUser) } },
-                    // Each routine has its own notification IDs
-                    onNotify = onNotify?.let { show ->
-                        { title, body, id, url -> show(title, body, id?.let { "$storageOwner:$it" }, url) }
-                    },
-                    onRemoveNotification = onRemoveNotification?.let { remove -> { id -> remove("$storageOwner:$id") } },
-                    onAlarm = onAlarm,
-                    // The Playground has no widget
-                    onWidgetText = if (storageOwner == StorageStore.EDITOR) null
-                        else { text -> onWidgetText(storageOwner, text) },
+                    context, messages, sound, screen, opener,
+                    onWidgetText = if (isPlayground) null else { text -> onWidgetText(storageOwner, text) },
                     onRunRoutine = { wanted -> onRunRoutine(wanted, chain) },
-                    onAsk = onAsk?.let { ask ->
-                        { question, text, buttons ->
-                            val waits = actions?.waitingAfterAskMs() ?: 0
-                            ask(question, text, buttons, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS - waits)
-                        }
-                    },
-                    onAskText = onAskText?.let { ask ->
-                        { question, text ->
-                            ask(question, text, endsAt - SystemClock.elapsedRealtime() - NO_ANSWER_MS)
-                        }
-                    },
-                    logRoutine = if (storageOwner == StorageStore.EDITOR) PLAYGROUND else storageOwner
+                    logRoutine = if (isPlayground) PLAYGROUND else storageOwner
                 )
                 val bridge = JsBridge(scope, phone, StorageStore(context, storageOwner), permissions)
 

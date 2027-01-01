@@ -213,7 +213,7 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay"/>
 
-        <!-- Opens apps and links for scripts, see ScriptActions -->
+        <!-- Opens apps and links for scripts, see AndroidOpener -->
         <activity
             android:name=".phone.OpenActivity"
             android:excludeFromRecents="true"
