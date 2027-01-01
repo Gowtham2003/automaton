@@ -154,6 +154,8 @@ A caught error leaves a warning in the output, such as `Warning: sound.setMode f
 
 Passing what a reader returned to its setter puts it back. One exception: on Android 15 and newer, `sound.setDoNotDisturb(await atm.sound.getDoNotDisturb())` can leave Do Not Disturb on. The reader also sees what you or another app turned on, while the setter turns on Automaton's own, which stays after the other is turned off.
 
+While Do Not Disturb is on, `sound.getMode()` returns `"silent"`. Setting `"normal"` or `"vibrate"` turns Do Not Disturb off, and setting the saved `"silent"` turns it on again, as priority only: "alarms only" and "total silence" aren't brought back.
+
 ### Apps, media and routines
 
 | Function | Does | Permission |
