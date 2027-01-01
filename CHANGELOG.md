@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Try and Save are at the bottom of the routine editor.
+
 ## [0.2.0] - 2026-12-31
 
 ### Breaking

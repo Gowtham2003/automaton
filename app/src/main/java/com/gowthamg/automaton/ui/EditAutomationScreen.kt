@@ -1,6 +1,7 @@
 package com.gowthamg.automaton.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,13 +58,15 @@ import com.gowthamg.automaton.Automation
 import com.gowthamg.automaton.AutomationJson
 import com.gowthamg.automaton.IDEAS
 import com.gowthamg.automaton.Idea
+import com.gowthamg.automaton.JsBridge
 import com.gowthamg.automaton.NO_CONDITIONS
 import com.gowthamg.automaton.SettingType
 import com.gowthamg.automaton.Trigger
 import com.gowthamg.automaton.cleaned
-import com.gowthamg.automaton.sharingWifiName
 import com.gowthamg.automaton.problem
+import com.gowthamg.automaton.sharingWifiName
 import com.gowthamg.automaton.toScript
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 const val DEFAULT_AUTOMATION_SCRIPT =
@@ -246,6 +248,36 @@ fun EditAutomationScreen(
         }
     }
 
+    var isTrying by remember { mutableStateOf(false) }
+    // Forgotten when the actions change, and a late result goes with them
+    var tryProblem by remember(actions) { mutableStateOf<String?>(null) }
+    var output by remember(actions) { mutableStateOf<List<JsBridge.OutputLine>?>(null) }
+    var isDone by remember(actions) { mutableStateOf(false) }
+    var showOutput by remember(actions) { mutableStateOf(false) }
+    LaunchedEffect(isDone) {
+        if (isDone) {
+            delay(DONE_MS)
+            isDone = false
+        }
+    }
+    val canTry = usesActions && automation?.plugin == null
+
+    fun tryAll() {
+        val unfinished = actionDrafts.filter { it.value.problem(routineIds) != null }
+        unfinished.forEach { it.isOpen = true }
+        unfinished.firstOrNull()?.let { problemFinder.show(it) }
+        tryProblem = if (unfinished.isEmpty()) actions.problem() else "Fill in every action first"
+        output = null
+        if (tryProblem != null) return
+        isTrying = true
+        // These belong to the actions as they are now
+        val showResult: (List<JsBridge.OutputLine>) -> Unit = { lines ->
+            output = lines
+            isDone = lines.none { it.isError }
+        }
+        onTry(actions) { isTrying = false; showResult(it) }
+    }
+
     fun switchToCode() {
         if (actions.isNotEmpty()) script = actions.cleaned().toScript()
         else if (script.isBlank()) script = DEFAULT_AUTOMATION_SCRIPT
@@ -261,6 +293,9 @@ fun EditAutomationScreen(
         if (hasEdits) showDiscard = true else onBack()
     }
 
+    if (showOutput) {
+        ScriptSheet("Output", onDismiss = { showOutput = false }) { OutputPanel(output.orEmpty()) }
+    }
     if (showHelp) ScriptHelpSheet(onDismiss = { showHelp = false })
     if (showReplaceCode) {
         AlertDialog(
@@ -293,10 +328,19 @@ fun EditAutomationScreen(
                     IconButton(onClick = ::leave) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                },
-                actions = {
-                    TextButton(onClick = ::save, enabled = !isChecking) { Text(if (isSetup) "Turn on" else "Save") }
                 }
+            )
+        },
+        bottomBar = {
+            EditorBar(
+                saveLabel = if (isSetup) "Turn on" else "Save",
+                canSave = !isChecking,
+                onSave = ::save,
+                tryLabel = if (canTry) tryLabel(actions, isTrying, isDone) else null,
+                canTry = !isTrying,
+                onTry = ::tryAll,
+                notice = if (canTry) tryNotice(actions, tryProblem, output) else null,
+                onShow = { showOutput = true }
             )
         }
     ) { innerPadding ->
@@ -413,6 +457,7 @@ fun EditAutomationScreen(
     }
 }
 
+private const val DONE_MS = 2000L
 private const val NAME_PROBLEM = "name"
 private const val TRIGGERS_PROBLEM = "triggers"
 

@@ -312,8 +312,6 @@ internal fun ActionsEditor(
         Box(with(problemFinder) { Modifier.problemAnchor(ACTIONS_PROBLEM) }) { ProblemText(it) }
     }
     AddStepButton("Add action", isEmpty = drafts.isEmpty()) { isAdding = true }
-    // One has its own button
-    if (drafts.size > 1) TryAll(drafts, onTry)
 
     if (isAdding) {
         ScriptSheet("Add action", onDismiss = { isAdding = false }) {
@@ -341,36 +339,6 @@ internal typealias OnTry = (List<Action>, onDone: (List<JsBridge.OutputLine>) ->
 private fun TryResult(actions: List<Action>, output: List<JsBridge.OutputLine>) {
     if (actions.any { it is Action.RunCode }) OutputPanel(output)
     else output.firstOrNull { it.isError }?.let { ProblemText(it.text) }
-}
-
-@Composable
-private fun TryAll(drafts: List<Draft<Action>>, onTry: OnTry) {
-    val actions = drafts.map { it.value }
-    val routines = LocalRoutines.current.map { it.id }.toSet()
-    var isTrying by remember { mutableStateOf(false) }
-    // Forgotten when the actions change
-    var problem by remember(actions) { mutableStateOf<String?>(null) }
-    var output by remember(actions) { mutableStateOf<List<JsBridge.OutputLine>?>(null) }
-
-    OutlinedButton(
-        onClick = {
-            val unfinished = drafts.filter { it.value.problem(routines) != null }
-            unfinished.forEach { it.isOpen = true }
-            problem = if (unfinished.isEmpty()) actions.problem() else "Fill in every action first"
-            if (problem == null) {
-                isTrying = true
-                onTry(actions) { isTrying = false; output = it }
-            }
-        },
-        enabled = !isTrying,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(if (isTrying) "Trying…" else "Try all actions", Modifier.padding(start = 8.dp))
-    }
-    problem?.let { ProblemText(it) }
-    output?.let { TryResult(actions, it) }
-    SecondaryText("Does them now, without checking “Only if”.")
 }
 
 @Composable

@@ -1,10 +1,13 @@
 package com.gowthamg.automaton
 
 import com.gowthamg.automaton.ui.TryNotice
+import com.gowthamg.automaton.ui.hidesBar
 import com.gowthamg.automaton.ui.tryLabel
 import com.gowthamg.automaton.ui.tryNotice
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EditorBarTest {
@@ -27,6 +30,13 @@ class EditorBarTest {
     fun `there is nothing to try if nothing would be seen`() {
         assertNull(tryLabel(listOf(Action.Wait(5), Action.ShowOnWidget("a")), isTrying = false, isDone = false))
         assertEquals("Try all", tryLabel(listOf(Action.Wait(5), torch), isTrying = false, isDone = false))
+    }
+
+    @Test
+    fun `the bar makes way for the keyboard only in a short window`() {
+        assertTrue(hidesBar(windowHeightDp = 411, isKeyboardOpen = true))
+        assertFalse(hidesBar(windowHeightDp = 411, isKeyboardOpen = false))
+        assertFalse(hidesBar(windowHeightDp = 914, isKeyboardOpen = true))
     }
 
     @Test
