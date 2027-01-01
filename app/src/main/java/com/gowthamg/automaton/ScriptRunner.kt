@@ -2,6 +2,7 @@ package com.gowthamg.automaton
 
 import android.content.Context
 import android.os.SystemClock
+import android.webkit.WebView
 import androidx.javascriptengine.EvaluationFailedException
 import androidx.javascriptengine.IsolateStartupParameters
 import androidx.javascriptengine.IsolateTerminatedException
@@ -121,7 +122,7 @@ internal class ScriptRunner(
 
                 try {
                     if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {
-                        return@use errorLines("MessagePort not supported on this device")
+                        return@use errorLines(webViewProblem(webViewVersion()))
                     }
 
                     val port = isolate.createMessageChannel("bridge", context.mainExecutor, bridge)
@@ -251,7 +252,7 @@ internal class ScriptRunner(
                 throw e
             }
         }
-        check(JavaScriptSandbox.isSupported()) { "JavaScript sandbox not supported on this device" }
+        check(JavaScriptSandbox.isSupported()) { webViewProblem(webViewVersion()) }
         val sandbox = JavaScriptSandbox.createConnectedInstanceAsync(context).await()
         jsSandbox = sandbox
         sandbox to sandbox.newIsolate()
@@ -264,6 +265,8 @@ internal class ScriptRunner(
         return createIsolate(parameters)
     }
 
+    private fun webViewVersion() = WebView.getCurrentWebViewPackage()?.versionName
+
     private fun errorLines(msg: String) = listOf(JsBridge.OutputLine(msg, true))
 
     companion object {
@@ -274,4 +277,11 @@ internal class ScriptRunner(
         private const val MAX_HEAP_MB = 128
         private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer
     }
+}
+
+/** Why no script can run here: the phone's WebView, which has the sandbox, is too old. */
+fun webViewProblem(version: String?): String {
+    val which = version?.let { " (version $it)" }.orEmpty()
+    return "This script can't run yet. Scripts run in Android System WebView, and the one on this phone$which is " +
+        "too old. Update \"Android System WebView\" in your app store, then run it again."
 }
