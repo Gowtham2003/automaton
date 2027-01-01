@@ -17,6 +17,12 @@ class BridgeMessagesTest {
     private val cases = mapOf(
         "http.request" to listOf("{}", "{url: 5}", "{url: []}"),
         "device.info" to emptyList(),  // takes no arguments
+        "sound.getVolume" to listOf("{}", "{stream: 5}"),
+        "sound.getMode" to emptyList(),  // these five take no arguments
+        "sound.getDoNotDisturb" to emptyList(),
+        "display.getBrightness" to emptyList(),
+        "display.getTimeout" to emptyList(),
+        "network.wifiName" to emptyList(),
         "time.sleep" to listOf("{}", "{ms: 'soon'}", "{ms: []}"),
         "speech.say" to listOf("{}"),
         "display.setWallpaper" to listOf("{}", "{url: 'u'}", "{screen: 'both'}", "{url: 'u', screen: 'top'}"),

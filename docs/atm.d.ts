@@ -90,16 +90,39 @@ declare namespace atm {
         function setVolume(percent: number, options?: { stream?: "media" | "ring" | "notification" | "alarm" }): Promise<void>;
         function setMode(mode: "silent" | "vibrate" | "normal"): Promise<void>;
         function setDoNotDisturb(on: boolean): Promise<void>;
+        /** From 0 to 100. */
+        function getVolume(options?: { stream?: "media" | "ring" | "notification" | "alarm" }): Promise<number>;
+        function getMode(): Promise<"silent" | "vibrate" | "normal">;
+        /** On Android 15+, passing true back to setDoNotDisturb can leave it on after the user's own is off. */
+        function getDoNotDisturb(): Promise<boolean>;
     }
     namespace display {
         function setBrightness(percent: number | "auto"): Promise<void>;
         function setTimeout(seconds: number): Promise<void>;
         function setWallpaper(url: string, options?: { screen?: "both" | "home" | "lock" }): Promise<void>;
+        /** From 0 to 100, or "auto". */
+        function getBrightness(): Promise<number | "auto">;
+        /** In seconds. */
+        function getTimeout(): Promise<number>;
     }
     namespace device {
-        function info(): Promise<{ battery: number; network: "wifi" | "cellular" | "other" | "none" }>;
+        function info(): Promise<{
+            battery: number;
+            network: "wifi" | "cellular" | "other" | "none";
+            /** Plugged in, even if the battery is full. */
+            charging: boolean;
+            /** Left out when unplugged. */
+            powerSource?: "ac" | "usb" | "wireless" | "dock";
+            screenOn: boolean;
+            headphones: boolean;
+            vpn: boolean;
+        }>;
         function setTorch(on: boolean): Promise<void>;
         function vibrate(ms?: number): Promise<void>;
+    }
+    namespace network {
+        /** Null without Wi-Fi, or when it can't be read. Needs location access. */
+        function wifiName(): Promise<string | null>;
     }
     namespace media {
         function play(): Promise<void>;

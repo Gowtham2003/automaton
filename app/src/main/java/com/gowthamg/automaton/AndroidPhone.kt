@@ -2,10 +2,13 @@ package com.gowthamg.automaton
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.BatteryManager
+import android.net.NetworkCapabilities
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.widget.Toast
 import com.gowthamg.automaton.script.Phone
+import com.gowthamg.automaton.triggers.currentPower
+import com.gowthamg.automaton.triggers.hasHeadphonesNow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,6 +61,12 @@ class AndroidPhone(
     override fun setDoNotDisturb(on: Boolean) = actions.setDoNotDisturb(on)
     override fun setBrightness(value: Any?) = actions.setBrightness(value)
     override fun setScreenTimeout(seconds: Any?) = actions.setScreenTimeout(seconds)
+    override fun getVolume(stream: String) = actions.getVolume(stream)
+    override fun getSoundMode() = actions.getSoundMode()
+    override fun getDoNotDisturb() = actions.getDoNotDisturb()
+    override fun getBrightness() = actions.getBrightness()
+    override fun getScreenTimeout() = actions.getScreenTimeout()
+    override fun wifiName() = actions.wifiName()
     override fun openUrl(url: String, scope: CoroutineScope) = actions.openUrl(url, scope)
     override fun openApp(app: String, scope: CoroutineScope) = actions.openApp(app, scope)
 
@@ -72,11 +81,22 @@ class AndroidPhone(
     }
 
     override fun deviceInfo(): JSONObject {
-        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        val battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val (battery, source) = context.currentPower()
+        val cm = context.getSystemService(ConnectivityManager::class.java)
         val network = networkTypeOf(cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
-        return JSONObject().put("battery", battery).put("network", network)
+        // A VPN that leaves Automaton out isn't its active network
+        @Suppress("DEPRECATION")
+        val vpn = cm.allNetworks.any {
+            cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        }
+        return JSONObject()
+            .put("battery", battery)
+            .put("network", network)
+            .put("charging", source != null)
+            .putOpt("powerSource", source?.takeIf { it != PlugType.ANY }?.key)
+            .put("screenOn", context.getSystemService(PowerManager::class.java).isInteractive)
+            .put("headphones", context.hasHeadphonesNow())
+            .put("vpn", vpn)
     }
 
     override suspend fun speak(text: String) = withContext(Dispatchers.Main) { actions.speak(text) }

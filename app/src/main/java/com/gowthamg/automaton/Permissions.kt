@@ -19,7 +19,12 @@ enum class Permission(
     val ifItCanSend: String = ""
 ) {
     NOTIFY("notify", "Show notifications"),
-    DEVICE_INFO("deviceInfo", "Read the battery level and network type"),
+    DEVICE_INFO("deviceInfo", "Read the battery, network, sound and screen settings"),
+    /** It hints at where the phone is. */
+    WIFI_NAME(
+        "wifiName", "See the name of your Wi-Fi network",
+        isWarning = true, ifItCanSend = ", and send it to the places above"
+    ),
     /** Alarms, speech, controlling media, the volume and silencing the phone. */
     SOUND("sound", "Ring an alarm, speak, control media, change the volume and silence the phone"),
     /** Opening apps and links. A link can carry data to any website, whatever the network permission says. */

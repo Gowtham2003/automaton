@@ -58,6 +58,12 @@ class FunctionsTest {
         "ask.choice" to Gate.Needs(Permission.NOTIFY),
         "ask.text" to Gate.Needs(Permission.NOTIFY),
         "device.info" to Gate.Needs(Permission.DEVICE_INFO),
+        "sound.getVolume" to Gate.Needs(Permission.DEVICE_INFO),
+        "sound.getMode" to Gate.Needs(Permission.DEVICE_INFO),
+        "sound.getDoNotDisturb" to Gate.Needs(Permission.DEVICE_INFO),
+        "display.getBrightness" to Gate.Needs(Permission.DEVICE_INFO),
+        "display.getTimeout" to Gate.Needs(Permission.DEVICE_INFO),
+        "network.wifiName" to Gate.Needs(Permission.WIFI_NAME),
         "alarm.ring" to Gate.Needs(Permission.SOUND),
         "media.play" to Gate.Needs(Permission.SOUND),
         "media.pause" to Gate.Needs(Permission.SOUND),
@@ -92,6 +98,12 @@ class FunctionsTest {
         "ask.choice" to mapOf("question" to "q", "buttons" to JSONArray(listOf("a")), "text" to ""),
         "ask.text" to mapOf("question" to "q", "text" to ""),
         "device.info" to emptyMap(),
+        "sound.getVolume" to mapOf("stream" to "media"),
+        "sound.getMode" to emptyMap(),
+        "sound.getDoNotDisturb" to emptyMap(),
+        "display.getBrightness" to emptyMap(),
+        "display.getTimeout" to emptyMap(),
+        "network.wifiName" to emptyMap(),
         "alarm.ring" to mapOf("title" to "t", "text" to "b"),
         "media.play" to emptyMap(),
         "media.pause" to emptyMap(),
@@ -123,6 +135,7 @@ class FunctionsTest {
         assertEquals(listOf("sound.setMode", "sound.setDoNotDisturb"), names(Access.DO_NOT_DISTURB))
         assertEquals(listOf("display.setBrightness", "display.setTimeout"), names(Access.SYSTEM_SETTINGS))
         assertEquals(listOf("media.nowPlaying"), names(Access.READ_NOTIFICATIONS))
+        assertEquals(listOf("network.wifiName"), names(Access.WIFI_NAMES))
     }
 
     @Test fun onlyTheseNeedAccess() {
@@ -132,10 +145,34 @@ class FunctionsTest {
                 "sound.setDoNotDisturb" to Access.DO_NOT_DISTURB,
                 "display.setBrightness" to Access.SYSTEM_SETTINGS,
                 "display.setTimeout" to Access.SYSTEM_SETTINGS,
-                "media.nowPlaying" to Access.READ_NOTIFICATIONS
+                "media.nowPlaying" to Access.READ_NOTIFICATIONS,
+                "network.wifiName" to Access.WIFI_NAMES
             ),
             SCRIPT_FUNCTIONS.mapNotNull { f -> f.access?.let { f.name to it } }.toMap()
         )
+    }
+
+    @Test fun readersAnswerWithTheValue() = runBlocking {
+        val unused = Proxy.newProxyInstance(Phone::class.java.classLoader, arrayOf(Phone::class.java)) { _, method, _ ->
+            error("${method.name} wasn't expected")
+        } as Phone
+        val phone = object : Phone by unused {
+            override fun getVolume(stream: String) = if (stream == "ring") 40 else 0
+            override fun getSoundMode() = "vibrate"
+            override fun getDoNotDisturb() = true
+            override fun getBrightness(): Any = "auto"
+            override fun getScreenTimeout() = 30
+            override fun wifiName(): String? = null
+        }
+        suspend fun value(name: String, args: JSONObject = JSONObject()) =
+            dispatcher.call(runOn(phone), name, args).opt("value")
+        assertEquals(40, value("sound.getVolume", JSONObject().put("stream", "ring")))
+        assertEquals("vibrate", value("sound.getMode"))
+        assertEquals(true, value("sound.getDoNotDisturb"))
+        assertEquals("auto", value("display.getBrightness"))
+        assertEquals(30, value("display.getTimeout"))
+        // Null or left out: the wrapper gives null for both
+        assertTrue(dispatcher.call(runOn(phone), "network.wifiName", JSONObject()).isNull("value"))
     }
 
     @Test fun wallpaperScreensAreChecked() {
@@ -184,7 +221,7 @@ class FunctionsTest {
         )
         val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
         val gated = SCRIPT_FUNCTIONS.filter { it.gate is Gate.Needs || it.gate == Gate.OwnScriptsOnly }
-        assertEquals(21, gated.size)
+        assertEquals(27, gated.size)
         gated.forEach { function ->
             assertThrows(function.name, PermissionDeniedException::class.java) {
                 if (function is Command) dispatcher.command(run, function.name, argumentsOf(function.name))

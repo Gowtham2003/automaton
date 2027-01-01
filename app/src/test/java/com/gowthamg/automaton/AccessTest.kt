@@ -35,6 +35,18 @@ class AccessTest {
         assertNull(listOf(network, network.copy(triggers = listOf(Trigger.Wifi("", true)))).neededAccess(missing))
     }
 
+    @Test fun locationIsNeededByScriptsThatReadTheWifiName() {
+        val missing = setOf(Access.WIFI_NAMES)
+        val script = network.copy(script = "await atm.network.wifiName()")
+        assertEquals(Access.WIFI_NAMES, listOf(script).neededAccess(missing))
+        val allowed = Permissions(granted = setOf(Permission.WIFI_NAME))
+        assertEquals(Access.WIFI_NAMES, listOf(script.copy(permissions = allowed)).neededAccess(missing))
+        assertNull(listOf(script.copy(permissions = Permissions())).neededAccess(missing))
+        assertNull(listOf(script.copy(enabled = false)).neededAccess(missing))
+        // Reading it once is no reason to follow Wi-Fi in the background
+        assertFalse(script.usesWifiNames)
+    }
+
     @Test fun nearbyDevicesAreOnlyNeededForBluetooth() {
         val missing = setOf(Access.BLUETOOTH)
         val car = network.copy(triggers = listOf(Trigger.Bluetooth("AA", "Car", connected = true)))

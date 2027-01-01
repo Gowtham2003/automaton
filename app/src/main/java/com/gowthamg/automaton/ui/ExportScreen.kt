@@ -199,7 +199,8 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
                     granted = if (on) granted + permission else granted - permission
                 }
             PermissionSwitch("Show notifications", Permission.NOTIFY)
-            PermissionSwitch("Read the battery level and network type", Permission.DEVICE_INFO)
+            PermissionSwitch("Read the battery, network, sound and screen settings", Permission.DEVICE_INFO)
+            PermissionSwitch("See the name of your Wi-Fi network", Permission.WIFI_NAME)
             PermissionSwitch("Ring an alarm, speak, control media, change the volume and silence the phone", Permission.SOUND)
             PermissionSwitch("Open apps and any website", Permission.OPEN)
             PermissionSwitch("Copy text", Permission.CLIPBOARD)

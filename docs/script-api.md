@@ -139,12 +139,19 @@ A caught error leaves a warning in the output, such as `Warning: sound.setMode f
 | `sound.setVolume(percent, { stream })` | 0 to 100. The stream is `"media"` (default), `"ring"`, `"notification"` or `"alarm"` | `sound` |
 | `sound.setMode(mode)` | `"silent"`, `"vibrate"` or `"normal"`. Needs Do Not Disturb access | `sound` |
 | `sound.setDoNotDisturb(on)` | Needs the same access | `sound` |
+| `sound.getVolume({ stream })` | 0 to 100, with the same streams | `deviceInfo` |
+| `sound.getMode()` | `"silent"`, `"vibrate"` or `"normal"` | `deviceInfo` |
+| `sound.getDoNotDisturb()` | `true` while it is on, whoever turned it on | `deviceInfo` |
 | `display.setBrightness(percent)` | 0 to 100, or `"auto"`. Needs "Modify system settings" | `display` |
 | `display.setTimeout(seconds)` | How long the screen stays on. Same access | `display` |
+| `display.getBrightness()` | 0 to 100, or `"auto"` | `deviceInfo` |
+| `display.getTimeout()` | In seconds | `deviceInfo` |
 | `display.setWallpaper(url, { screen })` | Downloads an image and uses it for `"both"` (default), `"home"` or `"lock"` | `wallpaper` and `network` |
 | `device.setTorch(on)` | `true` or `false` | |
 | `device.vibrate(ms)` | 300 ms if left out, at most 10 seconds | |
 | `clipboard.copy(text)` | Copies text | `clipboard` |
+
+Passing what a reader returned to its setter puts it back. One exception: on Android 15 and newer, `sound.setDoNotDisturb(await atm.sound.getDoNotDisturb())` can leave Do Not Disturb on. The reader also sees what you or another app turned on, while the setter turns on Automaton's own, which stays after the other is turned off.
 
 ### Apps, media and routines
 
@@ -160,7 +167,8 @@ A caught error leaves a warning in the output, such as `Warning: sound.setMode f
 
 | Function | Does | Permission |
 |---|---|---|
-| `device.info()` | `{ battery, network }` | `deviceInfo` |
+| `device.info()` | `{ battery, network, charging, powerSource, screenOn, headphones, vpn }`. `powerSource` is `"ac"`, `"usb"`, `"wireless"` or `"dock"`, and left out when unplugged | `deviceInfo` |
+| `network.wifiName()` | The name of the connected Wi-Fi network, or `null`. Needs location access | `wifiName` |
 | `http.get(url, options)`, `http.post(url, options)`, `http.request(url, options)` | Sends a web request | `network` |
 | `storage.get(key, fallback)` | The saved value, else the fallback, else `null` | |
 | `storage.set(key, value)` | Saves text, a number, `true` or `false`, a list or an object | |

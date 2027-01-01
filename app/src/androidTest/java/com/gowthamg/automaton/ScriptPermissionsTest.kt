@@ -36,6 +36,12 @@ class ScriptPermissionsTest {
             all.copy(network = emptySet())
         ),
         gated("device.info", "", "deviceInfo", without(Permission.DEVICE_INFO)),
+        gated("sound.getVolume", "", "deviceInfo", without(Permission.DEVICE_INFO)),
+        gated("sound.getMode", "", "deviceInfo", without(Permission.DEVICE_INFO)),
+        gated("sound.getDoNotDisturb", "", "deviceInfo", without(Permission.DEVICE_INFO)),
+        gated("display.getBrightness", "", "deviceInfo", without(Permission.DEVICE_INFO)),
+        gated("display.getTimeout", "", "deviceInfo", without(Permission.DEVICE_INFO)),
+        gated("network.wifiName", "", "wifiName", without(Permission.WIFI_NAME)),
         gated("media.nowPlaying", "", "nowPlaying", without(Permission.NOW_PLAYING)),
         gated("display.setWallpaper", "'https://example.invalid/a.jpg'", "wallpaper", noWallpaper),
         gated("media.play", "", "sound", noSound),

@@ -215,7 +215,8 @@ class PermissionsTest {
             listOf(
                 PermissionSummary("Connect to a.com"),
                 PermissionSummary("Show notifications"),
-                PermissionSummary("Read the battery level and network type"),
+                PermissionSummary("Read the battery, network, sound and screen settings"),
+                PermissionSummary("See the name of your Wi-Fi network, and send it to the places above", true),
                 PermissionSummary("Ring an alarm, speak, control media, change the volume and silence the phone"),
                 PermissionSummary("Open apps and any website", true),
                 PermissionSummary("Replace the text you last copied"),

@@ -31,7 +31,8 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
     return when {
         enabled.isEmpty() -> null
         Access.BACKGROUND in missing && enabled.any { it.runsOnItsOwn } -> Access.BACKGROUND
-        Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames } -> Access.WIFI_NAMES
+        Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames || it.readsWifiName } ->
+            Access.WIFI_NAMES
         Access.BLUETOOTH in missing && enabled.any { a -> a.triggers.any { it is Trigger.Bluetooth } } -> Access.BLUETOOTH
         Access.CALENDAR in missing && enabled.any { it.usesCalendar } ->
             Access.CALENDAR
@@ -61,9 +62,13 @@ fun List<Automation>.awaitingSetup(missing: Set<Access>): List<Automation> {
 /** Has a trigger other than the user starting it, so Android must not stop Automaton. */
 private val Automation.runsOnItsOwn get() = triggers.any { it !is Trigger.Manual && it !is Trigger.Share }
 
-/** A restricted script without the permission can't, whatever it contains. */
-private val Automation.readsNowPlaying
-    get() = permissions?.let { Permission.NOW_PLAYING in it } != false && script.calls(*functionsNeeding(Access.READ_NOTIFICATIONS))
+private val Automation.readsNowPlaying get() = mayCall(Permission.NOW_PLAYING, Access.READ_NOTIFICATIONS)
+
+private val Automation.readsWifiName get() = mayCall(Permission.WIFI_NAME, Access.WIFI_NAMES)
+
+/** A restricted script without the [permission] can't, whatever it contains. */
+private fun Automation.mayCall(permission: Permission, access: Access) =
+    permissions?.let { permission in it } != false && script.calls(*functionsNeeding(access))
 
 /** An alarm is stopped from its notification, and what can't be opened from the background is offered in one. */
 private val Permissions.usesNotifications get() = Permission.NOTIFY in this || Permission.SOUND in this || Permission.OPEN in this

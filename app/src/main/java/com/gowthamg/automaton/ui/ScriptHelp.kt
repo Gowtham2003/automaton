@@ -196,6 +196,20 @@ internal val FUNCTIONS = listOf(
         "Turns Do Not Disturb on with true and off with false. Who can still reach you is up to your phone's settings. " +
             "On Android 15 and newer, it can't turn off what you turned on yourself. Needs the same access as atm.sound.setMode()."
     ),
+    HelpEntry("await atm.sound.getVolume({stream})", "Returns the volume from 0 to 100, of \"media\" if you leave out the stream, or of \"ring\", \"notification\" or \"alarm\"."),
+    HelpEntry("await atm.sound.getMode()", "Returns \"silent\", \"vibrate\" or \"normal\"."),
+    HelpEntry(
+        "await atm.sound.getDoNotDisturb()",
+        "Returns true while Do Not Disturb is on, whoever turned it on. On Android 15 and newer, passing that true to " +
+            "atm.sound.setDoNotDisturb() turns on Automaton's own, which can leave it on after yours is off."
+    ),
+    HelpEntry("await atm.display.getBrightness()", "Returns where the brightness slider is, from 0 to 100, or \"auto\"."),
+    HelpEntry("await atm.display.getTimeout()", "Returns how many seconds the screen stays on when you don't touch it."),
+    HelpEntry(
+        "await atm.network.wifiName()",
+        "Returns the name of the connected Wi-Fi network, or null without Wi-Fi or when Android doesn't let " +
+            "Automaton read it. Needs location access, which Automaton asks for in the list of routines."
+    ),
     HelpEntry("atm.display.setBrightness(percent)", "Puts the screen's brightness slider at 0 to 100 and turns automatic brightness off, or turns it on with \"auto\". Needs permission to modify system settings, which Automaton asks for in the list of routines."),
     HelpEntry("atm.display.setTimeout(seconds)", "Sets how long the screen stays on when you don't touch it. Your phone may limit it. Needs the same permission as atm.display.setBrightness()."),
     HelpEntry(
@@ -207,7 +221,9 @@ internal val FUNCTIONS = listOf(
     HelpEntry("await atm.speech.say(text)", "Says the text aloud at the media volume, and waits until it is finished."),
     HelpEntry("atm.device.vibrate(ms)", "Vibrates the phone, for 300 ms if you leave out the time, and for 10 seconds at most."),
     HelpEntry("await atm.time.sleep(ms)", "Waits. The run stays open until every sleep is over, also one that lost a Promise.race. A run can take 5 minutes."),
-    HelpEntry("await atm.device.info()", "Returns battery (0 to 100) and network: \"wifi\", \"cellular\", \"other\" or \"none\"."),
+    HelpEntry("await atm.device.info()", "Returns battery (0 to 100), network (\"wifi\", \"cellular\", \"other\" or \"none\"), charging (true while " +
+        "plugged in), powerSource (\"ac\", \"usb\", \"wireless\" or \"dock\", left out when unplugged), and screenOn, " +
+        "headphones and vpn (true or false)."),
     HelpEntry(
         "await atm.http.get(url, options), atm.http.post(url, options), atm.http.request(url, options)",
         "Sends a web request. Returns status, ok (true for 200 to 299), headers (names in lower case), text and " +

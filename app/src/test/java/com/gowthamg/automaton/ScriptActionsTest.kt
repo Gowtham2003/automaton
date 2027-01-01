@@ -31,6 +31,37 @@ class ScriptActionsTest {
     }
 
     @Test
+    fun aVolumeReadAndSetAgainKeepsItsStep() {
+        for (max in 1..30) for (step in 0..max) {
+            assertEquals("$step of $max", step, volumeStep(volumePercent(step, max), 0, max))
+        }
+    }
+
+    @Test
+    fun aBrightnessReadAndSetAgainKeepsItsSetting() {
+        for (percent in 0..100) {
+            val setting = brightnessSetting(percent)
+            assertEquals("at $percent%", setting, brightnessSetting(brightnessPercent(setting)))
+        }
+    }
+
+    @Test
+    fun aBrightnessAndroidAllowsButNoPercentGivesIsReadAsTheNearest() {
+        assertEquals(0, brightnessPercent(0))
+        assertEquals(100, brightnessPercent(4095))
+    }
+
+    @Test
+    fun aTimeoutThatIsReadCanBeSetAgain() {
+        assertEquals(30, timeoutSeconds(30_000))
+        // "Never", as some phones store it, and other values Automaton itself wouldn't write
+        listOf(Int.MAX_VALUE, -1, 0, 500).forEach { millis ->
+            timeoutMillis(timeoutSeconds(millis))
+        }
+        assertEquals("never stays long", Int.MAX_VALUE / 1000, timeoutSeconds(-1))
+    }
+
+    @Test
     fun questionsHaveOneToThreeButtons() {
         assertEquals(listOf("Yes", "No"), questionButtons(JSONArray(listOf(" Yes", "No"))))
         listOf(emptyList(), listOf("Yes", " "), listOf("1", "2", "3", "4")).forEach { labels ->

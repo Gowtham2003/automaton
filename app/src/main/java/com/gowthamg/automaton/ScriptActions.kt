@@ -19,6 +19,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
@@ -32,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -80,6 +82,9 @@ fun volumeStep(percent: Int, min: Int, max: Int): Int {
     return (max * percent / 100.0).roundToInt().coerceIn(min, max)
 }
 
+/** What [volumeStep] turns back into [step], for any [max] up to 100. */
+fun volumePercent(step: Int, max: Int): Int = (step * 100.0 / max).roundToInt().coerceIn(0, 100)
+
 /**
  * The value of Android's brightness setting (1 to 255) with the system slider at [percent]. The slider isn't linear
  * in it: this is the curve Android's settings use (BrightnessUtils in AOSP).
@@ -91,6 +96,12 @@ fun brightnessSetting(percent: Int): Int {
     return (1 + 254 * linear.coerceIn(0.0, 12.0) / 12).roundToInt()
 }
 
+/**
+ * Where the system slider is for a brightness [setting]: the percent whose setting is nearest, so that one that
+ * [brightnessSetting] gave comes back exactly.
+ */
+fun brightnessPercent(setting: Int): Int = (0..100).minBy { abs(brightnessSetting(it) - setting) }
+
 private const val BAD_BRIGHTNESS = "The brightness must be from 0 to 100, or \"auto\""
 
 /** For `setScreenTimeout`: [seconds] as Android stores it. */
@@ -101,6 +112,10 @@ fun timeoutMillis(seconds: Any?): Int {
     }
     return (value * 1000).toInt()
 }
+
+/** Android's screen timeout as `setScreenTimeout` takes it. Some phones store "never" as a negative number. */
+fun timeoutSeconds(millis: Int): Int =
+    if (millis < 0) Int.MAX_VALUE / 1000 else (millis / 1000).coerceIn(1, Int.MAX_VALUE / 1000)
 
 /**
  * What scripts can do on the phone beyond showing messages. Problems are exceptions with a message
@@ -151,8 +166,47 @@ class ScriptActions(private val context: Context) {
 
     private val MediaController.isPlaying get() = playbackState?.state == PlaybackState.STATE_PLAYING
 
+    private fun streamId(stream: String) =
+        requireNotNull(STREAMS[stream]) { "Unknown volume \"$stream\". Use ${STREAMS.keys.joinToString()}" }
+
+    fun getVolume(stream: String): Int {
+        val id = streamId(stream)
+        val audio = context.getSystemService(AudioManager::class.java)
+        return volumePercent(audio.getStreamVolume(id), audio.getStreamMaxVolume(id))
+    }
+
+    fun getSoundMode(): String {
+        val ringerMode = context.getSystemService(AudioManager::class.java).ringerMode
+        return SOUND_MODES.entries.first { it.value == ringerMode }.key
+    }
+
+    /** Whether anything is turned on, by the user or an app. Reading it needs no access. */
+    fun getDoNotDisturb(): Boolean =
+        context.getSystemService(NotificationManager::class.java).currentInterruptionFilter.let {
+            it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        }
+
+    /** A percent of the system's slider, or "auto". */
+    fun getBrightness(): Any {
+        val resolver = context.contentResolver
+        val mode = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE)
+        if (mode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) return "auto"
+        return brightnessPercent(Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS))
+    }
+
+    fun getScreenTimeout(): Int =
+        timeoutSeconds(Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT))
+
+    /** Null without Wi-Fi, and when Android doesn't let Automaton read the name. */
+    fun wifiName(): String? {
+        @Suppress("DEPRECATION") // The replacement only tells a network callback
+        val raw = context.applicationContext.getSystemService(WifiManager::class.java).connectionInfo?.ssid
+        // Some phones give 0x without a network; a network of that name would be in quotes
+        return ssidName(raw.takeUnless { it == "0x" }).ifEmpty { null }
+    }
+
     fun setVolume(percent: Int, stream: String) {
-        val id = requireNotNull(STREAMS[stream]) { "Unknown volume \"$stream\". Use ${STREAMS.keys.joinToString()}" }
+        val id = streamId(stream)
         val audio = context.getSystemService(AudioManager::class.java)
         val step = volumeStep(percent, audio.getStreamMinVolume(id), audio.getStreamMaxVolume(id))
         try {

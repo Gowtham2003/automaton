@@ -25,6 +25,7 @@ private val SOUND = Gate.Needs(Permission.SOUND)
 private val OPEN = Gate.Needs(Permission.OPEN)
 private val DISPLAY = Gate.Needs(Permission.DISPLAY)
 private val WALLPAPER = Gate.Needs(Permission.WALLPAPER)
+private val DEVICE_INFO = Gate.Needs(Permission.DEVICE_INFO)
 
 // What one run may do, so that a mistake or a hostile script can't flood the phone
 private val NOTIFICATIONS = Limit("notify", 20)
@@ -85,7 +86,15 @@ private val CALLS: List<Call<*>> = listOf(
     call("http.request", Gate.ByAddress, { anyText("url") to objectOrNull("opts") }, limit = FETCHES) { (url, opts) ->
         send(url, RequestOptions(opts))
     },
-    call("device.info", Gate.Needs(Permission.DEVICE_INFO), {}) { phone.deviceInfo() },
+    call("device.info", DEVICE_INFO, {}) { phone.deviceInfo() },
+    call("sound.getVolume", DEVICE_INFO, { text("stream") }) { value(phone.getVolume(it)) },
+    call("sound.getMode", DEVICE_INFO, {}) { value(phone.getSoundMode()) },
+    call("sound.getDoNotDisturb", DEVICE_INFO, {}) { value(phone.getDoNotDisturb()) },
+    call("display.getBrightness", DEVICE_INFO, {}) { value(phone.getBrightness()) },
+    call("display.getTimeout", DEVICE_INFO, {}) { value(phone.getScreenTimeout()) },
+    call("network.wifiName", Gate.Needs(Permission.WIFI_NAME), {}, access = Access.WIFI_NAMES) {
+        value(phone.wifiName())
+    },
     call("time.sleep", Gate.Free("Only waits"), { long("ms") }) { ms ->
         // Nothing is left to wait for once the script has ended, after an error nobody caught or a stopped run
         if (withTimeoutOrNull(ms) { ended.await() } != null) throw CancellationException()
@@ -168,6 +177,8 @@ private fun wallpaperScreen(name: String) =
     requireNotNull(WallpaperScreen.entries.firstOrNull { it.name.lowercase() == name }) {
         "display.setWallpaper() takes \"home\", \"lock\" or \"both\""
     }
+
+private fun value(value: Any?) = JSONObject().put("value", value ?: JSONObject.NULL)
 
 private fun answer(text: String?) = JSONObject().put("answer", text ?: JSONObject.NULL)
 

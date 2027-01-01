@@ -70,7 +70,7 @@ class SettingsFormTest {
                 PermissionSummary("Connect to any website or server", isWarning = true),
                 PermissionSummary("Connect to the address in \"My server\""),
                 PermissionSummary("Show notifications"),
-                PermissionSummary("Read the battery level and network type")
+                PermissionSummary("Read the battery, network, sound and screen settings")
             ),
             permissions.summarize(listOf(Setting("server", SettingType.URL, "My server")))
         )

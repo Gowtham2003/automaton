@@ -29,6 +29,14 @@ internal fun Context.currentBatteryLevel(): Int = batteryStatus()?.batteryLevel(
 
 internal fun Context.isPluggedInNow(): Boolean = batteryStatus()?.isPluggedIn() == true
 
+/** The battery level in percent, and what powers the phone, which is null while unplugged. */
+internal fun Context.currentPower(): Pair<Int, PlugType?> {
+    val status = batteryStatus()
+    val level = status?.batteryLevel()
+        ?: getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    return level to status?.plugType()
+}
+
 /** In percent, or null if the broadcast doesn't say. */
 private fun Intent.batteryLevel(): Int? {
     val level = getIntExtra(BatteryManager.EXTRA_LEVEL, -1)

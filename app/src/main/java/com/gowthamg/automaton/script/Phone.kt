@@ -27,6 +27,14 @@ interface Phone {
     fun setDoNotDisturb(on: Boolean)
     fun setBrightness(value: Any?)
     fun setScreenTimeout(seconds: Any?)
+    fun getVolume(stream: String): Int
+    fun getSoundMode(): String
+    fun getDoNotDisturb(): Boolean
+    /** A percent, or "auto". */
+    fun getBrightness(): Any
+    /** In seconds. */
+    fun getScreenTimeout(): Int
+    fun wifiName(): String?
     /** Opening takes a moment, which [scope], the run's, waits for. */
     fun openUrl(url: String, scope: CoroutineScope)
     fun openApp(app: String, scope: CoroutineScope)

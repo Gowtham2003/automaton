@@ -158,7 +158,8 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 |---|---|---|
 | `network` | list of hosts, or `"setting:<key>"` | `http` requests and `display.setWallpaper()` downloads from those hosts |
 | `notify` | `true` | `notify.show()`, `ask.choice()` and `ask.text()` |
-| `deviceInfo` | `true` | `device.info()` |
+| `deviceInfo` | `true` | `device.info()`, `sound.getVolume()`, `sound.getMode()`, `sound.getDoNotDisturb()`, `display.getBrightness()` and `display.getTimeout()` |
+| `wifiName` | `true` | `network.wifiName()`: the name of the connected Wi-Fi network. Always shown as a warning. The user also has to allow location access |
 | `sound` | `true` | `alarm.ring()`, `speech.say()`, `media.play()`, `media.pause()`, `media.next()`, `media.previous()`, `sound.setVolume()`, `sound.setMode()` and `sound.setDoNotDisturb()` |
 | `open` | `true` | `apps.openUrl()` and `apps.open()`. Shown as a warning, because a link can send data to any website, whatever `network` says |
 | `clipboard` | `true` | `clipboard.copy()` |

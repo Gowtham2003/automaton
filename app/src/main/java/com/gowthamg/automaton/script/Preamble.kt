@@ -226,17 +226,27 @@ internal val PREAMBLE_PREFIX = """
         sound: Object.freeze({
             setVolume: (percent, options) => __call('sound.setVolume', { stream: 'media', ...__options(options), percent }),
             setMode: (mode) => __call('sound.setMode', { mode }),
-            setDoNotDisturb: (on) => __call('sound.setDoNotDisturb', { on })
+            setDoNotDisturb: (on) => __call('sound.setDoNotDisturb', { on }),
+            getVolume: (options) => __call(
+                'sound.getVolume', { stream: 'media', ...__options(options) }, (r) => r.value ?? null
+            ),
+            getMode: () => __call('sound.getMode', {}, (r) => r.value ?? null),
+            getDoNotDisturb: () => __call('sound.getDoNotDisturb', {}, (r) => r.value ?? null)
         }),
         display: Object.freeze({
             setBrightness: (percent) => __call('display.setBrightness', { percent }),
             setTimeout: (seconds) => __call('display.setTimeout', { seconds }),
-            setWallpaper: (url, options) => __call('display.setWallpaper', { screen: 'both', ...__options(options), url })
+            setWallpaper: (url, options) => __call('display.setWallpaper', { screen: 'both', ...__options(options), url }),
+            getBrightness: () => __call('display.getBrightness', {}, (r) => r.value ?? null),
+            getTimeout: () => __call('display.getTimeout', {}, (r) => r.value ?? null)
         }),
         device: Object.freeze({
             info: () => __call('device.info', {}),
             setTorch: (on) => __call('device.setTorch', { on }),
             vibrate: (ms = 300) => __call('device.vibrate', { ms })
+        }),
+        network: Object.freeze({
+            wifiName: () => __call('network.wifiName', {}, (r) => r.value ?? null)
         }),
         media: Object.freeze({
             play: () => __call('media.play', {}),

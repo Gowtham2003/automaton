@@ -1,6 +1,7 @@
 package com.gowthamg.automaton.triggers
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -13,6 +14,19 @@ import com.gowthamg.automaton.launchAwake
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import org.json.JSONObject
+
+@SuppressLint("InlinedApi") // Older versions never report a BLE headset
+private val HEADPHONE_TYPES = setOf(
+    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+    AudioDeviceInfo.TYPE_USB_HEADSET,
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    AudioDeviceInfo.TYPE_BLE_HEADSET,
+    AudioDeviceInfo.TYPE_HEARING_AID
+)
+
+internal fun Context.hasHeadphonesNow(): Boolean = getSystemService(AudioManager::class.java)
+    .getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in HEADPHONE_TYPES }
 
 internal class HeadphonesSource(private val host: TriggerHost) : TriggerSource {
     private val context = host.context
@@ -37,8 +51,7 @@ internal class HeadphonesSource(private val host: TriggerHost) : TriggerSource {
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = onHeadphones(hasHeadphones())
     }
 
-    private fun hasHeadphones() = context.getSystemService(AudioManager::class.java)
-        .getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in HEADPHONE_TYPES }
+    private fun hasHeadphones() = context.hasHeadphonesNow()
 
     /** Waits, since Bluetooth headphones can drop out briefly while they connect. */
     private fun onHeadphones(connected: Boolean) {
@@ -69,15 +82,5 @@ internal class HeadphonesSource(private val host: TriggerHost) : TriggerSource {
 
     private companion object {
         const val HEADPHONES_SETTLE_MS = 2_000L
-
-        @SuppressLint("InlinedApi") // Older versions never report a BLE headset
-        private val HEADPHONE_TYPES = setOf(
-            AudioDeviceInfo.TYPE_WIRED_HEADSET,
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            AudioDeviceInfo.TYPE_USB_HEADSET,
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-            AudioDeviceInfo.TYPE_BLE_HEADSET,
-            AudioDeviceInfo.TYPE_HEARING_AID
-        )
     }
 }
