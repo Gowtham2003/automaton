@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.ui.common.ScriptSheet
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.SectionTitle
+import com.gowthamg.automaton.ui.common.appName
 
 class ScriptExample(val title: String, val description: String, val code: String)
 

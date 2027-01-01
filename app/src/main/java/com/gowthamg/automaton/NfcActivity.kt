@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.nfc.NfcAdapter
 import android.os.Bundle
+import com.gowthamg.automaton.model.tagId
 
 /**
  * Android opens this when a tag is tapped, and it passes the tag on to the service without showing
@@ -26,9 +27,3 @@ class NfcActivity : Activity() {
             context.packageManager.offerComponent(ComponentName(context, NfcActivity::class.java), offered)
     }
 }
-
-/** How a tag's ID is stored, such as "04A1B2C3". */
-fun tagId(bytes: ByteArray): String = bytes.joinToString("") { "%02X".format(it) }
-
-/** Many bank cards, passports and phones make up a new ID for each tap. The standard gives those 4 bytes, starting with 08. */
-fun isRandomTagId(id: String): Boolean = id.length == 8 && id.startsWith("08")

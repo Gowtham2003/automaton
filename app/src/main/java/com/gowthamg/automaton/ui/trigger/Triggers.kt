@@ -1,6 +1,5 @@
 package com.gowthamg.automaton.ui.trigger
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,22 +18,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.model.PlugType
 import com.gowthamg.automaton.model.ScreenState
 import com.gowthamg.automaton.model.TRIGGER_TYPES
 import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.model.tagId
 import com.gowthamg.automaton.ui.common.AutomatonIcons
 import com.gowthamg.automaton.ui.common.STEP_TILE_SIZE
 import com.gowthamg.automaton.ui.common.ScriptSheet
 import com.gowthamg.automaton.ui.common.SectionTitle
 import com.gowthamg.automaton.ui.common.Step
 import com.gowthamg.automaton.ui.common.TypeRow
+import com.gowthamg.automaton.ui.common.appName
+import com.gowthamg.automaton.ui.common.timeOfDay
 import com.gowthamg.automaton.ui.theme.LocalTriggerPalette
 import com.gowthamg.automaton.ui.theme.TriggerColors
-import java.util.Calendar
 
 private val Trigger.icon: ImageVector
     get() = when (this) {
@@ -262,16 +262,3 @@ internal fun dailySentence(times: List<String>, maxListed: Int = Int.MAX_VALUE):
     times.size == 1 -> "Every day at ${times.first()}"
     else -> "Every day at ${times.dropLast(1).joinToString()} and ${times.last()}"
 }
-
-/** Follows the phone's 12 or 24 hour setting, like the time picker. */
-@Composable
-internal fun timeOfDay(hour: Int, minute: Int): String = timeOfDay(
-    Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, hour)
-        set(Calendar.MINUTE, minute)
-    }.timeInMillis
-)
-
-@Composable
-internal fun timeOfDay(epochMs: Long): String =
-    DateFormat.getTimeFormat(LocalContext.current).format(epochMs)

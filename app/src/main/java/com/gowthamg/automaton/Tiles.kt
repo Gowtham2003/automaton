@@ -15,7 +15,6 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import com.gowthamg.automaton.engine.RunState
 import com.gowthamg.automaton.engine.RunStates
-import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.TILE_SLOTS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,10 +24,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 val RunState.tileSubtitle get() = status ?: if (lastRunFailed) "Last run failed" else "Tap to run"
-
-/** The first tile not in use, or null if there are none left. */
-fun freeTileSlot(automations: List<Automation>): Int? =
-    Tiles.SLOTS.firstOrNull { slot -> automations.none { it.tileSlot == slot } }
 
 /** Makes a [component] that is disabled in the manifest available, or not, to the rest of the phone. */
 fun PackageManager.offerComponent(component: ComponentName, offered: Boolean) {
@@ -139,7 +134,11 @@ abstract class AutomationTileService(private val slot: Int) : TileService() {
 }
 
 class TileService1 : AutomationTileService(1)
+
 class TileService2 : AutomationTileService(2)
+
 class TileService3 : AutomationTileService(3)
+
 class TileService4 : AutomationTileService(4)
+
 class TileService5 : AutomationTileService(5)

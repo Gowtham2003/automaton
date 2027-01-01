@@ -9,6 +9,7 @@ import com.gowthamg.automaton.model.SoundMode
 import com.gowthamg.automaton.model.VolumeType
 import com.gowthamg.automaton.model.WallpaperScreen
 import com.gowthamg.automaton.model.toScript
+import com.gowthamg.automaton.ui.common.appName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

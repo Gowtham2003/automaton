@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.model
 
+import com.gowthamg.automaton.ui.common.appName
 import org.json.JSONObject
 
 /** What another app's notification says. */

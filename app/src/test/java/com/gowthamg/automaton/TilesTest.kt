@@ -6,6 +6,7 @@ import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.RunRecord
 import com.gowthamg.automaton.model.Setting
 import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.model.freeTileSlot
 import com.gowthamg.automaton.store.AutomationJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

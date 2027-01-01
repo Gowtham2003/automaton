@@ -62,7 +62,7 @@ import com.gowthamg.automaton.ui.common.EmptyMessage
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.dayBounds
 import com.gowthamg.automaton.ui.common.dayName
-import com.gowthamg.automaton.ui.trigger.timeOfDay
+import com.gowthamg.automaton.ui.common.timeOfDay
 import java.text.SimpleDateFormat
 import java.util.Date
 

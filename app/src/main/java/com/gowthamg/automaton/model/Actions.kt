@@ -1,6 +1,6 @@
 package com.gowthamg.automaton.model
 
-import com.gowthamg.automaton.model.linkScheme
+import com.gowthamg.automaton.ui.common.appName
 import org.json.JSONArray
 import org.json.JSONObject
 

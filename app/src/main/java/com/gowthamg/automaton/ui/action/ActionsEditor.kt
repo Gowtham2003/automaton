@@ -47,6 +47,7 @@ import com.gowthamg.automaton.ui.common.SectionTitle
 import com.gowthamg.automaton.ui.common.StepCard
 import com.gowthamg.automaton.ui.common.TypeRow
 import com.gowthamg.automaton.ui.common.draftsSaver
+import com.gowthamg.automaton.ui.common.hint
 import com.gowthamg.automaton.ui.common.rememberReorderState
 import com.gowthamg.automaton.ui.common.stepLine
 import org.json.JSONArray

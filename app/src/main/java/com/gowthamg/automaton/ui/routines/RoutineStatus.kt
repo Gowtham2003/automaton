@@ -1,6 +1,5 @@
 package com.gowthamg.automaton.ui.routines
 
-import com.gowthamg.automaton.model.missingSetup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,13 +21,15 @@ import com.gowthamg.automaton.model.NO_CONDITIONS
 import com.gowthamg.automaton.model.RunRecord
 import com.gowthamg.automaton.model.Skip
 import com.gowthamg.automaton.model.SkipReason
+import com.gowthamg.automaton.model.missingSetup
 import com.gowthamg.automaton.model.nextAlarm
 import com.gowthamg.automaton.model.skipToShow
 import com.gowthamg.automaton.ui.activity.timeAgo
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.dayBounds
+import com.gowthamg.automaton.ui.common.hint
+import com.gowthamg.automaton.ui.common.timeOfDay
 import com.gowthamg.automaton.ui.condition.sentence
-import com.gowthamg.automaton.ui.trigger.timeOfDay
 import java.text.SimpleDateFormat
 import java.util.Date
 

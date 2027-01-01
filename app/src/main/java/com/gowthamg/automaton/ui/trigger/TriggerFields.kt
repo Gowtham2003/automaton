@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -19,13 +18,10 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,11 +39,14 @@ import com.gowthamg.automaton.model.PlugType
 import com.gowthamg.automaton.model.ScreenState
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.nextIntervalOccurrence
+import com.gowthamg.automaton.ui.common.ConnectedChips
 import com.gowthamg.automaton.ui.common.Draft
 import com.gowthamg.automaton.ui.common.MenuItem
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.StepCard
 import com.gowthamg.automaton.ui.common.SwitchRow
+import com.gowthamg.automaton.ui.common.TimeButton
+import com.gowthamg.automaton.ui.common.timeOfDay
 import kotlin.math.roundToInt
 
 @Composable
@@ -153,30 +152,6 @@ private fun DailyTimeField(trigger: Trigger.DailyTime, onChange: (Trigger.DailyT
         if (trigger.exact) "Android treats it like an alarm clock, so it may show an alarm icon and this time as your next alarm."
         else "To save battery, some phones run it a few minutes late."
     )
-}
-
-/** Shows a time, and lets the user pick another. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun TimeButton(hour: Int, minute: Int, onChange: (hour: Int, minute: Int) -> Unit) {
-    var showPicker by remember { mutableStateOf(false) }
-
-    OutlinedButton(onClick = { showPicker = true }) {
-        Text(timeOfDay(hour, minute), style = MaterialTheme.typography.titleMedium)
-    }
-    if (showPicker) {
-        val state = rememberTimePickerState(hour, minute)
-        AlertDialog(
-            onDismissRequest = { showPicker = false },
-            text = { TimePicker(state) },
-            confirmButton = {
-                TextButton(onClick = { onChange(state.hour, state.minute); showPicker = false }) {
-                    Text("OK")
-                }
-            },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Cancel") } }
-        )
-    }
 }
 
 @Composable
@@ -330,14 +305,6 @@ private fun Context.pairedDevices(): List<Pair<String, String>> = try {
     }.sortedBy { it.second.lowercase() }
 } catch (_: SecurityException) {
     emptyList()
-}
-
-@Composable
-internal fun ConnectedChips(connected: Boolean, onChange: (Boolean) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = connected, onClick = { onChange(true) }, label = { Text("Connected") })
-        FilterChip(selected = !connected, onClick = { onChange(false) }, label = { Text("Disconnected") })
-    }
 }
 
 @Composable

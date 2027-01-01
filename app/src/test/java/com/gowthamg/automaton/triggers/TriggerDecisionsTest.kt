@@ -1,6 +1,5 @@
 package com.gowthamg.automaton.triggers
 
-import com.gowthamg.automaton.isRandomTagId
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.BatteryCondition
 import com.gowthamg.automaton.model.Permission
@@ -11,6 +10,7 @@ import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.dueTrigger
 import com.gowthamg.automaton.model.isMet
 import com.gowthamg.automaton.model.isNextAlarmExact
+import com.gowthamg.automaton.model.isRandomTagId
 import com.gowthamg.automaton.model.nextAlarm
 import com.gowthamg.automaton.model.nextDailyOccurrence
 import com.gowthamg.automaton.model.nextIntervalOccurrence
@@ -18,10 +18,11 @@ import com.gowthamg.automaton.model.notificationData
 import com.gowthamg.automaton.model.overdueTrigger
 import com.gowthamg.automaton.model.scriptType
 import com.gowthamg.automaton.model.sharedData
+import com.gowthamg.automaton.model.tagId
 import com.gowthamg.automaton.model.triggerInput
 import com.gowthamg.automaton.phone.ssidName
 import com.gowthamg.automaton.plugin.AutomatonPackage
-import com.gowthamg.automaton.tagId
+import com.gowthamg.automaton.ui.common.appName
 import com.gowthamg.automaton.ui.trigger.dailySentence
 import com.gowthamg.automaton.ui.trigger.sharingWifiName
 import org.json.JSONObject
@@ -33,7 +34,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.TimeZone
 
-class TriggerLogicTest {
+class TriggerDecisionsTest {
 
     private fun next(hour: Int, minute: Int, now: String, zone: String = "Asia/Kolkata"): String {
         val zoneId = ZoneId.of(zone)

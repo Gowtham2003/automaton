@@ -45,8 +45,8 @@ import com.gowthamg.automaton.model.WallpaperScreen
 import com.gowthamg.automaton.ui.code.CodeField
 import com.gowthamg.automaton.ui.code.ScriptHelpSheet
 import com.gowthamg.automaton.ui.common.SecondaryText
+import com.gowthamg.automaton.ui.common.appName
 import com.gowthamg.automaton.ui.trigger.AppDialog
-import com.gowthamg.automaton.ui.trigger.appName
 import kotlin.math.roundToInt
 
 @Composable

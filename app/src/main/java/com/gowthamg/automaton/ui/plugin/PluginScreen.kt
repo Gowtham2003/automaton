@@ -34,7 +34,7 @@ import com.gowthamg.automaton.plugin.Change
 import com.gowthamg.automaton.plugin.DiffLine
 import com.gowthamg.automaton.plugin.diffLines
 import com.gowthamg.automaton.plugin.newPermissions
-import com.gowthamg.automaton.ui.common.AutomationHeader
+import com.gowthamg.automaton.ui.trigger.AutomationHeader
 import com.gowthamg.automaton.ui.common.ScriptSection
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.SectionTitle

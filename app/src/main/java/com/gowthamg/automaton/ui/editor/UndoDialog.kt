@@ -21,7 +21,7 @@ import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.ui.action.ActionRows
 import com.gowthamg.automaton.ui.action.suggestedName
 import com.gowthamg.automaton.ui.common.SecondaryText
-import com.gowthamg.automaton.ui.trigger.TimeButton
+import com.gowthamg.automaton.ui.common.TimeButton
 import com.gowthamg.automaton.ui.trigger.TriggerRows
 import com.gowthamg.automaton.ui.trigger.TriggerTile
 

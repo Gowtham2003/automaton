@@ -64,7 +64,7 @@ import com.gowthamg.automaton.ui.action.steps
 import com.gowthamg.automaton.ui.activity.NOTABLE_DELAY_MS
 import com.gowthamg.automaton.ui.activity.RunRow
 import com.gowthamg.automaton.ui.activity.timeAgo
-import com.gowthamg.automaton.ui.common.AutomationHeader
+import com.gowthamg.automaton.ui.trigger.AutomationHeader
 import com.gowthamg.automaton.ui.common.ScriptSection
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.SectionTitle

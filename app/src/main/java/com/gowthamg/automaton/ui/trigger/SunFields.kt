@@ -39,6 +39,7 @@ import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.nextSunTime
 import com.gowthamg.automaton.ui.common.ProblemText
 import com.gowthamg.automaton.ui.common.SecondaryText
+import com.gowthamg.automaton.ui.common.timeOfDay
 import kotlin.math.abs
 import kotlin.math.sign
 

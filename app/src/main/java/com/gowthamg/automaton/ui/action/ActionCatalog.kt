@@ -1,26 +1,19 @@
 package com.gowthamg.automaton.ui.action
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.gowthamg.automaton.ui.trigger.sentence
 import com.gowthamg.automaton.model.Action
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.MediaCommand
@@ -29,10 +22,12 @@ import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.VolumeType
 import com.gowthamg.automaton.model.WallpaperScreen
 import com.gowthamg.automaton.ui.common.AutomatonIcons
+import com.gowthamg.automaton.ui.common.NeutralTile
 import com.gowthamg.automaton.ui.common.STEP_TILE_SIZE
 import com.gowthamg.automaton.ui.common.Step
-import com.gowthamg.automaton.ui.trigger.appName
-import com.gowthamg.automaton.ui.trigger.timeOfDay
+import com.gowthamg.automaton.ui.common.appName
+import com.gowthamg.automaton.ui.common.timeOfDay
+import com.gowthamg.automaton.ui.trigger.sentence
 
 internal class ActionType(val name: String, val description: String, val action: Action)
 
@@ -109,23 +104,6 @@ private val Action.icon: ImageVector
 /** All actions look the same, since colours tell triggers apart. */
 @Composable
 internal fun ActionTile(action: Action, size: Dp = STEP_TILE_SIZE) = NeutralTile(action.icon, size)
-
-@Composable
-internal fun NeutralTile(icon: ImageVector, size: Dp = STEP_TILE_SIZE) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(size / 3)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.size(size / 2)
-        )
-    }
-}
 
 /** For example "Set the media volume to 50%". */
 @Composable

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.gowthamg.automaton.model.Setting
 import com.gowthamg.automaton.model.SettingType
+import com.gowthamg.automaton.ui.common.hint
 
 /** The form field for one setting. [input] is what was typed; see [Setting.valueOf]. */
 @OptIn(ExperimentalMaterial3Api::class)

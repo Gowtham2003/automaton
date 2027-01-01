@@ -1,4 +1,4 @@
-package com.gowthamg.automaton.ui.common
+package com.gowthamg.automaton.ui.trigger
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.model.Trigger
-import com.gowthamg.automaton.ui.trigger.TriggerTile
 
 /** The name and what kind of trigger starts it, at the top of an automation's or plugin's page. */
 @Composable

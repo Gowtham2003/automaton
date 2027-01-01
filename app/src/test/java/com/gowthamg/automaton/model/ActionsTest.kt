@@ -3,6 +3,7 @@ package com.gowthamg.automaton.model
 import com.gowthamg.automaton.access.neededAccess
 import com.gowthamg.automaton.script.suggestPermissions
 import com.gowthamg.automaton.store.AutomationJson
+import com.gowthamg.automaton.ui.common.appName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

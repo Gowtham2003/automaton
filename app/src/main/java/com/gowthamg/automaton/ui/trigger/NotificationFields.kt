@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.phone.appLabel
 import com.gowthamg.automaton.ui.common.SecondaryText
+import com.gowthamg.automaton.ui.common.appName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -69,13 +70,6 @@ internal fun NotificationFields(
             onDismiss = { isChoosing = false }
         )
     }
-}
-
-/** The app's name, or its package name if it isn't installed. */
-@Composable
-internal fun appName(packageName: String): String {
-    val context = LocalContext.current
-    return remember(packageName) { context.appLabel(packageName) ?: packageName }
 }
 
 /** With [allowAny], the package name can be empty for any app. */

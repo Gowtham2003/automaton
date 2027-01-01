@@ -25,9 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.gowthamg.automaton.isRandomTagId
 import com.gowthamg.automaton.model.Trigger
-import com.gowthamg.automaton.tagId
+import com.gowthamg.automaton.model.isRandomTagId
+import com.gowthamg.automaton.model.tagId
 import com.gowthamg.automaton.ui.common.SecondaryText
 
 /** [showProblem] once the user tried to save without a tag. */

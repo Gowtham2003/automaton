@@ -13,7 +13,6 @@ import com.gowthamg.automaton.NfcActivity
 import com.gowthamg.automaton.ShareActivity
 import com.gowthamg.automaton.Shortcuts
 import com.gowthamg.automaton.Tiles
-import com.gowthamg.automaton.freeTileSlot
 import com.gowthamg.automaton.log.Logs
 import com.gowthamg.automaton.log.PLAYGROUND
 import com.gowthamg.automaton.log.safeEvent
@@ -29,8 +28,10 @@ import com.gowthamg.automaton.model.Situation
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.cleaned
 import com.gowthamg.automaton.model.flatten
+import com.gowthamg.automaton.model.freeTileSlot
 import com.gowthamg.automaton.model.scriptType
 import com.gowthamg.automaton.model.sharedData
+import com.gowthamg.automaton.model.tagId
 import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.model.triggerInput
 import com.gowthamg.automaton.model.unmet
@@ -45,11 +46,11 @@ import com.gowthamg.automaton.script.JsBridge
 import com.gowthamg.automaton.store.AutomationStore
 import com.gowthamg.automaton.store.SecretBox
 import com.gowthamg.automaton.store.StorageStore
-import com.gowthamg.automaton.tagId
 import com.gowthamg.automaton.triggers.LOAD_WAKE_MS
 import com.gowthamg.automaton.triggers.TriggerHost
 import com.gowthamg.automaton.triggers.TriggerSources
 import com.gowthamg.automaton.triggers.launchAwake
+import com.gowthamg.automaton.ui.common.appName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

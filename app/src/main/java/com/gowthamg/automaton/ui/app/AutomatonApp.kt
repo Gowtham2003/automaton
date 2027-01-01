@@ -1,6 +1,5 @@
 package com.gowthamg.automaton.ui.app
 
-import com.gowthamg.automaton.model.missingSetup
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,11 +28,12 @@ import androidx.navigation3.ui.NavDisplay
 import com.gowthamg.automaton.Tiles
 import com.gowthamg.automaton.access.awaitingSetup
 import com.gowthamg.automaton.engine.TriggerManager
-import com.gowthamg.automaton.freeTileSlot
 import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.IDEAS
 import com.gowthamg.automaton.model.duplicated
+import com.gowthamg.automaton.model.freeTileSlot
+import com.gowthamg.automaton.model.missingSetup
 import com.gowthamg.automaton.model.undoing
 import com.gowthamg.automaton.plugin.AutomatonPackage
 import com.gowthamg.automaton.plugin.OfficialPlugins
