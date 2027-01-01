@@ -59,7 +59,7 @@ class WebApisTest {
     // core-js swaps this out to make its functions look built in. Only native functions have no prototype.
     @Test
     fun nothingThatWasThereIsReplaced() {
-        assertEquals(listOf("false"), output("console.log('prototype' in Function.prototype.toString);"))
+        assertEquals(listOf("false"), output("URL; console.log('prototype' in Function.prototype.toString);"))
     }
 
     @Test
@@ -167,6 +167,13 @@ class WebApisTest {
             served.join()
         }
         return checkNotNull(request)
+    }
+
+    // Loading takes a while, so a script that doesn't name them does without
+    @Test
+    fun theyAreOnlyAddedToAScriptThatNamesOne() {
+        assertEquals(listOf("undefined"), output("console.log(typeof globalThis['U' + 'RL']);"))
+        assertEquals(listOf("function"), output("// URL\nconsole.log(typeof globalThis['U' + 'RL']);"))
     }
 
     @Test

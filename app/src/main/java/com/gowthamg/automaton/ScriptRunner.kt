@@ -12,6 +12,7 @@ import androidx.javascriptengine.JavaScriptSandbox
 import androidx.javascriptengine.MemoryLimitExceededException
 import com.gowthamg.automaton.script.PREAMBLE_PREFIX
 import com.gowthamg.automaton.script.PREAMBLE_SUFFIX
+import com.gowthamg.automaton.script.usesWebApis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,15 +145,17 @@ internal class ScriptRunner(
                         }
                     }
 
-                    // On its own, so that the script's line numbers stay as they are
-                    val library = withContext(Dispatchers.IO) { webApis }
-                    try {
-                        isolate.evaluateJavaScriptAsync(library).await()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // Said as for a failure while the script runs, not in the library's words
-                        return@use errorLines(failureText(e, userCode, actions))
+                    if (usesWebApis(userCode)) {
+                        // On its own, so that the script's line numbers stay as they are
+                        val library = withContext(Dispatchers.IO) { webApis }
+                        try {
+                            isolate.evaluateJavaScriptAsync(library).await()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // Said as for a failure while the script runs, not in the library's words
+                            return@use errorLines(failureText(e, userCode, actions))
+                        }
                     }
 
                     val evalFuture = isolate.evaluateJavaScriptAsync(

@@ -72,3 +72,11 @@ internal fun randomBytes(count: Long, encoding: String): String {
     require(count in 1..MAX_RANDOM) { "\"count\" must be from 1 to $MAX_RANDOM" }
     return encoded(ByteArray(count.toInt()).also(random::nextBytes), encoding)
 }
+
+private val WEB_APIS = Regex("""(?<![\w$])(URL|URLSearchParams|atob|btoa|DOMException)(?![\w$])""")
+
+/**
+ * Whether [script] names one of the web APIs that the sandbox lacks. Loading them takes a while, so a script that
+ * doesn't does without, and one that only builds a name from pieces doesn't find it.
+ */
+internal fun usesWebApis(script: String): Boolean = WEB_APIS.containsMatchIn(script)

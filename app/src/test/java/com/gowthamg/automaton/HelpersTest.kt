@@ -5,7 +5,9 @@ import com.gowthamg.automaton.script.base64Encode
 import com.gowthamg.automaton.script.hashOf
 import com.gowthamg.automaton.script.hmacOf
 import com.gowthamg.automaton.script.randomBytes
+import com.gowthamg.automaton.script.usesWebApis
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -95,6 +97,17 @@ class HelpersTest {
             "8d92a467b911fbfc56844ffbd48c6a89ce7db9ed23e7fb64de7fafeac84d2ac3",
             hmacOf(text, text, "text", "sha256", "hex")
         )
+    }
+
+    @Test fun theWebApisAreLoadedForAScriptThatNamesOne() {
+        listOf(
+            "new URL(a)", "new URLSearchParams()", "atob('x')", "window.btoa", "e instanceof DOMException",
+            "const f = btoa;", "URL.canParse(x)"
+        ).forEach { assertTrue(it, usesWebApis(it)) }
+        listOf(
+            "", "atm.apps.openUrl(url)", "atm.crypto.randomUUID()", "const myURL = 1, URLs = 2", "atm.base64.encode(a)",
+            "const _atob = 1, btoa2 = 2, \$URL = 3"
+        ).forEach { assertFalse(it, usesWebApis(it)) }
     }
 
     @Test fun badSigningArgumentsAreRefused() {

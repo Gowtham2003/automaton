@@ -25,7 +25,7 @@ console.log('Battery: ' + info.battery + '%');
 - `console.log` adds to the run's output. `console.error` adds an error line and marks the run as failed. About 10,000 characters are kept.
 - A run can take 5 minutes. `return` leaves the rest of the script out.
 - `WebAssembly`, `Atomics`, `FinalizationRegistry` and `android` don't exist in scripts.
-- `URL`, `URLSearchParams`, `atob` and `btoa` work as in a browser, without `await`. They come from [core-js](https://github.com/zloirock/core-js). `atob` and `btoa` take one byte per character, so use `atm.base64` for other text. There is no `URL.createObjectURL`, and no `fetch`, `setTimeout` or `TextEncoder`: use `atm.http` and `atm.time.sleep`.
+- `URL`, `URLSearchParams`, `atob` and `btoa` work as in a browser, without `await`. They come from [core-js](https://github.com/zloirock/core-js), and are added when the script's text names one of them or `DOMException`, so a name built from pieces, such as `globalThis['U' + 'RL']`, isn't found. `atob` and `btoa` take one byte per character, so use `atm.base64` for other text. There is no `URL.createObjectURL`, and no `fetch`, `setTimeout` or `TextEncoder`: use `atm.http` and `atm.time.sleep`.
 
 ## When a run ends
 
