@@ -2,7 +2,10 @@ package com.gowthamg.automaton.script
 
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
+import java.security.MessageDigest
 import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 // What scripts compute with, and can't do themselves: the sandbox is bare JavaScript
 
@@ -21,4 +24,41 @@ internal fun base64Decode(data: String): String = try {
     Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(base64Bytes(data, "data"))).toString()
 } catch (e: CharacterCodingException) {
     throw IllegalArgumentException("\"data\" isn't UTF-8 text")
+}
+
+/** The names scripts use, and the platform's. */
+private val SIGNING = mapOf("sha256" to "SHA256", "sha1" to "SHA1", "sha512" to "SHA512")
+
+internal fun encoded(bytes: ByteArray, encoding: String): String = when (encoding) {
+    "hex" -> bytes.joinToString("") { "%02x".format(it) }
+    "base64" -> base64Encode(bytes, urlSafe = false)
+    "base64url" -> base64Encode(bytes, urlSafe = true)
+    else -> throw IllegalArgumentException("\"encoding\" must be \"hex\", \"base64\" or \"base64url\"")
+}
+
+internal fun hashOf(text: String, algorithm: String, encoding: String): String {
+    // MD5 is only for older services that still ask for it, and never signs
+    val name = requireNotNull(
+        mapOf("sha256" to "SHA-256", "sha1" to "SHA-1", "sha512" to "SHA-512", "md5" to "MD5")[algorithm]
+    ) { "\"algorithm\" must be \"sha256\", \"sha1\", \"sha512\" or \"md5\"" }
+    return encoded(MessageDigest.getInstance(name).digest(text.toByteArray()), encoding)
+}
+
+internal fun hmacOf(message: String, key: String, keyEncoding: String, algorithm: String, encoding: String): String {
+    val name = "Hmac" + requireNotNull(SIGNING[algorithm]) { "\"algorithm\" must be \"sha256\", \"sha1\" or \"sha512\"" }
+    val bytes = when (keyEncoding) {
+        "text" -> key.toByteArray()
+        "hex" -> hexBytes(key)
+        "base64" -> base64Bytes(key, "key")
+        else -> throw IllegalArgumentException("\"keyEncoding\" must be \"text\", \"hex\" or \"base64\"")
+    }
+    // The platform's own message doesn't say which argument is empty
+    require(bytes.isNotEmpty()) { "\"key\" can't be empty" }
+    val mac = Mac.getInstance(name).apply { init(SecretKeySpec(bytes, name)) }
+    return encoded(mac.doFinal(message.toByteArray()), encoding)
+}
+
+private fun hexBytes(key: String): ByteArray {
+    require(key.length % 2 == 0 && key.all { Character.digit(it, 16) >= 0 }) { "\"key\" isn't valid hex" }
+    return ByteArray(key.length / 2) { key.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 }

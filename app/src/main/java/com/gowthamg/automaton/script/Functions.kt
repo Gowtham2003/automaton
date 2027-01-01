@@ -56,6 +56,13 @@ private val COMPUTES = Gate.Free("Only computes")
 
 private fun Args.input(key: String) = textUpTo(key, MAX_INPUT)
 
+private class Signing(
+    val message: String, val key: String, val keyEncoding: String, val algorithm: String, val encoding: String
+)
+
+private fun Args.signing() =
+    Signing(input("message"), input("key"), text("keyEncoding"), text("algorithm"), text("encoding"))
+
 private fun Args.cut(key: String) = text(key).cutTo(MAX_TEXT)
 
 private class Notice(val title: String, val body: String, val id: String?, val url: String?)
@@ -214,7 +221,14 @@ private val CALLS: List<Call<*>> = listOf(
     call("base64.encode", COMPUTES, { input("text") to flag("urlSafe") }) { (text, urlSafe) ->
         value(base64Encode(text.toByteArray(), urlSafe))
     },
-    call("base64.decode", COMPUTES, { input("data") }) { value(base64Decode(it)) }
+    call("base64.decode", COMPUTES, { input("data") }) { value(base64Decode(it)) },
+    call("crypto.hash", COMPUTES, { Triple(input("text"), text("algorithm"), text("encoding")) }) {
+        (text, algorithm, encoding) ->
+        value(hashOf(text, algorithm, encoding))
+    },
+    call("crypto.hmac", COMPUTES, { signing() }) {
+        value(hmacOf(it.message, it.key, it.keyEncoding, it.algorithm, it.encoding))
+    }
 )
 
 val SCRIPT_FUNCTIONS: List<ScriptFunction<*>> = COMMANDS + CALLS

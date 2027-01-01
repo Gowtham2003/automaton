@@ -283,6 +283,16 @@ internal val PREAMBLE_PREFIX = """
             ),
             decode: (data) => __call('base64.decode', { data }, (r) => r.value)
         }),
+        crypto: Object.freeze({
+            hash: (text, options) => __call(
+                'crypto.hash', { algorithm: 'sha256', encoding: 'hex', ...__options(options), text }, (r) => r.value
+            ),
+            hmac: (message, options) => __call(
+                'crypto.hmac',
+                { keyEncoding: 'text', algorithm: 'sha256', encoding: 'hex', ...__options(options), message },
+                (r) => r.value
+            )
+        }),
         storage: Object.freeze({
             get: (key, fallback = null) => __call('storage.get', { key }, (r) => {
                 if (r.value === undefined) return fallback;

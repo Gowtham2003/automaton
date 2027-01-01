@@ -207,6 +207,19 @@ declare namespace atm {
         /** Takes both alphabets, with or without padding, and ignores line breaks and spaces. */
         function decode(data: string): Promise<string>;
     }
+    namespace crypto {
+        type Encoding = "hex" | "base64" | "base64url";
+        /** The digest of the text as UTF-8. "sha256" in "hex" if left out. */
+        function hash(text: string, options?: { algorithm?: "sha256" | "sha1" | "sha512" | "md5"; encoding?: Encoding }): Promise<string>;
+        /** The HMAC signature of the message as UTF-8. "sha256" in "hex" if left out. */
+        function hmac(message: string, options: {
+            key: string;
+            /** How the key is written, "text" if left out. */
+            keyEncoding?: "text" | "hex" | "base64";
+            algorithm?: "sha256" | "sha1" | "sha512";
+            encoding?: Encoding;
+        }): Promise<string>;
+    }
     namespace storage {
         /** The saved value, else the fallback, else null. */
         function get(key: string, fallback?: unknown): Promise<any>;
