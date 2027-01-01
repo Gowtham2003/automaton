@@ -174,6 +174,7 @@ declare namespace atm {
     namespace http {
         interface Options {
             headers?: Record<string, string>;
+            /** Text, a URLSearchParams sent as a form, or an object sent as JSON text. */
             body?: string | object;
             /** Sent as JSON, instead of body. */
             json?: unknown;

@@ -13,6 +13,9 @@ import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 /** The web's own APIs, which web-apis.js gives every script. */
 @RunWith(AndroidJUnit4::class)
@@ -106,6 +109,43 @@ class WebApisTest {
             listOf("a=1&b=2&b=%F0%9F%98%80", "3 true 2 null", "a:x y", "c:*~", "a=x+y&c=*%7E"),
             lines
         )
+    }
+
+    // As fetch does: JSON would make "{}" of it
+    @Test
+    fun aRequestSendsSearchParamsAsAForm() {
+        assertEquals(
+            "application/x-www-form-urlencoded;charset=UTF-8" to "a=1+2",
+            sent("{ body: new URLSearchParams({ a: '1 2' }) }")
+        )
+        assertEquals(
+            "text/plain" to "a=1",
+            sent("{ body: new URLSearchParams({ a: '1' }), headers: { 'content-type': 'text/plain' } }")
+        )
+    }
+
+    /** The content type and body of what posting with [options] sends. */
+    private fun sent(options: String): Pair<String, String> {
+        var request = "" to ""
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 10_000
+            val served = thread {
+                server.accept().use {
+                    val reader = it.getInputStream().bufferedReader()
+                    val headers = generateSequence { reader.readLine() }.takeWhile { line -> line.isNotEmpty() }
+                        .drop(1).associate { line -> line.substringBefore(':').lowercase() to line.substringAfter(':').trim() }
+                    val body = CharArray(headers.getValue("content-length").toInt())
+                    var read = 0
+                    while (read < body.size) read += reader.read(body, read, body.size - read)
+                    request = headers.getValue("content-type") to String(body)
+                    it.getOutputStream()
+                        .write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                }
+            }
+            output("await atm.http.post('http://127.0.0.1:${server.localPort}/', $options)")
+            served.join()
+        }
+        return request
     }
 
     @Test

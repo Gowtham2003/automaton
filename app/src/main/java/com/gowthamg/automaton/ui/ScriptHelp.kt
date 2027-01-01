@@ -162,6 +162,11 @@ internal class HelpEntry(val code: String, val description: String)
 internal val FUNCTIONS = listOf(
     HelpEntry("console.log(text)", "Adds a line to the output, of which about 10,000 characters are kept. Use JSON.stringify(value) to print an object."),
     HelpEntry("console.error(text)", "Adds an error line and marks the run as failed. An uncaught error does the same."),
+    HelpEntry(
+        "new URL(address), new URLSearchParams(text), atob(data), btoa(text)",
+        "Work as in a browser, without await. atob() and btoa() take one byte per character, so use atm.base64 for " +
+            "other text. atm.http takes a URLSearchParams as a body and sends it as a form."
+    ),
     HelpEntry("atm.notify.toast(text)", "Shows a short message on screen if you started the script or Automaton is open. Otherwise it only appears in Automaton's own notification. Up to 50 a run, each cut to 500 characters."),
     HelpEntry(
         "atm.notify.show(title, {text, id, url})",

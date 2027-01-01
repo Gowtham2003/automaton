@@ -169,6 +169,16 @@ internal val PREAMBLE_PREFIX = """
         return 'method' in given ? { "method (only for atm.http.request)": true } : { ...given, method };
     }
 
+    // A URLSearchParams body is sent as a form, as fetch does: JSON would make "{}" of it
+    function __form(options) {
+        if (!(options.body instanceof URLSearchParams)) return options;
+        const headers = { ...options.headers };
+        if (!Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')) {
+            headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
+        }
+        return { ...options, body: String(options.body), headers };
+    }
+
     // What JSON can't hold becomes undefined, which the app refuses
     function __json(value) {
         try {
@@ -271,11 +281,11 @@ internal val PREAMBLE_PREFIX = """
             run: (routine) => __call('routine.run', { routine })
         }),
         http: Object.freeze({
-            request: (url, options) => __call('http.request', { url, opts: __options(options) }, __response),
+            request: (url, options) => __call('http.request', { url, opts: __form(__options(options)) }, __response),
             get: (url, options) =>
-                __call('http.request', { url, opts: __verb('GET', options) }, __response),
+                __call('http.request', { url, opts: __form(__verb('GET', options)) }, __response),
             post: (url, options) =>
-                __call('http.request', { url, opts: __verb('POST', options) }, __response)
+                __call('http.request', { url, opts: __form(__verb('POST', options)) }, __response)
         }),
         base64: Object.freeze({
             encode: (text, options) => __call(

@@ -25,6 +25,7 @@ console.log('Battery: ' + info.battery + '%');
 - `console.log` adds to the run's output. `console.error` adds an error line and marks the run as failed. About 10,000 characters are kept.
 - A run can take 5 minutes. `return` leaves the rest of the script out.
 - `WebAssembly`, `Atomics`, `FinalizationRegistry` and `android` don't exist in scripts.
+- `URL`, `URLSearchParams`, `atob` and `btoa` work as in a browser, without `await`. They come from [core-js](https://github.com/zloirock/core-js). `atob` and `btoa` take one byte per character, so use `atm.base64` for other text. There is no `URL.createObjectURL`, and no `fetch`, `setTimeout` or `TextEncoder`: use `atm.http` and `atm.time.sleep`.
 
 ## When a run ends
 
@@ -223,7 +224,7 @@ A response has `status`, `ok` (200 to 299), `headers` (names in lower case), `te
 |---|---|
 | `method` | For `request` only, `GET` if left out. `get` and `post` refuse it |
 | `headers` | An object of names and values |
-| `body` | Text, or an object sent as JSON text |
+| `body` | Text, a `URLSearchParams` sent as a form, or an object sent as JSON text |
 | `json` | A value to send as JSON, with its `Content-Type`. Not together with `body` |
 | `redirect` | `"manual"` returns a redirect instead of following it |
 | `throwOnError` | `false` returns an answer of 400 or more instead of throwing. The error otherwise has `status` and `response` |
