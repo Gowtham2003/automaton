@@ -24,13 +24,9 @@ import com.gowthamg.automaton.model.EVENT_MANUAL
 import com.gowthamg.automaton.model.EVENT_ROUTINE
 import com.gowthamg.automaton.model.NO_CONDITIONS
 import com.gowthamg.automaton.model.Permissions
-import com.gowthamg.automaton.model.SCREEN_EVENTS
 import com.gowthamg.automaton.model.SEEN_EVENTS
 import com.gowthamg.automaton.model.Situation
-import com.gowthamg.automaton.model.Skip
-import com.gowthamg.automaton.model.SkipReason
 import com.gowthamg.automaton.model.Trigger
-import com.gowthamg.automaton.model.USER_EVENTS
 import com.gowthamg.automaton.model.cleaned
 import com.gowthamg.automaton.model.flatten
 import com.gowthamg.automaton.model.scriptType
@@ -84,9 +80,6 @@ class TriggerManager(
     /** The latest time each automation was triggered and not run, by its ID. */
     val skips get() = recorder.skips
 
-    /** One routine's runs take turns, since two at once would lose each other's changes to storage. */
-    private val runQueue = RunQueue(MAX_WAITING_RUNS)
-
     // Kept here so that a run and its output survive leaving the Playground
     var playgroundOutput by mutableStateOf(emptyList<JsBridge.OutputLine>())
         private set
@@ -105,6 +98,16 @@ class TriggerManager(
         fireAutomation(automation, trigger.displayName, trigger.scriptType, data, scheduledAt)
     }
     private val sources = TriggerSources(triggerHost, find = ::find)
+    private val firing = Firing(
+        unmetCondition = ::unmetCondition,
+        current = { id ->
+            loading.join()
+            automations.firstOrNull { it.id == id }
+        },
+        skipped = recorder::setSkip,
+        tell = { host.toast(it, true) },
+        run = ::runAndRecord
+    )
 
     /** Whether the saved routines have been read. Until then, an empty list doesn't mean there are none. */
     var isLoaded by mutableStateOf(false)
@@ -210,7 +213,7 @@ class TriggerManager(
             when {
                 automation == null -> host.toast("This routine was deleted", true)
                 !automation.enabled -> host.toast("${automation.name} is turned off", true)
-                !runQueue.isBusy(id) -> runNow(automation)
+                !firing.isBusy(id) -> runNow(automation)
             }
         }
     }
@@ -230,7 +233,7 @@ class TriggerManager(
             val matches = automations.mapNotNull { a -> a.nfcTrigger(tagId)?.let { a to it } }
             // Automaton took the tag from Android, so say why nothing happens
             if (matches.isEmpty()) host.toast("No routine uses this NFC tag", true)
-            matches.filter { (automation) -> !runQueue.isBusy(automation.id) }.forEach { (automation, trigger) ->
+            matches.filter { (automation) -> !firing.isBusy(automation.id) }.forEach { (automation, trigger) ->
                 fireAutomation(
                     automation, trigger.displayName, trigger.scriptType, JSONObject().put("name", trigger.name)
                 )
@@ -399,53 +402,20 @@ class TriggerManager(
             event.takeIf { safeEvent(it) != it }
         )
         // Long enough to wait for a full queue. It is released as soon as this run is over
-        launchAwake(ScriptRunner.TIMEOUT_MS * (MAX_WAITING_RUNS + 1) + LOAD_WAKE_MS) {
-            val unmet = if (event in USER_EVENTS) null else unmetCondition(automation)
-            if (unmet != null) {
-                recorder.setSkip(automation.id, Skip(triggeredAt, event, SkipReason.NotMet(unmet)))
-                if (event in SEEN_EVENTS) host.toast("${automation.name}: its conditions aren't met", true)
-                return@launchAwake
-            }
-            // No waiting between these checks and joining the queue, so they stay true
-            val isBusy = runQueue.isBusy(automation.id)
-            // The screen can turn on and off faster than a run ends
-            if (event in SCREEN_EVENTS && isBusy) {
-                recorder.setSkip(automation.id, Skip(triggeredAt, event, SkipReason.StillRunning))
-                return@launchAwake
-            }
-            if (isBusy && event in SEEN_EVENTS) {
-                host.toast("${automation.name} will run after its current run", true)
-            }
-            val queued = runQueue.run(automation.id) { waited ->
-                var current = automation
-                if (waited) {
-                    // It may have been edited, turned off or deleted since
-                    loading.join()
-                    current = automations.firstOrNull { it.id == automation.id } ?: return@run
-                    if (!current.enabled && event !in USER_EVENTS) return@run
-                }
-                runAndRecord(current, event, type, data, triggeredAt, scheduledAt, chain)
-            }
-            if (!queued) {
-                recorder.setSkip(automation.id, Skip(triggeredAt, event, SkipReason.QueueFull))
-                if (event in SEEN_EVENTS) {
-                    host.toast("${automation.name}: too many runs are already waiting", true)
-                }
-            }
+        launchAwake(ScriptRunner.TIMEOUT_MS * (Firing.MAX_WAITING_RUNS + 1) + LOAD_WAKE_MS) {
+            firing.fire(automation, Cause(event, type, data, triggeredAt, scheduledAt, chain))
         }
     }
 
-    private suspend fun runAndRecord(
-        automation: Automation, event: String, type: String, data: JSONObject, triggeredAt: Long, scheduledAt: Long?,
-        chain: List<String>
-    ) {
+    private suspend fun runAndRecord(automation: Automation, cause: Cause) {
+        val event = cause.event
         // A script may run another routine, so they all have to be there
         loading.join()
-        val lines = recorder.record(automation, event, triggeredAt, scheduledAt) {
+        val lines = recorder.record(automation, event, cause.triggeredAt, cause.scheduledAt) {
             val contextJson = JSONObject()
-                .put("trigger", triggerInput(type, event, triggeredAt, scheduledAt, data))
+                .put("trigger", triggerInput(cause.type, event, cause.triggeredAt, cause.scheduledAt, cause.data))
                 .put("appOpen", host.isAppForeground)
-            runner.run(automation, contextJson, chain + automation.id)
+            runner.run(automation, contextJson, cause.chain + automation.id)
         }
         host.routineRan(automation.name)
         // In the app, the screen already shows the result
@@ -466,7 +436,5 @@ class TriggerManager(
 
     private companion object {
         const val DAY_MS = 24 * 60 * 60_000L
-
-        const val MAX_WAITING_RUNS = 20
     }
 }
