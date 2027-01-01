@@ -277,6 +277,12 @@ internal val PREAMBLE_PREFIX = """
             post: (url, options) =>
                 __call('http.request', { url, opts: __verb('POST', options) }, __response)
         }),
+        base64: Object.freeze({
+            encode: (text, options) => __call(
+                'base64.encode', { urlSafe: false, ...__options(options), text }, (r) => r.value
+            ),
+            decode: (data) => __call('base64.decode', { data }, (r) => r.value)
+        }),
         storage: Object.freeze({
             get: (key, fallback = null) => __call('storage.get', { key }, (r) => {
                 if (r.value === undefined) return fallback;

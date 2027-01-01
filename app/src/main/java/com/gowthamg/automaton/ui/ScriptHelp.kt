@@ -258,7 +258,16 @@ internal val FUNCTIONS = listOf(
         "Saves text, a number, true or false, a list or an object until the routine is deleted. Each routine has its own storage for about 500,000 characters, and so does the Playground."
     ),
     HelpEntry("await atm.storage.delete(key)", "Forgets the saved value."),
-    HelpEntry("await atm.storage.keys()", "Returns the keys this routine has saved, sorted.")
+    HelpEntry("await atm.storage.keys()", "Returns the keys this routine has saved, sorted."),
+    HelpEntry(
+        "await atm.base64.encode(text, {urlSafe})",
+        "Returns the text, as UTF-8, in Base64. With urlSafe true it uses - and _ and has no padding. Up to 1,000,000 characters."
+    ),
+    HelpEntry(
+        "await atm.base64.decode(data)",
+        "Returns the text that Base64 holds. Takes both alphabets, with or without padding, and ignores line breaks and spaces. " +
+            "Data that isn't UTF-8 text is an error."
+    )
 )
 
 private val CONTEXT_VALUES = listOf(

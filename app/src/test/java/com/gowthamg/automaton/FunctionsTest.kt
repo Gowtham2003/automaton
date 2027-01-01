@@ -54,6 +54,7 @@ class FunctionsTest {
     private val gates = mapOf(
         "notify.toast" to free, "device.vibrate" to free, "device.setTorch" to free, "widget.set" to free,
         "time.sleep" to free, "storage.get" to free, "storage.set" to free, "storage.delete" to free, "storage.keys" to free,
+        "base64.encode" to free, "base64.decode" to free,
         "notify.show" to Gate.Needs(Permission.NOTIFY),
         "notify.remove" to Gate.Needs(Permission.NOTIFY),
         "calendar.events" to Gate.Needs(Permission.CALENDAR),
@@ -98,6 +99,8 @@ class FunctionsTest {
         "storage.set" to mapOf("key" to "k", "value" to "v"),
         "storage.delete" to mapOf("key" to "k"),
         "storage.keys" to emptyMap(),
+        "base64.encode" to mapOf("text" to "t", "urlSafe" to false),
+        "base64.decode" to mapOf("data" to "dA=="),
         "notify.show" to mapOf("title" to "t", "text" to "b", "id" to "i", "url" to "https://example.com"),
         "notify.remove" to mapOf("id" to "i"),
         "ask.choice" to mapOf("question" to "q", "buttons" to JSONArray(listOf("a")), "text" to ""),

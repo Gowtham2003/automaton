@@ -201,6 +201,12 @@ declare namespace atm {
         function get(url: string, options?: Options): Promise<Response>;
         function post(url: string, options?: Options): Promise<Response>;
     }
+    namespace base64 {
+        /** Of the text as UTF-8. With urlSafe, "-" and "_" are used, without padding. */
+        function encode(text: string, options?: { urlSafe?: boolean }): Promise<string>;
+        /** Takes both alphabets, with or without padding, and ignores line breaks and spaces. */
+        function decode(data: string): Promise<string>;
+    }
     namespace storage {
         /** The saved value, else the fallback, else null. */
         function get(key: string, fallback?: unknown): Promise<any>;

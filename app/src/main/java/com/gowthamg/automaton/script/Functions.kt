@@ -49,6 +49,12 @@ private const val MAX_TEXT = 5_000
 /** Of an address to open or a text to copy, which would be wrong if cut. */
 private const val MAX_WHOLE = 100_000
 private const val MAX_VIBRATION_MS = 10_000L
+/** Of what is encoded, hashed or signed, which would be wrong if cut. */
+private const val MAX_INPUT = 1_000_000
+
+private val COMPUTES = Gate.Free("Only computes")
+
+private fun Args.input(key: String) = textUpTo(key, MAX_INPUT)
 
 private fun Args.cut(key: String) = text(key).cutTo(MAX_TEXT)
 
@@ -204,7 +210,11 @@ private val CALLS: List<Call<*>> = listOf(
     },
     call("storage.keys", Gate.Free("Only the routine's own storage"), {}) {
         JSONObject().put("keys", JSONArray(storage?.keys().orEmpty()))
-    }
+    },
+    call("base64.encode", COMPUTES, { input("text") to flag("urlSafe") }) { (text, urlSafe) ->
+        value(base64Encode(text.toByteArray(), urlSafe))
+    },
+    call("base64.decode", COMPUTES, { input("data") }) { value(base64Decode(it)) }
 )
 
 val SCRIPT_FUNCTIONS: List<ScriptFunction<*>> = COMMANDS + CALLS
