@@ -15,6 +15,10 @@ import com.gowthamg.automaton.model.missingSettings
 fun shortcutAutomations(automations: List<Automation>, max: Int = Shortcuts.MAX): List<Automation> =
     automations.filter { it.enabled && Trigger.Manual in it.triggers && it.missingSettings().isEmpty() }.take(max)
 
+/** Of the [disabled] pinned shortcuts, those whose routine is here again, as after a restore. */
+fun shortcutsToEnable(disabled: List<String>, automations: List<Automation>): List<String> =
+    disabled.filter { id -> automations.any { it.id == id } }
+
 /** App icon shortcuts. The user can also drag one to the home screen, where it stays (pinned) until they remove it. */
 object Shortcuts {
     /** Launchers don't show more than this. */
@@ -26,8 +30,11 @@ object Shortcuts {
         manager.dynamicShortcuts = shortcutAutomations(automations, max)
             .mapIndexed { rank, automation -> shortcut(context, automation, rank) }
 
-        val pinned = manager.pinnedShortcuts.filter { it.isEnabled }.map { it.id }
-        val (existing, deleted) = pinned.partition { id -> automations.any { it.id == id } }
+        val (enabled, disabled) = manager.pinnedShortcuts.partition { it.isEnabled }
+        val revived = shortcutsToEnable(disabled.map { it.id }, automations)
+        if (revived.isNotEmpty()) manager.enableShortcuts(revived)
+        val (shown, deleted) = enabled.map { it.id }.partition { id -> automations.any { it.id == id } }
+        val existing = shown + revived
         // They may have been renamed
         if (existing.isNotEmpty()) {
             manager.updateShortcuts(automations.filter { it.id in existing }.map { shortcut(context, it) })

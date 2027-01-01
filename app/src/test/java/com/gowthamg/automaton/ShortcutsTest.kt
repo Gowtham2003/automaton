@@ -38,4 +38,11 @@ class ShortcutsTest {
         val names = listOf("e", "d", "c", "b", "a")
         assertEquals(listOf("e", "d", "c", "b"), chosen(*names.map { automation(it, Trigger.Manual) }.toTypedArray()))
     }
+
+    @Test
+    fun aDisabledShortcutWorksAgainOnceItsRoutineIsBack() {
+        // Only the first four are offered again, which would turn theirs back on anyway
+        val fifth = listOf("a", "b", "c", "d", "e").map { automation(it, Trigger.Manual) }
+        assertEquals(listOf("e"), shortcutsToEnable(listOf("e", "deleted"), fifth))
+    }
 }
