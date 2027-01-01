@@ -24,12 +24,9 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
         Access.CALENDAR_EDIT in missing && enabled.any { it.addsCalendarEvents } -> Access.CALENDAR_EDIT
         Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications || it.readsNowPlaying } ->
             Access.READ_NOTIFICATIONS
-        Access.DO_NOT_DISTURB in missing &&
-            enabled.any { it.script.calls(*functionsNeeding(Access.DO_NOT_DISTURB)) } -> Access.DO_NOT_DISTURB
-        Access.SYSTEM_SETTINGS in missing &&
-            enabled.any { it.script.calls(*functionsNeeding(Access.SYSTEM_SETTINGS)) } -> Access.SYSTEM_SETTINGS
-        Access.EXACT_ALARMS in missing && enabled.any { a -> a.triggers.any { it is Trigger.DailyTime || it is Trigger.Sun || it is Trigger.CalendarEvent } } ->
-            Access.EXACT_ALARMS
+        Access.DO_NOT_DISTURB in missing && enabled.any { it.silences } -> Access.DO_NOT_DISTURB
+        Access.SYSTEM_SETTINGS in missing && enabled.any { it.changesSettings } -> Access.SYSTEM_SETTINGS
+        Access.EXACT_ALARMS in missing && enabled.any { it.isTimed } -> Access.EXACT_ALARMS
         Access.NOTIFICATIONS in missing &&
             enabled.any { (it.permissions ?: suggestPermissions(it.script)).usesNotifications } -> Access.NOTIFICATIONS
         else -> null
@@ -55,6 +52,16 @@ private val Automation.readsWifiName get() = mayCall(Permission.WIFI_NAME, Acces
 private val Automation.readsCalendarEvents get() = mayCall(Permission.CALENDAR, Access.CALENDAR)
 
 private val Automation.addsCalendarEvents get() = mayCall(Permission.CALENDAR_ADD, Access.CALENDAR_EDIT)
+
+private val Automation.silences get() = mayCall(Permission.SOUND, Access.DO_NOT_DISTURB)
+
+private val Automation.changesSettings get() = mayCall(Permission.DISPLAY, Access.SYSTEM_SETTINGS)
+
+/** Runs on alarms, which are late without [Access.EXACT_ALARMS]. */
+private val Automation.isTimed
+    get() = triggers.any {
+        it is Trigger.DailyTime || it is Trigger.Sun || it is Trigger.Interval || it is Trigger.CalendarEvent
+    }
 
 /** A restricted script without the [permission] can't, whatever it contains. */
 private fun Automation.mayCall(permission: Permission, access: Access) =

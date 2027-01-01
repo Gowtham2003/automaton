@@ -28,10 +28,27 @@ class AccessTest {
         assertEquals(Access.BACKGROUND, listOf(daily).neededAccess(all))
     }
 
-    @Test fun exactAlarmsAreOnlyNeededForDailyTimes() {
+    @Test fun exactAlarmsAreNeededForTimes() {
         val missing = setOf(Access.EXACT_ALARMS)
         assertEquals(Access.EXACT_ALARMS, listOf(network, daily).neededAccess(missing))
+        val repeating = network.copy(triggers = listOf(Trigger.Interval(15)))
+        assertEquals(Access.EXACT_ALARMS, listOf(repeating).neededAccess(missing))
         assertNull(listOf(network).neededAccess(missing))
+    }
+
+    @Test fun aPluginWithoutThePermissionNeedsNoAccessForWhatItCantDo() {
+        val cases = listOf(
+            Triple("atm.sound.setDoNotDisturb(true)", Access.DO_NOT_DISTURB, Permission.SOUND),
+            Triple("atm.display.setBrightness(5)", Access.SYSTEM_SETTINGS, Permission.DISPLAY)
+        )
+        cases.forEach { (script, access, permission) ->
+            val own = network.copy(script = script)
+            val refused = own.copy(permissions = Permissions())
+            val allowed = own.copy(permissions = Permissions(granted = setOf(permission)))
+            assertEquals(access, listOf(own).neededAccess(setOf(access)))
+            assertEquals(access, listOf(allowed).neededAccess(setOf(access)))
+            assertNull(listOf(refused).neededAccess(setOf(access)))
+        }
     }
 
     @Test fun locationIsOnlyNeededToRecogniseANamedNetwork() {
