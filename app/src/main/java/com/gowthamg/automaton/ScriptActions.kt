@@ -80,13 +80,20 @@ fun Context.appLabel(packageName: String): String? = try {
 }
 
 /** The volume step for [percent], where 0 is as quiet as Android allows. */
-fun volumeStep(percent: Int, min: Int, max: Int): Int {
-    require(percent in 0..100) { "The volume must be from 0 to 100" }
-    return (max * percent / 100.0).roundToInt().coerceIn(min, max)
+fun volumeStep(percent: Number, min: Int, max: Int): Int {
+    require(percent.toDouble() in 0.0..100.0) { "The volume must be from 0 to 100" }
+    return (max * percent.toDouble() / 100.0).roundToInt().coerceIn(min, max)
 }
 
-/** What [volumeStep] turns back into [step], for any [max] up to 100. */
-fun volumePercent(step: Int, max: Int): Int = (step * 100.0 / max).roundToInt().coerceIn(0, 100)
+/**
+ * What [volumeStep] turns back into [step], for any [max] up to 1000. A whole number where one does that; some
+ * phones have more than 100 steps (MIUI's media volume has 150), where others need a decimal.
+ */
+fun volumePercent(step: Int, max: Int): Number {
+    val exact = (step * 100.0 / max).coerceIn(0.0, 100.0)
+    val whole = exact.roundToInt()
+    return if ((max * whole / 100.0).roundToInt() == step) whole else (exact * 10).roundToInt() / 10.0
+}
 
 /**
  * The value of Android's brightness setting (1 to 255) with the system slider at [percent]. The slider isn't linear
@@ -172,7 +179,7 @@ class ScriptActions(private val context: Context) {
     private fun streamId(stream: String) =
         requireNotNull(STREAMS[stream]) { "Unknown volume \"$stream\". Use ${STREAMS.keys.joinToString()}" }
 
-    fun getVolume(stream: String): Int {
+    fun getVolume(stream: String): Number {
         val id = streamId(stream)
         val audio = context.getSystemService(AudioManager::class.java)
         return volumePercent(audio.getStreamVolume(id), audio.getStreamMaxVolume(id))
@@ -208,7 +215,7 @@ class ScriptActions(private val context: Context) {
         return ssidName(raw.takeUnless { it == "0x" }).ifEmpty { null }
     }
 
-    fun setVolume(percent: Int, stream: String) {
+    fun setVolume(percent: Number, stream: String) {
         val id = streamId(stream)
         val audio = context.getSystemService(AudioManager::class.java)
         val step = volumeStep(percent, audio.getStreamMinVolume(id), audio.getStreamMaxVolume(id))

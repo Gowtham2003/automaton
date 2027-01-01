@@ -25,12 +25,12 @@ interface Phone {
     fun torch(on: Boolean)
     fun copyText(text: String)
     fun mediaControl(action: String)
-    fun setVolume(percent: Int, stream: String)
+    fun setVolume(percent: Double, stream: String)
     fun setSoundMode(mode: String)
     fun setDoNotDisturb(on: Boolean)
     fun setBrightness(value: Any?)
     fun setScreenTimeout(seconds: Any?)
-    fun getVolume(stream: String): Int
+    fun getVolume(stream: String): Number
     fun getSoundMode(): String
     fun getDoNotDisturb(): Boolean
     /** A percent, or "auto". */

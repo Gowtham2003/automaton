@@ -53,11 +53,11 @@ class ArgsTest {
         }
     }
 
-    @Test fun intOrFallsBackOnWhatIsNotANumber() {
-        assertEquals(33, args(33.7).intOr("k", -1))
-        assertEquals(50, args("50").intOr("k", -1))
+    @Test fun numberOrFallsBackOnWhatIsNotANumber() {
+        assertEquals(33.7, args(33.7).numberOr("k", -1.0), 0.0)
+        assertEquals(50.0, args("50").numberOr("k", -1.0), 0.0)
         for (read in listOf(none, args("a"), args(true), args(JSONObject.NULL))) {
-            assertEquals(-1, read.intOr("k", -1))
+            assertEquals(-1.0, read.numberOr("k", -1.0), 0.0)
         }
     }
 

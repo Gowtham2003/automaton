@@ -159,7 +159,7 @@ class FunctionsTest {
             error("${method.name} wasn't expected")
         } as Phone
         val phone = object : Phone by unused {
-            override fun getVolume(stream: String) = if (stream == "ring") 40 else 0
+            override fun getVolume(stream: String): Number = if (stream == "ring") 40 else 0
             override fun getSoundMode() = "vibrate"
             override fun getDoNotDisturb() = true
             override fun getBrightness(): Any = "auto"

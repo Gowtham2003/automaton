@@ -36,10 +36,10 @@ class Args(private val json: JSONObject) {
         else -> null
     } ?: refuse(key, "must be a number")
 
-    /** Like [long], but [default] instead of refusing, as Android's `optInt` does. */
-    fun intOr(key: String, default: Int): Int = when (val value = value(key)) {
-        is Number -> value.toInt()
-        is String -> value.toDoubleOrNull()?.toInt() ?: default
+    /** A number or numeric text, or [default] instead of refusing, as Android's `optDouble` does. */
+    fun numberOr(key: String, default: Double): Double = when (val value = value(key)) {
+        is Number -> value.toDouble()
+        is String -> value.toDoubleOrNull() ?: default
         else -> default
     }
 

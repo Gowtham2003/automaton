@@ -61,7 +61,7 @@ class AndroidPhone(
     override fun torch(on: Boolean) = actions.torch(on)
     override fun copyText(text: String) = actions.copyText(text)
     override fun mediaControl(action: String) = actions.mediaControl(action)
-    override fun setVolume(percent: Int, stream: String) = actions.setVolume(percent, stream)
+    override fun setVolume(percent: Double, stream: String) = actions.setVolume(percent, stream)
     override fun setSoundMode(mode: String) = actions.setSoundMode(mode)
     override fun setDoNotDisturb(on: Boolean) = actions.setDoNotDisturb(on)
     override fun setBrightness(value: Any?) = actions.setBrightness(value)

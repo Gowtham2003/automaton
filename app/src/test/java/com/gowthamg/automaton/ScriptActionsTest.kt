@@ -32,7 +32,7 @@ class ScriptActionsTest {
 
     @Test
     fun aVolumeReadAndSetAgainKeepsItsStep() {
-        for (max in 1..30) for (step in 0..max) {
+        for (max in 1..1000) for (step in 0..max) {
             assertEquals("$step of $max", step, volumeStep(volumePercent(step, max), 0, max))
         }
     }

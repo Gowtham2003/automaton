@@ -202,7 +202,7 @@ internal val FUNCTIONS = listOf(
         "Turns Do Not Disturb on with true and off with false. Who can still reach you is up to your phone's settings. " +
             "On Android 15 and newer, it can't turn off what you turned on yourself. Needs the same access as atm.sound.setMode()."
     ),
-    HelpEntry("await atm.sound.getVolume({stream})", "Returns the volume from 0 to 100, of \"media\" if you leave out the stream, or of \"ring\", \"notification\" or \"alarm\"."),
+    HelpEntry("await atm.sound.getVolume({stream})", "Returns the volume from 0 to 100, which can have a decimal, of \"media\" if you leave out the stream, or of \"ring\", \"notification\" or \"alarm\"."),
     HelpEntry("await atm.sound.getMode()", "Returns \"silent\", \"vibrate\" or \"normal\"."),
     HelpEntry(
         "await atm.sound.getDoNotDisturb()",

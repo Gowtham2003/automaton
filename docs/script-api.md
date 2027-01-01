@@ -140,7 +140,7 @@ A caught error leaves a warning in the output, such as `Warning: sound.setMode f
 | `sound.setVolume(percent, { stream })` | 0 to 100. The stream is `"media"` (default), `"ring"`, `"notification"` or `"alarm"` | `sound` |
 | `sound.setMode(mode)` | `"silent"`, `"vibrate"` or `"normal"`. Needs Do Not Disturb access | `sound` |
 | `sound.setDoNotDisturb(on)` | Needs the same access | `sound` |
-| `sound.getVolume({ stream })` | 0 to 100, with the same streams | `deviceInfo` |
+| `sound.getVolume({ stream })` | 0 to 100, with the same streams. It can have a decimal, on a phone with more than 100 steps | `deviceInfo` |
 | `sound.getMode()` | `"silent"`, `"vibrate"` or `"normal"` | `deviceInfo` |
 | `sound.getDoNotDisturb()` | `true` while it is on, whoever turned it on | `deviceInfo` |
 | `display.setBrightness(percent)` | 0 to 100, or `"auto"`. Needs "Modify system settings" | `display` |

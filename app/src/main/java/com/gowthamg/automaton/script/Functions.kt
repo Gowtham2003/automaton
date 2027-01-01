@@ -83,7 +83,7 @@ private val COMMANDS: List<Command<*>> = listOf(
         phone.alarm(title, body)
     },
     // -1, which is refused, if the script passed something that isn't a number
-    command("sound.setVolume", SOUND, { intOr("percent", -1) to text("stream") }) { (percent, stream) ->
+    command("sound.setVolume", SOUND, { numberOr("percent", -1.0) to text("stream") }) { (percent, stream) ->
         phone.setVolume(percent, stream)
     },
     command("sound.setMode", SOUND, { text("mode") }, Access.DO_NOT_DISTURB) { phone.setSoundMode(it) },
