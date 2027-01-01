@@ -206,23 +206,23 @@ class TriggerManager(
     /** Works for disabled automations too. */
     fun runNow(automation: Automation) = fireAutomation(automation, EVENT_MANUAL, Trigger.Manual.scriptType, JSONObject())
 
-    /** For a tap outside the app: doesn't run the automation if it is turned off or already running. */
+    /** For a tile, widget or shortcut. */
     fun runById(id: String) {
         launchAwake(LOAD_WAKE_MS) {
             val automation = find(id)
-            when {
-                automation == null -> host.toast("This routine was deleted", true)
-                !automation.enabled -> host.toast("${automation.name} is turned off", true)
-                !firing.isBusy(id) -> runNow(automation)
-            }
+            onTap(automation, tap(automation, isBusy = firing.isBusy(id))) { runNow(it) }
         }
     }
 
     /** Unlike [runById], this also waits for an earlier run to end and then runs, since each share is different. */
     fun runShared(id: String, text: String, title: String) {
         launchAwake(LOAD_WAKE_MS) {
-            val automation = find(id)?.takeIf { it.takesShares } ?: return@launchAwake
-            fireAutomation(automation, Trigger.Share.displayName, Trigger.Share.scriptType, sharedData(text, title))
+            val automation = find(id)
+            // It may no longer take shares since the sheet offered it
+            if (automation != null && Trigger.Share !in automation.triggers) return@launchAwake
+            onTap(automation, tap(automation, isBusy = firing.isBusy(id), waitsItsTurn = true)) {
+                fireAutomation(it, Trigger.Share.displayName, Trigger.Share.scriptType, sharedData(text, title))
+            }
         }
     }
 
@@ -233,11 +233,20 @@ class TriggerManager(
             val matches = automations.mapNotNull { a -> a.nfcTrigger(tagId)?.let { a to it } }
             // Automaton took the tag from Android, so say why nothing happens
             if (matches.isEmpty()) host.toast(automations.idleTagMessage(tagId), true)
-            matches.filter { (automation) -> !firing.isBusy(automation.id) }.forEach { (automation, trigger) ->
-                fireAutomation(
-                    automation, trigger.displayName, trigger.scriptType, JSONObject().put("name", trigger.name)
-                )
+            matches.forEach { (automation, trigger) ->
+                onTap(automation, tap(automation, isBusy = firing.isBusy(automation.id))) {
+                    fireAutomation(it, trigger.displayName, trigger.scriptType, JSONObject().put("name", trigger.name))
+                }
             }
+        }
+    }
+
+    private fun onTap(automation: Automation?, tap: Tap, run: (Automation) -> Unit) {
+        when (tap) {
+            // Only a routine that is there can run
+            Tap.Run -> run(automation!!)
+            is Tap.Say -> host.toast(tap.message, true)
+            Tap.Ignore -> {}
         }
     }
 
