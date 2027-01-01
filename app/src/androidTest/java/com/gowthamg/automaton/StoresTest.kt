@@ -100,6 +100,20 @@ class StoresTest {
         }
     }
 
+    @Test
+    fun storageListsItsOwnKeysInOrder() = runBlocking {
+        val store = StorageStore(context, "keys-test")
+        val other = StorageStore(context, "keys-test-other")
+        try {
+            store.set("b", "2")
+            store.set("a", "1")
+            assertEquals(listOf("a", "b"), store.keys())
+            assertEquals(emptyList<String>(), other.keys())
+        } finally {
+            store.clear()
+        }
+    }
+
     private val automations get() = dataStore("AutomationStoreKt", "getDataStore")
     private val list = stringPreferencesKey("list")
     private val routine = Automation(id = "ok", name = "ok", triggers = listOf(Trigger.Manual), script = "")

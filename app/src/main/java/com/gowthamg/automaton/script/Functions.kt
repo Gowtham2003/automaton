@@ -19,6 +19,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
 
 // Every function scripts can use, by its name after "atm.". Each wrapper in Preamble.kt has its definition here,
@@ -200,6 +201,9 @@ private val CALLS: List<Call<*>> = listOf(
     call("storage.delete", Gate.Free("Only the routine's own storage"), { anyText("key") }) { key ->
         storage?.delete(key)
         JSONObject()
+    },
+    call("storage.keys", Gate.Free("Only the routine's own storage"), {}) {
+        JSONObject().put("keys", JSONArray(storage?.keys().orEmpty()))
     }
 )
 

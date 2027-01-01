@@ -287,7 +287,8 @@ internal val PREAMBLE_PREFIX = """
                 }
             }),
             set: (key, value) => __call('storage.set', { key, value: __json(value) }),
-            delete: (key) => __call('storage.delete', { key })
+            delete: (key) => __call('storage.delete', { key }),
+            keys: () => __call('storage.keys', {}, (r) => r.keys)
         }),
         time: Object.freeze({
             sleep: (ms) => __call('time.sleep', { ms })

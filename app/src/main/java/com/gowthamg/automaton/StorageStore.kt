@@ -42,6 +42,8 @@ class StorageStore(private val context: Context, owner: String) : ScriptStorage 
         }
     }
 
+    override suspend fun keys(): List<String> = getAll().keys.sorted()
+
     suspend fun getAll(): Map<String, String> {
         val obj = context.storageDataStore.data.first()[dataKey].toJsonObject()
         return obj.keys().asSequence().associateWith { obj.getString(it) }

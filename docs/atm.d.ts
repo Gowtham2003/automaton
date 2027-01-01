@@ -207,7 +207,9 @@ declare namespace atm {
         function set(key: string, value: unknown): Promise<void>;
         // "delete" is a reserved word, so it is declared under another name
         function remove(key: string): Promise<void>;
-        export { get, set, remove as delete };
+        /** The saved keys, sorted. */
+        function keys(): Promise<string[]>;
+        export { get, set, remove as delete, keys };
     }
     namespace time {
         function sleep(ms: number): Promise<void>;

@@ -13,6 +13,8 @@ interface ScriptStorage {
     suspend fun get(key: String): String?
     suspend fun set(key: String, value: String)
     suspend fun delete(key: String)
+    /** Sorted. */
+    suspend fun keys(): List<String>
 }
 
 /** What script functions do outside the sandbox. */

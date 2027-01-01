@@ -257,7 +257,8 @@ internal val FUNCTIONS = listOf(
         "await atm.storage.set(key, value)",
         "Saves text, a number, true or false, a list or an object until the routine is deleted. Each routine has its own storage for about 500,000 characters, and so does the Playground."
     ),
-    HelpEntry("await atm.storage.delete(key)", "Forgets the saved value.")
+    HelpEntry("await atm.storage.delete(key)", "Forgets the saved value."),
+    HelpEntry("await atm.storage.keys()", "Returns the keys this routine has saved, sorted.")
 )
 
 private val CONTEXT_VALUES = listOf(
