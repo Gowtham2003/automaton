@@ -206,9 +206,9 @@ While Do Not Disturb is on, `sound.getMode()` returns `"silent"`. Setting `"norm
 |---|---|
 | `algorithm` | `"sha256"` (default), `"sha1"` or `"sha512"`. `hash` also takes `"md5"`, for older services |
 | `encoding` | Of the result: `"hex"` (default), `"base64"` or `"base64url"` |
-| `keyEncoding` | How the key is written: `"text"` (default), `"hex"` or `"base64"`. With `"hex"`, one signature can be the next one's key |
+| `keyEncoding` | How the key is written: `"text"` (default), `"hex"` or `"base64"`. `"base64"` also takes the `-` and `_` alphabet. With `"hex"`, one signature can be the next one's key |
 
-Text, message, key and data can be up to 1,000,000 characters each.
+Text, message, key and data have to be text, so write a number as `String(number)`. Each can be up to 1,000,000 characters.
 
 #### Web requests
 
@@ -217,7 +217,7 @@ const response = await atm.http.get('https://api.open-meteo.com/v1/forecast?lati
 console.log(response.json().current.temperature_2m);
 ```
 
-A response has `status`, `ok` (200 to 299), `headers` (names in lower case), `text` and `json()`.
+A response has `status`, `ok` (200 to 299), `headers` (names in lower case), `text` and `json()`. The body is read as UTF-8 text, so binary data, such as an image, is damaged.
 
 | Option | |
 |---|---|
@@ -282,6 +282,8 @@ await atm.http.post('https://example.com/events', { json: atm.context.trigger, a
 ```
 
 **Sign a request**
+
+This is for a plugin with a setting called `secret`. In a routine of your own, put your key there instead.
 
 ```js
 const time = String(Date.now());

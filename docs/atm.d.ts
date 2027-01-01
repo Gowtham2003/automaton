@@ -201,12 +201,14 @@ declare namespace atm {
         function get(url: string, options?: Options): Promise<Response>;
         function post(url: string, options?: Options): Promise<Response>;
     }
+    /** Text, data and keys can be up to 1,000,000 characters. */
     namespace base64 {
         /** Of the text as UTF-8. With urlSafe, "-" and "_" are used, without padding. */
         function encode(text: string, options?: { urlSafe?: boolean }): Promise<string>;
         /** Takes both alphabets, with or without padding, and ignores line breaks and spaces. */
         function decode(data: string): Promise<string>;
     }
+    /** Text, messages and keys can be up to 1,000,000 characters. */
     namespace crypto {
         type Encoding = "hex" | "base64" | "base64url";
         /** The digest of the text as UTF-8. "sha256" in "hex" if left out. */
@@ -214,7 +216,7 @@ declare namespace atm {
         /** The HMAC signature of the message as UTF-8. "sha256" in "hex" if left out. */
         function hmac(message: string, options: {
             key: string;
-            /** How the key is written, "text" if left out. */
+            /** How the key is written, "text" if left out. "base64" takes both alphabets. */
             keyEncoding?: "text" | "hex" | "base64";
             algorithm?: "sha256" | "sha1" | "sha512";
             encoding?: Encoding;

@@ -266,7 +266,7 @@ internal val FUNCTIONS = listOf(
     HelpEntry(
         "await atm.base64.decode(data)",
         "Returns the text that Base64 holds. Takes both alphabets, with or without padding, and ignores line breaks and spaces. " +
-            "Data that isn't UTF-8 text is an error."
+            "Data that isn't UTF-8 text is an error. Up to 1,000,000 characters."
     ),
     HelpEntry(
         "await atm.crypto.hash(text, {algorithm, encoding})",
@@ -277,7 +277,8 @@ internal val FUNCTIONS = listOf(
         "await atm.crypto.hmac(message, {key, keyEncoding, algorithm, encoding})",
         "Signs the message with HMAC, as many web services ask for. Only key is required. The keyEncoding says how " +
             "the key is written: \"text\" (if left out), \"hex\" or \"base64\". The algorithm is \"sha256\" (if left out), " +
-            "\"sha1\" or \"sha512\", and the encoding as for atm.crypto.hash()."
+            "\"sha1\" or \"sha512\", and the encoding as for atm.crypto.hash(). \"base64\" keys may use either alphabet. " +
+            "The message and key can be up to 1,000,000 characters each."
     ),
     HelpEntry(
         "await atm.crypto.randomBytes(count, {encoding})",
