@@ -73,6 +73,42 @@ class WebApisTest {
     }
 
     @Test
+    fun base64TakesEveryByte() {
+        val lines = output(
+            """
+            const bytes = String.fromCharCode(...Array.from({ length: 256 }, (_, i) => i));
+            console.log(atob(btoa(bytes)) === bytes);
+            console.log(btoa(bytes).length);
+            for (const bad of ['a', 'a=b=']) {
+                try { atob(bad); console.log('taken') } catch (e) { console.log(e.name) }
+            }
+            """
+        )
+        assertEquals(listOf("true", "344", "InvalidCharacterError", "InvalidCharacterError"), lines)
+    }
+
+    @Test
+    fun searchParamsWorkAsTheStandardSays() {
+        val lines = output(
+            """
+            const p = new URLSearchParams('?b=2&a=1&b=%F0%9F%98%80');
+            p.sort();
+            console.log(String(p));
+            console.log(p.size + ' ' + p.has('b') + ' ' + p.get('b') + ' ' + p.get('c'));
+            p.delete('b');
+            p.set('a', 'x y');
+            p.append('c', '*~');
+            for (const [key, value] of p) console.log(key + ':' + value);
+            console.log(String(p));
+            """
+        )
+        assertEquals(
+            listOf("a=1&b=2&b=%F0%9F%98%80", "3 true 2 null", "a:x y", "c:*~", "a=x+y&c=*%7E"),
+            lines
+        )
+    }
+
+    @Test
     fun manyRunsAtOnce() = runBlocking {
         withContext(Dispatchers.Main) {
             val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
