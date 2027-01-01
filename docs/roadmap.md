@@ -52,10 +52,8 @@ Unit tests cover the decisions behind most of these, but nobody has seen them wo
 - Calendar event condition on a real phone: a synced calendar, a chosen calendar, and an all-day event such as a holiday. An all-day event works on an Android 17 emulator.
 - Internet condition on a real phone: a Wi-Fi login page, and an alarm while the phone is asleep.
 - The first run on a real phone: picking an idea, and the setup screen after saving it, particularly the battery request on MIUI.
-- The state readers (`atm.device.info()`'s new values, `atm.network.wifiName()` and the sound and display getters): Bluetooth headphones, USB, wireless and dock power on a real phone, and Android 10 to 15. They read correctly on Android 13 (MIUI 14) with wired headphones and a VPN.
-- Setting back what was read (volume, sound mode, brightness, timeout) on a real phone. It works on an Android 17 emulator. The volume fix for phones with more than 100 steps is covered only by a unit test.
-- Notifications with an `id` or `url` on a real phone: tapping a link, from a locked screen too, and whether a replacement stays silent. Posting, replacing and removing work on Android 13 (MIUI 14).
-- A widget updating in a release build with these changes. The release build starts and runs a script on an Android 17 emulator.
+- The state readers (`atm.device.info()`'s new values, `atm.network.wifiName()` and the sound and display getters): USB, wireless and dock power on a real phone, and Android 10 to 13. They read correctly on Android 13 (MIUI 14) with wired and Bluetooth headphones and a VPN.
+- Setting back what was read (volume, sound mode, brightness, timeout) on a real phone. It works on Android 14 and 17 emulators, with a ringer on vibrate not tried on 14. The volume fix for phones with more than 100 steps is covered only by a unit test.
 
 ## Before publishing
 
