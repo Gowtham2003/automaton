@@ -8,8 +8,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.IntentCompat
 import com.gowthamg.automaton.model.Trigger
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 internal class BluetoothSource(private val host: TriggerHost) : TriggerSource {
@@ -17,7 +15,8 @@ internal class BluetoothSource(private val host: TriggerHost) : TriggerSource {
 
     // Null while the receiver isn't registered
     private var bluetoothTracker: BluetoothTracker? = null
-    private val bluetoothSettleJobs = mutableMapOf<String, Job>()
+    /** One wait per device, by its address. */
+    private val settlings = mutableMapOf<String, Settling>()
 
     override fun sync() {
         val needed = host.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Bluetooth } }
@@ -49,10 +48,8 @@ internal class BluetoothSource(private val host: TriggerHost) : TriggerSource {
     }
 
     private fun settleBluetooth(address: String) {
-        bluetoothSettleJobs[address]?.cancel()
-        bluetoothSettleJobs[address] = host.launchAwake(BLUETOOTH_SETTLE_MS + LOAD_WAKE_MS) {
-            delay(BLUETOOTH_SETTLE_MS)
-            val connected = bluetoothTracker?.settle(address) ?: return@launchAwake
+        settlings.getOrPut(address, host::settling).after {
+            val connected = bluetoothTracker?.settle(address) ?: return@after
             host.automations.filter { it.enabled }.forEach { automation ->
                 // Once, even if it is also for any device
                 val trigger = automation.triggers.filterIsInstance<Trigger.Bluetooth>()
@@ -74,13 +71,12 @@ internal class BluetoothSource(private val host: TriggerHost) : TriggerSource {
 
     private fun unregisterBluetooth() {
         context.unregisterReceiver(bluetoothReceiver)
-        bluetoothSettleJobs.values.forEach { it.cancel() }
-        bluetoothSettleJobs.clear()
+        settlings.values.forEach { it.cancel() }
+        settlings.clear()
         bluetoothTracker = null
     }
 
     private companion object {
-        const val BLUETOOTH_SETTLE_MS = 2_000L
         const val EXTRA_TRANSPORT = "android.bluetooth.device.extra.TRANSPORT"
     }
 }

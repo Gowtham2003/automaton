@@ -12,8 +12,6 @@ import com.gowthamg.automaton.phone.batteryLevel
 import com.gowthamg.automaton.phone.batteryStatus
 import com.gowthamg.automaton.phone.currentBatteryLevel
 import com.gowthamg.automaton.phone.plugType
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 /** Battery level and charger triggers, which share one broadcast. */
@@ -24,9 +22,7 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
     private var batteryReceiverRegistered = false
 
     // Charger: null while no enabled automation needs it
-    private var chargerChanges: ChangeDetector<PlugType?>? = null
-    private var latestPlug: PlugType? = null
-    private var chargerSettleJob: Job? = null
+    private var charger: SettledValue<PlugType?>? = null
 
     override fun sync() {
         syncCharger()
@@ -35,24 +31,23 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
 
     override fun close() {
         if (batteryReceiverRegistered) unregisterBatteryReceiver()
-        chargerSettleJob?.cancel()
+        charger?.cancel()
     }
 
     private fun syncCharger() {
         val needed = host.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Charger } }
-        if (needed && chargerChanges == null) {
+        if (needed && charger == null) {
             // Registering the receiver reports the current state straight away; that isn't a change
-            latestPlug = context.batteryStatus()?.plugType()
-            chargerChanges = ChangeDetector(latestPlug)
+            charger = SettledValue(context.batteryStatus()?.plugType(), host.settling())
         } else if (!needed) {
-            chargerSettleJob?.cancel()
-            chargerChanges = null
+            charger?.cancel()
+            charger = null
         }
     }
 
     /** The charger trigger uses the same broadcast. */
     private fun syncBatteryReceiver() {
-        val needed = chargerChanges != null ||
+        val needed = charger != null ||
             host.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.BatteryLevel } }
         if (needed && !batteryReceiverRegistered) registerBatteryReceiver()
         else if (!needed && batteryReceiverRegistered) unregisterBatteryReceiver()
@@ -61,7 +56,7 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             intent.batteryLevel()?.let { checkBatteryTriggers(it) }
-            if (chargerChanges != null) onPlug(intent.plugType())
+            onPlug(intent.plugType())
         }
     }
 
@@ -107,28 +102,17 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
 
     /** Waits for the connection to settle, since a loose plug or fast charging can drop it briefly. */
     private fun onPlug(plug: PlugType?) {
-        if (plug == latestPlug) return
-        latestPlug = plug
-        chargerSettleJob?.cancel()
-        chargerSettleJob = host.launchAwake(CHARGER_SETTLE_MS + LOAD_WAKE_MS) {
-            delay(CHARGER_SETTLE_MS)
-            val changes = chargerChanges ?: return@launchAwake
-            val old = changes.last
-            if (!changes.update(plug)) return@launchAwake
-            val fired = chargerTriggers(old, plug)
+        charger?.report(plug) { old, new ->
+            val fired = chargerTriggers(old, new)
             host.automations.filter { it.enabled }.forEach { automation ->
                 automation.triggers.runsFor(fired).forEach { trigger ->
                     val data = JSONObject()
                         .put("connected", trigger.connected)
                         .put("level", context.currentBatteryLevel())
-                        .putOpt("source", sourceKey(trigger, old, plug))
+                        .putOpt("source", sourceKey(trigger, old, new))
                     host.fire(automation, trigger, data, null)
                 }
             }
         }
-    }
-
-    private companion object {
-        const val CHARGER_SETTLE_MS = 2_000L
     }
 }

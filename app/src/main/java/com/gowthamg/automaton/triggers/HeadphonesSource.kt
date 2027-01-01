@@ -7,26 +7,22 @@ import android.os.Handler
 import android.os.Looper
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.phone.hasHeadphonesNow
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 internal class HeadphonesSource(private val host: TriggerHost) : TriggerSource {
     private val context = host.context
 
     // Null while the callback isn't registered
-    private var headphoneChanges: ChangeDetector<Boolean>? = null
-    private var latestHeadphones = false
-    private var headphoneSettleJob: Job? = null
+    private var headphones: SettledValue<Boolean>? = null
 
     override fun sync() {
         val needed = host.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Headphones } }
-        if (needed && headphoneChanges == null) registerHeadphones()
-        else if (!needed && headphoneChanges != null) unregisterHeadphones()
+        if (needed && headphones == null) registerHeadphones()
+        else if (!needed && headphones != null) unregisterHeadphones()
     }
 
     override fun close() {
-        if (headphoneChanges != null) unregisterHeadphones()
+        if (headphones != null) unregisterHeadphones()
     }
 
     private val audioCallback = object : AudioDeviceCallback() {
@@ -38,32 +34,21 @@ internal class HeadphonesSource(private val host: TriggerHost) : TriggerSource {
 
     /** Waits, since Bluetooth headphones can drop out briefly while they connect. */
     private fun onHeadphones(connected: Boolean) {
-        if (connected == latestHeadphones) return
-        latestHeadphones = connected
-        headphoneSettleJob?.cancel()
-        headphoneSettleJob = host.launchAwake(HEADPHONES_SETTLE_MS + LOAD_WAKE_MS) {
-            delay(HEADPHONES_SETTLE_MS)
-            if (headphoneChanges?.update(connected) == true) {
-                host.fireAll(Trigger.Headphones(connected), JSONObject().put("connected", connected))
-            }
+        headphones?.report(connected) { _, settled ->
+            host.fireAll(Trigger.Headphones(settled), JSONObject().put("connected", settled))
         }
     }
 
     private fun registerHeadphones() {
         // Registering reports what is already connected; that isn't a change
-        latestHeadphones = hasHeadphones()
-        headphoneChanges = ChangeDetector(latestHeadphones)
+        headphones = SettledValue(hasHeadphones(), host.settling())
         context.getSystemService(AudioManager::class.java)
             .registerAudioDeviceCallback(audioCallback, Handler(Looper.getMainLooper()))
     }
 
     private fun unregisterHeadphones() {
         context.getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audioCallback)
-        headphoneSettleJob?.cancel()
-        headphoneChanges = null
-    }
-
-    private companion object {
-        const val HEADPHONES_SETTLE_MS = 2_000L
+        headphones?.cancel()
+        headphones = null
     }
 }

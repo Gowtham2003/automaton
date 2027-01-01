@@ -12,8 +12,6 @@ import android.os.Looper
 import androidx.annotation.RequiresApi
 import com.gowthamg.automaton.model.UNREADABLE_SSID
 import com.gowthamg.automaton.phone.ssidName
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 internal class WifiSource(private val host: TriggerHost) : TriggerSource {
@@ -22,7 +20,7 @@ internal class WifiSource(private val host: TriggerHost) : TriggerSource {
     // Null while no enabled automation needs it
     private var wifiCallback: WifiCallback? = null
     private var latestWifi: String? = null
-    private var wifiSettleJob: Job? = null
+    private val settling = host.settling()
 
     /** The network last read: null without one. */
     val latest get() = latestWifi
@@ -42,9 +40,7 @@ internal class WifiSource(private val host: TriggerHost) : TriggerSource {
         sync()
     }
 
-    suspend fun awaitSettled() {
-        while (wifiSettleJob?.isActive == true) wifiSettleJob?.join()
-    }
+    suspend fun awaitSettled() = settling.await()
 
     override fun close() = unregisterWifiCallback()
 
@@ -99,9 +95,7 @@ internal class WifiSource(private val host: TriggerHost) : TriggerSource {
     }
 
     private fun settleWifi() {
-        wifiSettleJob?.cancel()
-        wifiSettleJob = host.launchAwake(NETWORK_SETTLE_MS + LOAD_WAKE_MS) {
-            delay(NETWORK_SETTLE_MS)
+        settling.after {
             wifiCallback?.tracker?.update(latestWifi)?.forEach {
                 host.fireAll(it, JSONObject().put("name", it.ssid).put("connected", it.connected))
             }
@@ -127,12 +121,8 @@ internal class WifiSource(private val host: TriggerHost) : TriggerSource {
     }
 
     private fun unregisterWifiCallback() {
-        wifiSettleJob?.cancel()
+        settling.cancel()
         wifiCallback?.let { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         wifiCallback = null
-    }
-
-    private companion object {
-        const val NETWORK_SETTLE_MS = 2_000L
     }
 }

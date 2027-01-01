@@ -19,6 +19,9 @@ internal class TriggerHost(
     fun launchAwake(maxMs: Long, block: suspend CoroutineScope.() -> Unit): Job =
         scope.launchAwake(context, maxMs, block)
 
+    /** For a source to wait until a change has settled. */
+    fun settling() = Settling(::launchAwake)
+
     /** Fire all enabled automations that have exactly this [trigger] (used for network, Wi-Fi, charger, screen and headphones). */
     fun fireAll(trigger: Trigger, data: JSONObject) {
         automations

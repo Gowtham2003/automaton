@@ -8,8 +8,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.gowthamg.automaton.model.Trigger
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 internal class VpnSource(private val host: TriggerHost) : TriggerSource {
@@ -19,7 +17,7 @@ internal class VpnSource(private val host: TriggerHost) : TriggerSource {
     private val networks = mutableSetOf<Network>()
     // Null until the VPNs that were already connected have been reported; that isn't a change
     private var changes: ChangeDetector<Boolean>? = null
-    private var settleJob: Job? = null
+    private val settling = host.settling()
 
     override fun sync() {
         val needed = host.automations.any { a -> a.enabled && a.triggers.any { it is Trigger.Vpn } }
@@ -46,9 +44,7 @@ internal class VpnSource(private val host: TriggerHost) : TriggerSource {
     /** Waits, since a VPN that reconnects, such as after a change of network, drops briefly. */
     private fun settle() {
         if (changes == null) return
-        settleJob?.cancel()
-        settleJob = host.launchAwake(SETTLE_MS + LOAD_WAKE_MS) {
-            delay(SETTLE_MS)
+        settling.after {
             val connected = networks.isNotEmpty()
             if (changes?.update(connected) == true) {
                 host.fireAll(Trigger.Vpn(connected), JSONObject().put("connected", connected))
@@ -65,21 +61,16 @@ internal class VpnSource(private val host: TriggerHost) : TriggerSource {
         context.getSystemService(ConnectivityManager::class.java)
             .registerNetworkCallback(request.build(), callback, Handler(Looper.getMainLooper()))
         isRegistered = true
-        settleJob = host.launchAwake(SETTLE_MS + LOAD_WAKE_MS) {
-            delay(SETTLE_MS)
+        settling.after {
             changes = ChangeDetector(networks.isNotEmpty())
         }
     }
 
     private fun unregister() {
         context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback)
-        settleJob?.cancel()
+        settling.cancel()
         changes = null
         networks.clear()
         isRegistered = false
-    }
-
-    private companion object {
-        const val SETTLE_MS = 2_000L
     }
 }
