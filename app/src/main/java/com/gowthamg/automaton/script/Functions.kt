@@ -55,7 +55,7 @@ private const val MAX_INPUT = 1_000_000
 
 private val COMPUTES = Gate.Free("Only computes")
 
-private fun Args.input(key: String) = textUpTo(key, MAX_INPUT)
+private fun Args.input(key: String) = stringUpTo(key, MAX_INPUT)
 
 private class Signing(
     val message: String, val key: String, val keyEncoding: String, val algorithm: String, val encoding: String

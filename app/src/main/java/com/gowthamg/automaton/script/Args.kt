@@ -19,9 +19,19 @@ class Args(private val json: JSONObject) {
         else -> refuse(key, "must be text")
     }
 
+    /** Only a string: a number or boolean would be written as Kotlin does, not as the script does. */
+    fun string(key: String): String = value(key) as? String ?: refuse(key, "must be text")
+
     /** [text], refused if it is longer than [max] characters. */
     fun textUpTo(key: String, max: Int): String =
-        text(key).also { if (it.length > max) refuse(key, "can be at most ${"%,d".format(Locale.US, max)} characters") }
+        text(key).also { checkLength(key, it, max) }
+
+    /** [string], refused if it is longer than [max] characters. */
+    fun stringUpTo(key: String, max: Int): String = string(key).also { checkLength(key, it, max) }
+
+    private fun checkLength(key: String, text: String, max: Int) {
+        if (text.length > max) refuse(key, "can be at most ${"%,d".format(Locale.US, max)} characters")
+    }
 
     /** A value as the preamble wrote it in JSON, which it leaves out if JSON can't hold it. */
     fun json(key: String): String = value(key) as? String ?: refuse(key, "must be something JSON can hold")

@@ -226,6 +226,21 @@ class FunctionsTest {
         assertTrue(value, Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}").matches(value))
     }
 
+    // A number would be turned into text as Kotlin writes it, not as the script does, and signed wrongly
+    @Test fun onlyTextIsEncodedHashedAndSigned() {
+        listOf(
+            "base64.encode" to "text", "base64.decode" to "data", "crypto.hash" to "text",
+            "crypto.hmac" to "message", "crypto.hmac" to "key"
+        ).forEach { (name, key) ->
+            listOf<Any>(1798800000.123, true).forEach { value ->
+                val error = assertThrows("$name $key", IllegalArgumentException::class.java) {
+                    runBlocking { dispatcher.call(runOn(Recorder().phone), name, argumentsOf(name).put(key, value)) }
+                }
+                assertEquals("\"$key\" must be text", error.message)
+            }
+        }
+    }
+
     @Test fun wrappersMatchTheDefinitions() {
         val sent = Regex("__call\\(\\s*'([\\w.]+)'").findAll(PREAMBLE_PREFIX).map { it.groupValues[1] }.toSet()
         assertEquals(SCRIPT_FUNCTIONS.map { it.name }.toSet(), sent)
