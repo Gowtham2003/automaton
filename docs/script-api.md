@@ -154,6 +154,19 @@ A caught error leaves a warning in the output, such as `Warning: sound.setMode f
 
 Passing what a reader returned to its setter puts it back. One exception: on Android 15 and newer, `sound.setDoNotDisturb(await atm.sound.getDoNotDisturb())` can leave Do Not Disturb on. The reader also sees what you or another app turned on, while the setter turns on Automaton's own, which stays after the other is turned off.
 
+`calendar.add()` makes a new event every time, and scripts can't delete events. In a routine that can run more than once, look for it first:
+
+```js
+const start = new Date();
+start.setDate(start.getDate() + 1);
+start.setHours(9, 0, 0, 0);
+
+const events = await atm.calendar.events({ hours: 48 });
+if (!events.some((e) => e.title === 'Water the plants' && e.startTime === start.getTime())) {
+    await atm.calendar.add('Water the plants', { startTime: start.getTime() });
+}
+```
+
 While Do Not Disturb is on, `sound.getMode()` returns `"silent"`. Setting `"normal"` or `"vibrate"` turns Do Not Disturb off, and setting the saved `"silent"` turns it on again, as priority only: "alarms only" and "total silence" aren't brought back.
 
 ### Apps, media and routines
@@ -172,6 +185,8 @@ While Do Not Disturb is on, `sound.getMode()` returns `"silent"`. Setting `"norm
 |---|---|---|
 | `device.info()` | `{ battery, network, charging, powerSource, screenOn, headphones, vpn }`. `powerSource` is `"ac"`, `"usb"`, `"wireless"` or `"dock"`, and left out when unplugged | `deviceInfo` |
 | `network.wifiName()` | The name of the connected Wi-Fi network, or `null`. Needs location access | `wifiName` |
+| `calendar.events({ hours })` | The events going on now or starting in the next 24 hours, or `hours` (up to 744), as `{ title, startTime, endTime, location, allDay, calendar }`. Without cancelled and declined ones. Needs calendar access | `readCalendar` |
+| `calendar.add(title, { startTime, endTime, location, text, calendar, allDay })` | Adds an event to your main calendar, or the named one. Only `startTime` is required among the options, and without `endTime` it lasts an hour. Times are milliseconds, as `date.getTime()` gives. Nobody is invited. Up to 5 a run | `addCalendarEvents` |
 | `http.get(url, options)`, `http.post(url, options)`, `http.request(url, options)` | Sends a web request | `network` |
 | `storage.get(key, fallback)` | The saved value, else the fallback, else `null` | |
 | `storage.set(key, value)` | Saves text, a number, `true` or `false`, a list or an object | |

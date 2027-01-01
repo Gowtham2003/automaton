@@ -212,6 +212,20 @@ internal val FUNCTIONS = listOf(
     HelpEntry("await atm.display.getBrightness()", "Returns where the brightness slider is, from 0 to 100, or \"auto\"."),
     HelpEntry("await atm.display.getTimeout()", "Returns how many seconds the screen stays on when you don't touch it."),
     HelpEntry(
+        "await atm.calendar.events({hours})",
+        "Returns the events going on now or starting in the next 24 hours, or in the hours you give, up to 744. Each " +
+            "is {title, startTime, endTime, location, allDay, calendar}, with times in milliseconds. Cancelled and " +
+            "declined events are left out. Needs calendar access, which Automaton asks for in the list of routines."
+    ),
+    HelpEntry(
+        "await atm.calendar.add(title, {startTime, endTime, location, text, calendar, allDay})",
+        "Adds an event to your main calendar, or the one you name. Only title and startTime are required, and it " +
+            "lasts an hour without endTime. Times are milliseconds, as date.getTime() gives. With allDay true it " +
+            "covers the days from startTime to endTime. Nobody is invited. Needs access to change your calendar. " +
+            "Up to 5 a run. Each call makes a new event, so a routine that runs more than once should first look for it " +
+            "with atm.calendar.events()."
+    ),
+    HelpEntry(
         "await atm.network.wifiName()",
         "Returns the name of the connected Wi-Fi network, or null without Wi-Fi or when Android doesn't let " +
             "Automaton read it. Needs location access, which Automaton asks for in the list of routines."

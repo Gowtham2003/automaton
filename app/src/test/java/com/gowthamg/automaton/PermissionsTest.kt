@@ -224,6 +224,7 @@ class PermissionsTest {
                 PermissionSummary("Replace your wallpaper"),
                 PermissionSummary("Read the notifications that start it, and send them to the places above", true),
                 PermissionSummary("Read your calendar events, and send them to the places above", true),
+                PermissionSummary("Add events to your calendar", true),
                 PermissionSummary("See what's playing, and send it to the places above", true)
             ),
             all.summarize(emptyList())

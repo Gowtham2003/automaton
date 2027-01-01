@@ -206,6 +206,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             PermissionSwitch("Copy text", Permission.CLIPBOARD)
             PermissionSwitch("Read the notifications that start it", Permission.READ_NOTIFICATIONS)
             PermissionSwitch("Read your calendar events", Permission.CALENDAR)
+            PermissionSwitch("Add events to your calendar", Permission.CALENDAR_ADD)
             PermissionSwitch("See what's playing", Permission.NOW_PLAYING)
             PermissionSwitch("Change the screen's brightness and timeout", Permission.DISPLAY)
             PermissionSwitch("Replace the wallpaper", Permission.WALLPAPER)

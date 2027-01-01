@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
 
     private val askForCalendar = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    private val askForCalendarEdit = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+
     private val askForBackgroundLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     // Android only lets apps ask for location all the time once they have it while in use
@@ -134,6 +136,9 @@ class MainActivity : ComponentActivity() {
             add(Access.BLUETOOTH)
         }
         if (!isGranted(Manifest.permission.READ_CALENDAR)) add(Access.CALENDAR)
+        if (!isGranted(Manifest.permission.READ_CALENDAR) || !isGranted(Manifest.permission.WRITE_CALENDAR)) {
+            add(Access.CALENDAR_EDIT)
+        }
         if (!NotificationListener.isAllowed(this@MainActivity)) add(Access.READ_NOTIFICATIONS)
         if (!getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) {
             add(Access.DO_NOT_DISTURB)
@@ -155,6 +160,14 @@ class MainActivity : ComponentActivity() {
             Access.CALENDAR -> {
                 val permission = Manifest.permission.READ_CALENDAR
                 if (canAsk(permission, KEY_ASKED_CALENDAR)) askForCalendar.launch(permission) else openAppSettings()
+            }
+            Access.CALENDAR_EDIT -> {
+                val permission = Manifest.permission.WRITE_CALENDAR
+                if (canAsk(permission, KEY_ASKED_CALENDAR_EDIT)) {
+                    askForCalendarEdit.launch(arrayOf(Manifest.permission.READ_CALENDAR, permission))
+                } else {
+                    openAppSettings()
+                }
             }
             Access.READ_NOTIFICATIONS -> askToReadNotifications()
             // A list of apps: Android has no public way to open Automaton's own switch
@@ -259,6 +272,7 @@ class MainActivity : ComponentActivity() {
         const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
         const val KEY_ASKED_BLUETOOTH = "asked_bluetooth"
         const val KEY_ASKED_CALENDAR = "asked_calendar"
+        const val KEY_ASKED_CALENDAR_EDIT = "asked_calendar_edit"
         const val KEY_ASKED_LOCATION = "asked_location"
         const val KEY_ASKED_BACKGROUND_LOCATION = "asked_background_location"
     }

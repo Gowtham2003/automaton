@@ -246,6 +246,10 @@ internal val PREAMBLE_PREFIX = """
             setTorch: (on) => __call('device.setTorch', { on }),
             vibrate: (ms = 300) => __call('device.vibrate', { ms })
         }),
+        calendar: Object.freeze({
+            events: (options) => __call('calendar.events', { ...__options(options) }, (r) => r.events),
+            add: (title, options) => __call('calendar.add', { ...__options(options), title })
+        }),
         network: Object.freeze({
             wifiName: () => __call('network.wifiName', {}, (r) => r.value ?? null)
         }),

@@ -23,6 +23,8 @@ class BridgeMessagesTest {
         "display.getBrightness" to emptyList(),
         "display.getTimeout" to emptyList(),
         "network.wifiName" to emptyList(),
+        "calendar.events" to listOf("{hours: 0}", "{hours: 'soon'}", "{hours: 10000}"),
+        "calendar.add" to listOf("{}", "{title: 't'}", "{title: 't', startTime: 'now'}"),
         "time.sleep" to listOf("{}", "{ms: 'soon'}", "{ms: []}"),
         "speech.say" to listOf("{}"),
         "display.setWallpaper" to listOf("{}", "{url: 'u'}", "{screen: 'both'}", "{url: 'u', screen: 'top'}"),

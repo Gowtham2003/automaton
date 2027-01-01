@@ -126,6 +126,30 @@ declare namespace atm {
         function setTorch(on: boolean): Promise<void>;
         function vibrate(ms?: number): Promise<void>;
     }
+    namespace calendar {
+        /** An event. Times are in milliseconds since 1970; an all-day one starts and ends at local midnight. */
+        interface Event {
+            title: string;
+            startTime: number;
+            endTime: number;
+            location: string;
+            allDay: boolean;
+            /** The name of its calendar. */
+            calendar: string;
+        }
+        /** Going on now or starting in the next 24 hours, or [hours], up to 744. Without cancelled and declined ones. */
+        function events(options?: { hours?: number }): Promise<Event[]>;
+        /** Adds to the main calendar, or the one named. One hour long without an endTime. Up to 5 a run. */
+        function add(title: string, options: {
+            startTime: number;
+            endTime?: number;
+            location?: string;
+            /** The event's description. */
+            text?: string;
+            calendar?: string;
+            allDay?: boolean;
+        }): Promise<void>;
+    }
     namespace network {
         /** Null without Wi-Fi, or when it can't be read. Needs location access. */
         function wifiName(): Promise<string | null>;

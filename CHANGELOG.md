@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Scripts can list upcoming calendar events with `atm.calendar.events()` and add events with `atm.calendar.add()`.
+
 ### Changed
 
 - Try and Save are at the bottom of the routine editor.

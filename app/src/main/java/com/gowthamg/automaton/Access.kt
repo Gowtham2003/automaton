@@ -12,8 +12,11 @@ enum class Access {
     /** "Nearby devices" on Android 12+, which older versions allow without asking. */
     BLUETOOTH,
 
-    /** Reading the calendar, for triggers and conditions on its events. */
+    /** Reading the calendar, for triggers, conditions and scripts. */
     CALENDAR,
+
+    /** Reading and changing the calendar, for scripts that add events. */
+    CALENDAR_EDIT,
 
     /** "Notification access": what other apps' notifications say, and what they are playing. */
     READ_NOTIFICATIONS,
@@ -34,8 +37,9 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
         Access.WIFI_NAMES in missing && enabled.any { it.usesWifiNames || it.readsWifiName } ->
             Access.WIFI_NAMES
         Access.BLUETOOTH in missing && enabled.any { a -> a.triggers.any { it is Trigger.Bluetooth } } -> Access.BLUETOOTH
-        Access.CALENDAR in missing && enabled.any { it.usesCalendar } ->
+        Access.CALENDAR in missing && enabled.any { it.usesCalendar || it.readsCalendarEvents } ->
             Access.CALENDAR
+        Access.CALENDAR_EDIT in missing && enabled.any { it.addsCalendarEvents } -> Access.CALENDAR_EDIT
         Access.READ_NOTIFICATIONS in missing && enabled.any { it.readsNotifications || it.readsNowPlaying } ->
             Access.READ_NOTIFICATIONS
         Access.DO_NOT_DISTURB in missing &&
@@ -65,6 +69,10 @@ private val Automation.runsOnItsOwn get() = triggers.any { it !is Trigger.Manual
 private val Automation.readsNowPlaying get() = mayCall(Permission.NOW_PLAYING, Access.READ_NOTIFICATIONS)
 
 private val Automation.readsWifiName get() = mayCall(Permission.WIFI_NAME, Access.WIFI_NAMES)
+
+private val Automation.readsCalendarEvents get() = mayCall(Permission.CALENDAR, Access.CALENDAR)
+
+private val Automation.addsCalendarEvents get() = mayCall(Permission.CALENDAR_ADD, Access.CALENDAR_EDIT)
 
 /** A restricted script without the [permission] can't, whatever it contains. */
 private fun Automation.mayCall(permission: Permission, access: Access) =

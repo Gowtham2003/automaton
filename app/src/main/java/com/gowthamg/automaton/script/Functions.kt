@@ -4,6 +4,7 @@ import kotlinx.coroutines.delay
 import java.io.IOException
 import com.gowthamg.automaton.Access
 import com.gowthamg.automaton.MediaCommand
+import com.gowthamg.automaton.NewEvent
 import com.gowthamg.automaton.Permission
 import com.gowthamg.automaton.PermissionDeniedException
 import com.gowthamg.automaton.WallpaperScreen
@@ -39,6 +40,7 @@ private val ROUTINE_RUNS = Limit("runRoutine", 10)
 private val FETCHES = Limit("fetch", 500)
 private val QUESTIONS = Limit("ask", 20)
 private val WALLPAPERS = Limit("setWallpaper", 3)
+private val EVENTS = Limit("addEvent", 5)
 
 private const val MAX_TOAST = 500
 /** Of a notification, an alarm or a question. */
@@ -59,6 +61,35 @@ private fun Args.notification() = Notice(
 
 // Refused rather than cut, which could make two IDs the same
 private fun Args.notificationId() = textUpTo("id", MAX_TEXT).also { require(it.isNotEmpty()) { "\"id\" can't be empty" } }
+
+private const val MAX_HOURS = 31 * 24
+
+private fun Args.hours(): Int {
+    val hours = (value("hours") ?: return 24) as? Number
+    require(hours != null && hours.toDouble() >= 1 && hours.toDouble() <= MAX_HOURS) {
+        "\"hours\" must be a number from 1 to $MAX_HOURS"
+    }
+    return hours.toInt()
+}
+
+// Only a number: a Date arrives as text, and guessing what text means could put an event on the wrong day
+private fun Args.time(key: String): Long =
+    requireNotNull(value(key) as? Number) { "\"$key\" must be a number of milliseconds, as date.getTime() gives" }.toLong()
+
+internal fun Args.newEvent(): NewEvent {
+    fun optional(key: String) = if (value(key) == null) "" else cut(key)
+    val title = cut("title").also { require(it.isNotBlank()) { "\"title\" can't be empty" } }
+    val start = time("startTime")
+    val end = if (value("endTime") == null) null else time("endTime")
+    require(end == null || end >= start) { "\"endTime\" is before \"startTime\"" }
+    return NewEvent(
+        title, start, end,
+        location = optional("location"),
+        text = optional("text"),
+        calendar = optional("calendar").ifEmpty { null },
+        allDay = value("allDay") != null && flag("allDay")
+    )
+}
 
 private val COMMANDS: List<Command<*>> = listOf(
     command("notify.toast", Gate.Free("A passing message on screen"), { text("text").cutTo(MAX_TOAST) }, limit = TOASTS) {
@@ -113,6 +144,16 @@ private val CALLS: List<Call<*>> = listOf(
     call("display.getTimeout", DEVICE_INFO, {}) { value(phone.getScreenTimeout()) },
     call("network.wifiName", Gate.Needs(Permission.WIFI_NAME), {}, access = Access.WIFI_NAMES) {
         value(phone.wifiName())
+    },
+    call("calendar.events", Gate.Needs(Permission.CALENDAR), { hours() }, access = Access.CALENDAR) {
+        JSONObject().put("events", phone.calendarEvents(it))
+    },
+    call(
+        "calendar.add", Gate.Needs(Permission.CALENDAR_ADD), { newEvent() }, access = Access.CALENDAR_EDIT,
+        limit = EVENTS
+    ) {
+        phone.addEvent(it)
+        JSONObject()
     },
     call("time.sleep", Gate.Free("Only waits"), { long("ms") }) { ms ->
         // Nothing is left to wait for once the script has ended, after an error nobody caught or a stopped run

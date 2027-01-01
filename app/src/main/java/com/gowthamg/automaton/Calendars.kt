@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,8 +13,14 @@ import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
+import java.util.TimeZone
+import org.json.JSONArray
+import org.json.JSONObject
 
-// Reading the phone's calendar, and the one alarm behind the calendar triggers.
+private const val HOUR_MS = 3_600_000L
+private const val DAY_MS = 24 * HOUR_MS
+
+// Reading and adding to the phone's calendar, and the one alarm behind the calendar triggers.
 
 fun Context.canReadCalendar() =
     checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -66,6 +73,55 @@ fun Context.readCalendars(): List<Pair<String, String>> {
     return contentResolver.query(Calendars.CONTENT_URI, columns, "${Calendars.VISIBLE} = 1", null, null)?.use { cursor ->
         buildList { while (cursor.moveToNext()) add(cursor.getString(0).orEmpty() to cursor.getString(1).orEmpty()) }
     }.orEmpty().distinct().sortedBy { it.first.lowercase() }
+}
+
+/** What atm.calendar.events() answers. Not for the main thread. */
+fun Context.upcomingEvents(hours: Int, now: Long = System.currentTimeMillis()): JSONArray {
+    check(canReadCalendar()) { "Automaton isn't allowed to read your calendar" }
+    val until = now + hours * HOUR_MS
+    // All-day events are kept at UTC midnights, so ask for a day more on both sides and pick afterwards
+    val events = checkNotNull(readOccurrences(now - DAY_MS, until + DAY_MS)) { "The calendar couldn't be read" }
+    return JSONArray(
+        upcoming(events, now, until).map {
+            JSONObject().put("title", it.title).put("startTime", it.begin).put("endTime", it.end)
+                .put("location", it.location).put("allDay", it.allDay).put("calendar", it.calendar)
+        }
+    )
+}
+
+/** Not for the main thread. */
+fun Context.insertEvent(event: NewEvent) {
+    val canWrite = checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+    check(canReadCalendar() && canWrite) { "Automaton isn't allowed to change your calendar" }
+    val (start, end) = if (event.allDay) {
+        allDayRange(event.startTime, event.endTime)
+    } else {
+        event.startTime to (event.endTime ?: (event.startTime + HOUR_MS))
+    }
+    val values = ContentValues().apply {
+        put(Events.CALENDAR_ID, chooseCalendar(writableCalendars(), event.calendar).id)
+        put(Events.TITLE, event.title)
+        put(Events.DTSTART, start)
+        put(Events.DTEND, end)
+        put(Events.ALL_DAY, if (event.allDay) 1 else 0)
+        put(Events.EVENT_TIMEZONE, if (event.allDay) "UTC" else TimeZone.getDefault().id)
+        put(Events.EVENT_LOCATION, event.location)
+        put(Events.DESCRIPTION, event.text)
+    }
+    checkNotNull(contentResolver.insert(Events.CONTENT_URI, values)) { "The event couldn't be added" }
+}
+
+private fun Context.writableCalendars(): List<WritableCalendar> {
+    val columns = arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.IS_PRIMARY)
+    val writable = "${Calendars.VISIBLE} = 1 AND " +
+        "${Calendars.CALENDAR_ACCESS_LEVEL} >= ${Calendars.CAL_ACCESS_CONTRIBUTOR}"
+    return contentResolver.query(Calendars.CONTENT_URI, columns, writable, null, Calendars._ID)?.use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                add(WritableCalendar(cursor.getLong(0), cursor.getString(1).orEmpty(), cursor.getInt(2) == 1))
+            }
+        }
+    }.orEmpty()
 }
 
 /** Sets the calendar alarm for [at], replacing the one there was, or cancels it if [at] is null. */

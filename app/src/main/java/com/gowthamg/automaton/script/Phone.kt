@@ -1,5 +1,7 @@
 package com.gowthamg.automaton.script
 
+import com.gowthamg.automaton.NewEvent
+import org.json.JSONArray
 import com.gowthamg.automaton.Permissions
 import com.gowthamg.automaton.RequestInfo
 import com.gowthamg.automaton.WallpaperScreen
@@ -16,6 +18,10 @@ interface ScriptStorage {
 /** What script functions do outside the sandbox. */
 interface Phone {
     fun toast(text: String)
+    /** The events going on now or starting in the next [hours]. Not for the main thread. */
+    fun calendarEvents(hours: Int): JSONArray
+    /** Not for the main thread. */
+    fun addEvent(event: NewEvent)
     /** With an [id], replaces this routine's notification with the same one. Tapping it opens [url], if there is one. */
     fun notify(title: String, body: String, id: String?, url: String?)
     /** Does nothing if there is no notification with this [id]. */

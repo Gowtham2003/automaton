@@ -121,4 +121,16 @@ class AccessTest {
         assertTrue("const { sound } = atm; sound.setMode('silent')".calls("sound.setMode"))
         assertFalse("soundXsetMode(1)".calls("sound.setMode"))
     }
+
+    @Test fun scriptsThatUseTheCalendarAskForAccess() {
+        val missing = setOf(Access.CALENDAR, Access.CALENDAR_EDIT)
+        fun needed(code: String, permissions: Permissions? = null) =
+            listOf(network.copy(script = code, permissions = permissions)).neededAccess(missing)
+        val read = "await atm.calendar.events()"
+        val add = "await atm.calendar.add('t', {startTime: 1})"
+        assertEquals(Access.CALENDAR, needed(read))
+        assertEquals(Access.CALENDAR_EDIT, needed(add))
+        // A plugin without the permission can't, whatever it contains
+        assertEquals(null, needed(add, Permissions()))
+    }
 }

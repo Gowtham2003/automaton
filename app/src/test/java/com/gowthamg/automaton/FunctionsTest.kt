@@ -56,6 +56,8 @@ class FunctionsTest {
         "time.sleep" to free, "storage.get" to free, "storage.set" to free, "storage.delete" to free,
         "notify.show" to Gate.Needs(Permission.NOTIFY),
         "notify.remove" to Gate.Needs(Permission.NOTIFY),
+        "calendar.events" to Gate.Needs(Permission.CALENDAR),
+        "calendar.add" to Gate.Needs(Permission.CALENDAR_ADD),
         "ask.choice" to Gate.Needs(Permission.NOTIFY),
         "ask.text" to Gate.Needs(Permission.NOTIFY),
         "device.info" to Gate.Needs(Permission.DEVICE_INFO),
@@ -106,6 +108,11 @@ class FunctionsTest {
         "display.getBrightness" to emptyMap(),
         "display.getTimeout" to emptyMap(),
         "network.wifiName" to emptyMap(),
+        "calendar.events" to mapOf("hours" to 24),
+        "calendar.add" to mapOf(
+            "title" to "t", "startTime" to 1, "endTime" to 2, "location" to "l", "text" to "b", "calendar" to "c",
+            "allDay" to false
+        ),
         "alarm.ring" to mapOf("title" to "t", "text" to "b"),
         "media.play" to emptyMap(),
         "media.pause" to emptyMap(),
@@ -148,7 +155,9 @@ class FunctionsTest {
                 "display.setBrightness" to Access.SYSTEM_SETTINGS,
                 "display.setTimeout" to Access.SYSTEM_SETTINGS,
                 "media.nowPlaying" to Access.READ_NOTIFICATIONS,
-                "network.wifiName" to Access.WIFI_NAMES
+                "network.wifiName" to Access.WIFI_NAMES,
+                "calendar.events" to Access.CALENDAR,
+                "calendar.add" to Access.CALENDAR_EDIT
             ),
             SCRIPT_FUNCTIONS.mapNotNull { f -> f.access?.let { f.name to it } }.toMap()
         )
@@ -272,7 +281,7 @@ class FunctionsTest {
         )
         val dispatcher = Dispatcher(SCRIPT_FUNCTIONS)
         val gated = SCRIPT_FUNCTIONS.filter { it.gate is Gate.Needs || it.gate == Gate.OwnScriptsOnly }
-        assertEquals(28, gated.size)
+        assertEquals(30, gated.size)
         gated.forEach { function ->
             assertThrows(function.name, PermissionDeniedException::class.java) {
                 if (function is Command) dispatcher.command(run, function.name, argumentsOf(function.name))

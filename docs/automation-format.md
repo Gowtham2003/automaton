@@ -166,7 +166,8 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | `display` | `true` | `display.setBrightness()` and `display.setTimeout()`. The user also has to let Automaton modify system settings |
 | `wallpaper` | `true` | `display.setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
 | `readNotifications` | `true` | What the notification that started the script says, in `atm.context.trigger`. Always shown as a warning. If the user adds a notification trigger to a plugin without this, it has none of what the notification says |
-| `readCalendar` | `true` | Calendar conditions, and the event that started the script, in `atm.context.trigger`. Always shown as a warning. A package with the calendar trigger or condition must declare it. If the user adds a calendar trigger to a plugin without this, it has none of what the event says |
+| `readCalendar` | `true` | `calendar.events()`, calendar conditions, and the event that started the script, in `atm.context.trigger`. Always shown as a warning. A package with the calendar trigger or condition must declare it. If the user adds a calendar trigger to a plugin without this, it has none of what the event says |
+| `addCalendarEvents` | `true` | `calendar.add()`: adds events to the user's calendar, without inviting anyone. Always shown as a warning. The user also has to allow calendar access |
 | `nowPlaying` | `true` | `media.nowPlaying()`: which app is playing, and the title and artist. Always shown as a warning. The user also has to allow notification access |
 
 `notify.toast`, `device.vibrate`, `device.setTorch`, `widget.set`, `time.sleep` and `storage` (`storage.get`, `storage.set` and `storage.delete`) need no permission. These names, like those in the table, follow `atm.`.
@@ -193,6 +194,7 @@ These apply to every script, including ones written in the app. Using a function
 - `atm.alarm.ring()`: 3 a run.
 - `atm.apps.openUrl()` and `atm.apps.open()`: 3 a run between them.
 - `atm.routine.run()`: 10 a run.
+- `atm.calendar.add()`: 5 a run.
 - `atm.display.setWallpaper()`: 3 a run, each image at most 20 MB.
 - `atm.notify.toast()`: 50 a run, each cut to 500 characters.
 - `atm.http.request()`, `atm.http.get()` and `atm.http.post()`: 500 a run between them, each attempt counted, 6 at once. The others wait their turn.

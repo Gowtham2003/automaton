@@ -43,6 +43,7 @@ enum class Permission(
         "readCalendar", "Read your calendar events",
         isWarning = true, ifItCanSend = ", and send them to the places above"
     ),
+    CALENDAR_ADD("addCalendarEvents", "Add events to your calendar", isWarning = true),
     /** Which app is playing, and the title and artist. */
     NOW_PLAYING("nowPlaying", "See what's playing", isWarning = true, ifItCanSend = ", and send it to the places above")
 }

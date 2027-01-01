@@ -71,6 +71,10 @@ class AndroidPhone(
     override fun getDoNotDisturb() = actions.getDoNotDisturb()
     override fun getBrightness() = actions.getBrightness()
     override fun getScreenTimeout() = actions.getScreenTimeout()
+    override fun calendarEvents(hours: Int) = context.upcomingEvents(hours)
+
+    override fun addEvent(event: NewEvent) = context.insertEvent(event)
+
     override fun wifiName() = actions.wifiName()
     override fun openUrl(url: String, scope: CoroutineScope) = actions.openUrl(url, scope)
     override fun openApp(app: String, scope: CoroutineScope) = actions.openApp(app, scope)

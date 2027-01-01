@@ -2,6 +2,7 @@ package com.gowthamg.automaton
 
 import org.json.JSONObject
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.TimeZone
 
@@ -23,6 +24,45 @@ data class Occurrence(
     /** The repeating event that this is an edited occurrence of. */
     val originalId: Long? = null
 )
+
+/** What scripts are told is ahead: everything going on or starting between [now] and [until]. */
+fun upcoming(events: List<Occurrence>, now: Long, until: Long): List<Occurrence> =
+    events.filter { !it.cancelled && !it.declined && it.begin < until && (it.end > now || it.begin >= now) }
+        .sortedBy { it.begin }
+
+/** An event a script adds. */
+data class NewEvent(
+    val title: String,
+    val startTime: Long,
+    val endTime: Long?,
+    val location: String = "",
+    val text: String = "",
+    /** A calendar's name, or null for the main one. */
+    val calendar: String? = null,
+    val allDay: Boolean = false
+)
+
+/**
+ * The start and end Android wants for an all-day event: UTC midnights, from the day of [start] to the day that
+ * has the last moment before [end].
+ */
+fun allDayRange(start: Long, end: Long?, zone: TimeZone = TimeZone.getDefault()): Pair<Long, Long> {
+    fun day(time: Long) = Instant.ofEpochMilli(time).atZone(zone.toZoneId()).toLocalDate()
+    fun utcMidnight(date: LocalDate) = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val last = if (end == null || end <= start) day(start) else day(end - 1)
+    return utcMidnight(day(start)) to utcMidnight(last.plusDays(1))
+}
+
+data class WritableCalendar(val id: Long, val name: String, val primary: Boolean)
+
+/** The calendar with this [name], or without one the phone's main calendar. */
+fun chooseCalendar(calendars: List<WritableCalendar>, name: String?): WritableCalendar {
+    val named = if (name == null) calendars else calendars.filter { it.name.equals(name, ignoreCase = true) }
+    return checkNotNull(named.firstOrNull { it.primary } ?: named.firstOrNull()) {
+        if (name == null) "There is no calendar that events can be added to"
+        else "There is no calendar named \"$name\" that events can be added to"
+    }
+}
 
 /** A trigger's moment for an occurrence. */
 data class Due(val occurrence: Occurrence, val moment: Long) {

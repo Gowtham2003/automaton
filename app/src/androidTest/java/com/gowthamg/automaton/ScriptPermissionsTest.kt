@@ -41,6 +41,8 @@ class ScriptPermissionsTest {
         gated("sound.getDoNotDisturb", "", "deviceInfo", without(Permission.DEVICE_INFO)),
         gated("display.getBrightness", "", "deviceInfo", without(Permission.DEVICE_INFO)),
         gated("display.getTimeout", "", "deviceInfo", without(Permission.DEVICE_INFO)),
+        gated("calendar.events", "{hours: 0}", "readCalendar", without(Permission.CALENDAR)),
+        gated("calendar.add", "''", "addCalendarEvents", without(Permission.CALENDAR_ADD)),
         gated("network.wifiName", "", "wifiName", without(Permission.WIFI_NAME)),
         gated("media.nowPlaying", "", "nowPlaying", without(Permission.NOW_PLAYING)),
         gated("display.setWallpaper", "'https://example.invalid/a.jpg'", "wallpaper", noWallpaper),

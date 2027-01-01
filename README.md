@@ -46,7 +46,7 @@ A plugin is a routine packed in one `.automaton` file. You see what it is allowe
 
 ## Privacy
 
-Automaton has no accounts, ads or analytics. It connects to the internet only when a routine does or when you open a plugin from a link. It asks for a permission when one of your routines needs it: your calendar is only read for routines that use it, and location, for example, is only used to recognise a Wi-Fi network by its name, or once when you tap to set where sunrise and sunset are calculated.
+Automaton has no accounts, ads or analytics. It connects to the internet only when a routine does or when you open a plugin from a link. It asks for a permission when one of your routines needs it: your calendar is only read or added to by routines that use it, and new events sync to whichever account the calendar belongs to, and location, for example, is only used to recognise a Wi-Fi network by its name, or once when you tap to set where sunrise and sunset are calculated.
 
 ## Building
 
