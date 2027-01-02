@@ -18,10 +18,10 @@ import java.net.URL
 object PluginImport {
     private const val TIMEOUT_MS = 15_000
 
-    suspend fun fromFile(context: Context, uri: Uri) = withContext(Dispatchers.IO) {
+    suspend fun fromFile(context: Context, uri: Uri, linker: Linker) = withContext(Dispatchers.IO) {
         try {
             val input = context.contentResolver.openInputStream(uri) ?: throw IOException("the file is not available")
-            input.use { keep(context, it) }
+            input.use { keep(context, it, linker) }
         } catch (e: IOException) {
             throw InvalidPackageException("The file couldn't be read: ${e.message}")
         } catch (e: SecurityException) {
@@ -33,7 +33,7 @@ object PluginImport {
     internal fun fullLink(typed: String): String =
         typed.trim().let { if ("://" in it) it else "https://$it" }
 
-    suspend fun fromLink(context: Context, typed: String) = withContext(Dispatchers.IO) {
+    suspend fun fromLink(context: Context, typed: String, linker: Linker) = withContext(Dispatchers.IO) {
         val address = fullLink(typed)
         if (!address.startsWith("https://", ignoreCase = true)) {
             throw InvalidPackageException("The link must start with https://")
@@ -49,7 +49,7 @@ object PluginImport {
                 if (status != HttpURLConnection.HTTP_OK) {
                     throw InvalidPackageException("The link didn't lead to a file: the server answered $status")
                 }
-                connection.inputStream.use { keep(context, it) }
+                connection.inputStream.use { keep(context, it, linker) }
             } finally {
                 connection.disconnect()
             }
@@ -59,9 +59,9 @@ object PluginImport {
     }
 
     /** The package last read, or null if its copy is gone. */
-    suspend fun pending(context: Context): AutomatonPackage? = withContext(Dispatchers.IO) {
+    suspend fun pending(context: Context, linker: Linker): AutomatonPackage? = withContext(Dispatchers.IO) {
         try {
-            file(context).inputStream().use { AutomatonPackage.read(it) }
+            file(context).inputStream().use { AutomatonPackage.read(it) }.linked(linker)
         } catch (_: IOException) {
             null
         } catch (_: InvalidPackageException) {
@@ -69,9 +69,9 @@ object PluginImport {
         }
     }
 
-    private fun keep(context: Context, input: InputStream) {
+    private suspend fun keep(context: Context, input: InputStream, linker: Linker) {
         val bytes = AutomatonPackage.readLimited(input)
-        AutomatonPackage.read(bytes.inputStream())  // throws if it can't be installed
+        AutomatonPackage.read(bytes.inputStream()).linked(linker)  // throws if it can't be installed
         file(context).writeBytes(bytes)
     }
 

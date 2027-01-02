@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gowthamg.automaton.plugin.AutomatonPackage
 import com.gowthamg.automaton.plugin.InvalidPackageException
+import com.gowthamg.automaton.plugin.Linker
 import com.gowthamg.automaton.plugin.PluginImport
 import com.gowthamg.automaton.ui.common.AutomatonIcons
 import com.gowthamg.automaton.ui.common.SecondaryText
@@ -72,6 +73,7 @@ fun ExploreScreen(
     /** Installed versions by plugin ID. */
     installedVersions: Map<String, Int>,
     onOpen: (AutomatonPackage) -> Unit,
+    linker: Linker,
     /** A package was read and is ready as [PluginImport.pending]. */
     onImported: () -> Unit
 ) {
@@ -96,12 +98,12 @@ fun ExploreScreen(
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) import { PluginImport.fromFile(context, uri) }
+        if (uri != null) import { PluginImport.fromFile(context, uri, linker) }
     }
 
     if (showLink) {
         LinkDialog(
-            onConfirm = { address -> showLink = false; import { PluginImport.fromLink(context, address) } },
+            onConfirm = { address -> showLink = false; import { PluginImport.fromLink(context, address, linker) } },
             onDismiss = { showLink = false }
         )
     }

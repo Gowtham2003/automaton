@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.webkit.WebView
 import androidx.javascriptengine.EvaluationFailedException
+import androidx.javascriptengine.EvaluationResultSizeLimitExceededException
 import androidx.javascriptengine.IsolateStartupParameters
 import androidx.javascriptengine.IsolateTerminatedException
 import androidx.javascriptengine.JavaScriptConsoleCallback
@@ -36,6 +37,7 @@ import com.gowthamg.automaton.phone.RecordingScreen
 import com.gowthamg.automaton.phone.RecordingSound
 import com.gowthamg.automaton.phone.RunHost
 import com.gowthamg.automaton.phone.RunMessages
+import com.gowthamg.automaton.plugin.InvalidPackageException
 import com.gowthamg.automaton.script.JsBridge
 import com.gowthamg.automaton.script.PREAMBLE_PREFIX
 import com.gowthamg.automaton.script.PREAMBLE_SUFFIX
@@ -238,6 +240,31 @@ internal class ScriptRunner(
         }
     }
 
+    /**
+     * Runs `linkModules` of tools/linker, which only reads the plugin's files. Takes its request and gives its
+     * reply. Throws [InvalidPackageException].
+     */
+    suspend fun link(request: String): String = try {
+        val library = withContext(Dispatchers.IO) { context.assets.open(LINKER_ASSET).bufferedReader().use { it.readText() } }
+        withTimeoutOrNull(LINK_TIMEOUT_MS) {
+            openIsolate().second.use { isolate ->
+                isolate.evaluateJavaScriptAsync(library).await()
+                isolate.evaluateJavaScriptAsync("linkModules(${JSONObject.quote(request)})").await()
+            }
+        } ?: throw InvalidPackageException("Joining the plugin's files took too long")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: InvalidPackageException) {
+        throw e
+    } catch (e: MemoryLimitExceededException) {
+        throw InvalidPackageException(TOO_LARGE_TO_LINK)
+    } catch (e: EvaluationResultSizeLimitExceededException) {
+        throw InvalidPackageException(TOO_LARGE_TO_LINK)
+    } catch (e: Exception) {
+        val why = e.message.orEmpty().lineSequence().first()
+        throw InvalidPackageException("The plugin's files couldn't be joined: $why")
+    }
+
     /** What keeps [script] from being JavaScript, or null. It is only read, not run. Null too if that isn't possible. */
     suspend fun syntaxProblem(script: String): String? {
         // Line numbers would mean nothing in what several actions generate
@@ -326,6 +353,9 @@ internal class ScriptRunner(
         /** The longest a script may run. */
         const val TIMEOUT_MS = 5 * 60_000L
         private const val SYNTAX_TIMEOUT_MS = 5_000L
+        private const val LINK_TIMEOUT_MS = 10_000L
+        private const val LINKER_ASSET = "linker.js"
+        private const val TOO_LARGE_TO_LINK = "The joined script is too large for this phone"
         /** Far more than a script needs, such as for the largest response atm.http accepts. */
         private const val MAX_HEAP_MB = 128
         private const val NO_ANSWER_MS = 20_000L  // left for a script to carry on without an answer

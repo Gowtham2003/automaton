@@ -354,6 +354,9 @@ class TriggerManager(
     /** What keeps [script] from being JavaScript, or null. It is only read, not run. Null too if that isn't possible. */
     suspend fun syntaxProblem(script: String): String? = runner.syntaxProblem(script)
 
+    /** Joins the files of a plugin; see [com.gowthamg.automaton.plugin.Linker]. Can be called off the main thread. */
+    suspend fun link(request: String): String = withContext(Dispatchers.Main) { runner.link(request) }
+
     /**
      * Null [permissions] leave the script unrestricted; always pass an automation's own. [actions] are what
      * [userCode] was generated from, if it was.

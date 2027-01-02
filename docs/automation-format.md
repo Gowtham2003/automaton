@@ -8,12 +8,13 @@ A *plugin* is one `.automaton` file; installing it creates a routine. Official p
 rain-alert.automaton
 ├── manifest.json    required: metadata, triggers, permissions, settings
 ├── main.js          required: the script
+├── lib/*.js         optional: scripts that main.js imports
 ├── README.md        optional: longer description
 ├── icon.png         optional
 └── LICENSE          optional
 ```
 
-Authors keep these as normal files in a Git repository and zip them to release. The files must be at the top level of the archive, not inside a folder.
+Authors keep these as normal files in a Git repository and zip them to release. `manifest.json` and the other files listed here must be at the top level of the archive, not inside a folder. Only imported scripts can be in folders.
 
 `manifest.json`:
 
@@ -84,7 +85,23 @@ A function that fails throws an error. A script that catches it goes on, and onl
 
 Unknown top-level fields are ignored with a warning. An unknown `format`, trigger type, condition type, permission or setting type blocks the import with a message naming it, because running the routine without it could behave wrongly or unsafely.
 
-Only the `main` script runs. Other scripts in the archive can't be imported from it yet; authors with several source files should bundle them into one.
+## Several scripts
+
+The `main` script can import other `.js` files of the package, and they can import each other:
+
+```js
+import { rainSoon } from './lib/weather.js';
+```
+
+- Named and default imports and exports, `* as` and re-exports work.
+- A path starts with `./` or `../`, ends in `.js` and stays inside the package. There is no `import()`, no `import.meta`, and no import of a package name or an address.
+- `main` can still use `await` and `return` outside functions. Imported files can use `await`, not `return`.
+- Imported values are copied once a file has run, so importers don't see a variable it changes later.
+- The names `__modules` and `__default` are taken.
+
+Automaton joins the files into one script when it reads the package, so that script is what is shown before installing and what runs, with the same permissions for all of it. "Duplicate and edit" and export give that one script. A missing file, an import cycle or a mistake in the code blocks the import, naming the file. Files that nothing imports are ignored.
+
+Older versions of Automaton install such a package but fail to run it.
 
 ## Reading archives safely
 

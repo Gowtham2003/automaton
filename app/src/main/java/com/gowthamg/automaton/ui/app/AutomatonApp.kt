@@ -136,6 +136,7 @@ fun AutomatonApp(
                         installedVersions = triggerManager.automations.mapNotNull { it.plugin }
                             .associate { it.id to it.version },
                         onOpen = { navigator.open(PluginRoute(it.info.id)) },
+                        linker = triggerManager::link,
                         onImported = { navigator.open(ImportRoute(System.currentTimeMillis())) }
                     )
                 }
@@ -144,7 +145,7 @@ fun AutomatonApp(
                     PluginPage(plugin, isOfficial = true, problem = null, triggerManager, navigator)
                 }
                 entry<ImportRoute> { route ->
-                    val imported by produceState<AutomatonPackage?>(null, route) { value = PluginImport.pending(context) }
+                    val imported by produceState<AutomatonPackage?>(null, route) { value = PluginImport.pending(context, triggerManager::link) }
                     val plugin = imported ?: return@entry
                     PluginPage(
                         plugin,
