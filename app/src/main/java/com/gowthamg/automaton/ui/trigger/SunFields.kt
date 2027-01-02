@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -47,13 +48,18 @@ private const val DEFAULT_OFFSET = 30
 
 /** [showProblem] once the user tried to save without a location. */
 @Composable
-internal fun SunFields(trigger: Trigger.Sun, showProblem: Boolean, onChange: (Trigger.Sun) -> Unit) {
+internal fun SunFields(trigger: Trigger.Sun, showProblem: Boolean, putBack: Boolean, onChange: (Trigger.Sun) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(SunEvent.SUNRISE to "Sunrise", SunEvent.SUNSET to "Sunset").forEach { (event, label) ->
             FilterChip(trigger.event == event, onClick = { onChange(trigger.copy(event = event)) }, label = { Text(label) })
         }
     }
-    OffsetFields(trigger, onChange)
+    OffsetFields(trigger.offset) { onChange(trigger.copy(offset = it)) }
+    if (putBack) {
+        val end = if (trigger.event == SunEvent.SUNSET) "sunrise" else "sunset"
+        Text("Until $end", style = MaterialTheme.typography.labelLarge)
+        OffsetFields(trigger.untilOffset ?: 0) { onChange(trigger.copy(untilOffset = it)) }
+    }
     LocationFields(trigger, showProblem, onChange)
 
     if (trigger.hasLocation) {
@@ -81,17 +87,17 @@ private fun nextSunText(next: Long, now: Long): String {
 }
 
 @Composable
-private fun OffsetFields(trigger: Trigger.Sun, onChange: (Trigger.Sun) -> Unit) {
+private fun OffsetFields(offset: Int, onChange: (Int) -> Unit) {
     // Kept apart from the offset, so that the field stays while its number is being replaced
-    var direction by rememberSaveable { mutableIntStateOf(trigger.offset.sign) }
+    var direction by rememberSaveable { mutableIntStateOf(offset.sign) }
     var minutes by rememberSaveable {
-        mutableStateOf(if (trigger.offset == 0) "$DEFAULT_OFFSET" else "${abs(trigger.offset)}")
+        mutableStateOf(if (offset == 0) "$DEFAULT_OFFSET" else "${abs(offset)}")
     }
     fun change(newDirection: Int, newMinutes: String) {
         direction = newDirection
         minutes = newMinutes
         val value = (newMinutes.toIntOrNull() ?: 0).coerceAtMost(Trigger.Sun.MAX_OFFSET)
-        onChange(trigger.copy(offset = newDirection * value))
+        onChange(newDirection * value)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(-1 to "Before", 0 to "Right then", 1 to "After").forEach { (value, label) ->

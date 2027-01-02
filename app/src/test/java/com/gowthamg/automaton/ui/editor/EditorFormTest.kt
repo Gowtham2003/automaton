@@ -6,6 +6,7 @@ import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.IDEAS
 import com.gowthamg.automaton.model.Setting
 import com.gowthamg.automaton.model.SettingType
+import com.gowthamg.automaton.model.SunEvent
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.ui.action.ACTIONS_PROBLEM
@@ -169,4 +170,76 @@ class EditorFormTest {
         assertTrue(restored.actionDrafts[0].isOpen)
         assertTrue(restored.secrets.isEmpty())
     }
+
+    private val night = Trigger.DailyTime(22, 0, until = 420)
+
+    @Test
+    fun `with the switch on a time needs an end`() {
+        val form = form()
+        form.add(Trigger.DailyTime(22, 0))
+        form.add(torch)
+        form.putBack = true
+        assertEquals(form.triggers[0], form.problem("Name"))
+        assertTrue(form.triggers[0].isOpen)
+    }
+
+    @Test
+    fun `with the switch off the ends are not saved`() {
+        val form = form()
+        form.add(night)
+        form.add(Trigger.Sun(SunEvent.SUNSET, 0, 1.0, 2.0, untilOffset = 10))
+        form.add(torch)
+        val saved = form.saved("Name").automation
+        assertEquals(
+            listOf(Trigger.DailyTime(22, 0), Trigger.Sun(SunEvent.SUNSET, 0, 1.0, 2.0)), saved.triggers
+        )
+        assertFalse(saved.putBack)
+    }
+
+    @Test
+    fun `a sun trigger ends right at the other event unless shifted`() {
+        val form = form()
+        form.add(Trigger.Sun(SunEvent.SUNSET, 0, 1.0, 2.0))
+        form.add(torch)
+        form.putBack = true
+        assertEquals(0, (form.saved("Name").automation.triggers[0] as Trigger.Sun).untilOffset)
+    }
+
+    @Test
+    fun `the switch is only for triggers that can end`() {
+        val form = form()
+        form.add(Trigger.Share)
+        form.add(torch)
+        form.putBack = true
+        assertFalse(form.showsPutBack)
+        assertFalse(form.saved("Name").automation.putBack)
+        form.add(night)
+        assertTrue(form.showsPutBack)
+        assertTrue(form.saved("Name").automation.putBack)
+    }
+
+    @Test
+    fun `changing the switch is an edit that survives being restored`() {
+        val form = form(routine.copy(triggers = listOf(night)))
+        assertFalse(form.hasEdits)
+        form.putBack = true
+        assertTrue(form.hasEdits)
+        val saver = EditorForm.saver { form(routine.copy(triggers = listOf(night))) }
+        val bundle = with(saver) { SaverScope { true }.save(form)!! }
+        assertTrue(saver.restore(bundle)!!.putBack)
+    }
+
+    @Test
+    fun `ideas that stay changed use the switch`() {
+        val silence = IDEAS.first { it.name == "Silence at night" }
+        assertEquals(night, silence.trigger)
+        assertTrue(IDEAS.first { it.name == "Vibrate at work" }.putBack)
+        val form = form()
+        form.use(silence)
+        assertTrue(form.putBack)
+        assertEquals(silence, form.chosenIdea)
+        form.use(IDEAS.first { it.name == "Read shared text aloud" })
+        assertFalse(form.putBack)
+    }
+
 }

@@ -34,7 +34,6 @@ import com.gowthamg.automaton.model.IDEAS
 import com.gowthamg.automaton.model.duplicated
 import com.gowthamg.automaton.model.freeTileSlot
 import com.gowthamg.automaton.model.missingSetup
-import com.gowthamg.automaton.model.undoing
 import com.gowthamg.automaton.plugin.AutomatonPackage
 import com.gowthamg.automaton.plugin.OfficialPlugins
 import com.gowthamg.automaton.plugin.PluginImport
@@ -45,7 +44,6 @@ import com.gowthamg.automaton.ui.code.PlaygroundScreen
 import com.gowthamg.automaton.ui.code.SCRIPT_EXAMPLES
 import com.gowthamg.automaton.ui.common.AutomatonIcons
 import com.gowthamg.automaton.ui.editor.EditAutomationScreen
-import com.gowthamg.automaton.ui.editor.UndoDialog
 import com.gowthamg.automaton.ui.plugin.ExploreScreen
 import com.gowthamg.automaton.ui.plugin.ExportScreen
 import com.gowthamg.automaton.ui.plugin.PluginScreen
@@ -88,18 +86,6 @@ fun AutomatonApp(
         val route = navigator.currentRoute
         if (waiting.isNotEmpty() && (route == AutomationsRoute || route is AutomationRoute)) navigator.open(SetupRoute)
     }
-    // The offer to undo comes after setup, which stays open when everything on it has been allowed
-    val isSettingUp = waiting.isNotEmpty() || navigator.currentRoute == SetupRoute
-    triggerManager.automations.firstOrNull { it.id == undoForId && !isSettingUp }?.let { saved ->
-        val undo = saved.undoing(triggerManager.automations) ?: return@let
-        UndoDialog(
-            name = saved.name,
-            undo = undo,
-            onAdd = { undoForId = null; triggerManager.add(it) },
-            onDismiss = { undoForId = null }
-        )
-    }
-
     fun toggle(automation: Automation) {
         if (!automation.enabled && automation.missingSetup().isNotEmpty()) {
             navigator.open(EditAutomationRoute(automation.id))

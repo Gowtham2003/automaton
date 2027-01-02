@@ -15,8 +15,10 @@ import com.gowthamg.automaton.model.NO_CONDITIONS
 import com.gowthamg.automaton.model.Setting
 import com.gowthamg.automaton.model.SettingType
 import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.model.canEnd
 import com.gowthamg.automaton.model.cleaned
 import com.gowthamg.automaton.model.missing
+import com.gowthamg.automaton.model.needsUntil
 import com.gowthamg.automaton.model.problem
 import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.store.AutomationJson
@@ -78,6 +80,10 @@ internal class EditorForm(
     var conditions by mutableStateOf(initialConditions)
     val inputs = mutableStateMapOf<String, String>().apply { putAll(initialInputs) }
 
+    /** The "Put it back when it ends" switch, which only counts while [showsPutBack]. */
+    var putBack by mutableStateOf(automation?.putBack ?: false)
+    val showsPutBack get() = triggers.any { it.value.canEnd }
+
     /** Kept out of [saver]: saved state is handed to the system unencrypted. */
     val secrets = mutableStateMapOf<String, String>()
 
@@ -112,7 +118,7 @@ internal class EditorForm(
             usesActions != initialUsesActions ||
             (if (usesActions) actions != initialActions else script != initialScript) ||
             chosenTriggers != initialTriggers || conditions.cleaned() != initialConditions ||
-            inputs.toMap() != initialInputs || secrets.values.any { it.isNotEmpty() }
+            inputs.toMap() != initialInputs || putBack != (automation?.putBack ?: false) || secrets.values.any { it.isNotEmpty() }
 
     /** Whether leaving would lose something. An idea that was opened and left as it is has nothing to lose. */
     // chosenIdea doesn't look at code, so writing code counts as a change
@@ -123,7 +129,8 @@ internal class EditorForm(
         get() {
             val triggers = chosenTriggers
             return IDEAS.firstOrNull {
-                name == it.name && triggers == listOf(it.trigger) && actions == it.actions && conditions == it.conditions
+                name == it.name && triggers == listOf(it.trigger) && actions == it.actions && conditions == it.conditions &&
+                    putBack == it.putBack
             }
         }
 
@@ -149,6 +156,7 @@ internal class EditorForm(
         triggers.clear()
         triggers.add(Draft(idea.trigger, isOpen = idea.trigger.missing != null))
         conditions = idea.conditions
+        putBack = idea.putBack
         actionDrafts.clear()
         actionDrafts.addAll(idea.actions.toDrafts())
         showProblems = false
@@ -185,19 +193,23 @@ internal class EditorForm(
     fun save(suggestedName: String?): SaveAttempt {
         val savedName = name.trim().ifEmpty { suggestedName.takeIf { usesActions }.orEmpty() }
         val problems = settingProblems
+        val putsBack = putBack && showsPutBack
+        // A time without an end can't be put back
+        fun isUnfinished(trigger: Trigger) =
+            trigger.missing != null || putsBack && trigger is Trigger.DailyTime && trigger.needsUntil
         // In the order of the form
         val firstProblem: Any? = when {
             // With actions, it is only missing if they are too
             savedName.isEmpty() && !usesActions -> NAME_PROBLEM
             problems.isNotEmpty() -> settings.first { it.key in problems }
             triggers.isEmpty() -> TRIGGERS_PROBLEM
-            else -> triggers.firstOrNull { it.value.missing != null }
+            else -> triggers.firstOrNull { isUnfinished(it.value) }
                 ?: actionDrafts.firstOrNull { usesActions && it.value.problem(routineIds) != null }
                 ?: ACTIONS_PROBLEM.takeIf { usesActions && actions.problem() != null }
         }
         if (firstProblem != null) {
             showProblems = true
-            triggers.forEach { if (it.value.missing != null) it.isOpen = true }
+            triggers.forEach { if (isUnfinished(it.value)) it.isOpen = true }
             actionDrafts.forEach { if (it.value.problem(routineIds) != null) it.isOpen = true }
             return SaveAttempt.Wrong(firstProblem)
         }
@@ -208,9 +220,11 @@ internal class EditorForm(
         val savedSecrets = automation?.settingValues.orEmpty().filterKeys { key ->
             settings.any { it.key == key && it.type == SettingType.SECRET }
         }
-        val saved = (automation ?: Automation(name = savedName, triggers = chosenTriggers, script = savedScript)).copy(
+        val savedTriggers = chosenTriggers.map { it.withEnd(putsBack) }.distinct()
+        val saved = (automation ?: Automation(name = savedName, triggers = savedTriggers, script = savedScript)).copy(
             name = savedName,
-            triggers = chosenTriggers,
+            triggers = savedTriggers,
+            putBack = putsBack,
             conditions = conditions.cleaned(),
             script = savedScript,
             actions = savedActions,
@@ -263,7 +277,8 @@ internal class EditorForm(
             with(ConditionsSaver) { save(conditions) },
             HashMap(inputs),
             showProblems,
-            isIdeaUsed
+            isIdeaUsed,
+            putBack
         )
     }
 
@@ -281,7 +296,15 @@ internal class EditorForm(
         inputs.putAll(saved[6] as Map<String, String>)
         showProblems = saved[7] as Boolean
         isIdeaUsed = saved[8] as Boolean
+        putBack = saved[9] as Boolean
     }
+}
+
+/** With the switch off ends aren't saved. With it on, the sun's end is right at the other event unless shifted. */
+private fun Trigger.withEnd(isKept: Boolean): Trigger = when (this) {
+    is Trigger.DailyTime -> if (isKept) this else copy(until = null)
+    is Trigger.Sun -> copy(untilOffset = if (isKept) untilOffset ?: 0 else null)
+    else -> this
 }
 
 private val TriggerDraftsSaver =

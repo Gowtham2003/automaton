@@ -1,5 +1,7 @@
 package com.gowthamg.automaton.ui.trigger
 
+import kotlin.math.abs
+import com.gowthamg.automaton.model.SunEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -167,7 +169,7 @@ internal fun TriggerSheet(title: String, onChoose: (Trigger) -> Unit, onDismiss:
 /** Any one of them is enough, so all but the first start with "or". */
 @Composable
 internal fun List<Trigger>.steps(): List<Step> = withOneDaily().mapIndexed { i, trigger ->
-    val sentence = if (trigger is Trigger.DailyTime) dailySentence(dailyTimes()) else trigger.sentence()
+    val sentence = if (trigger.isGroupedDaily) dailySentence(dailyTimes()) else trigger.sentence()
     Step(if (i == 0) sentence else "Or ${sentence.replaceFirstChar { it.lowercase() }}") {
         TriggerTile(trigger, size = STEP_TILE_SIZE)
     }
@@ -179,7 +181,7 @@ internal fun TriggerRows(triggers: List<Trigger>) {
     triggers.withOneDaily().forEach { trigger ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             TriggerTile(trigger, size = 36.dp)
-            Text(if (trigger is Trigger.DailyTime) dailySentence(triggers.dailyTimes()) else trigger.sentence())
+            Text(if (trigger.isGroupedDaily) dailySentence(triggers.dailyTimes()) else trigger.sentence())
         }
     }
 }
@@ -191,9 +193,15 @@ internal fun Trigger.sentence(noteMissing: Boolean = true): String = when (this)
     is Trigger.Share -> "When you share text or a link to Automaton"
     is Trigger.NetworkChange -> "When the network changes"
     is Trigger.Wifi -> if (connected) "When connected to $network" else "When disconnected from $network"
-    is Trigger.DailyTime -> "Every day at ${timeOfDay(hour, minute)}"
+    is Trigger.DailyTime ->
+        if (until == null) "Every day at ${timeOfDay(hour, minute)}"
+        else "Every day from ${timeOfDay(hour, minute)} to ${timeOfDay(until / 60, until % 60)}"
     is Trigger.Interval -> displayName
-    is Trigger.Sun -> (if (offset == 0) "At $time" else displayName) + note(noteMissing && !hasLocation, "no location yet")
+    is Trigger.Sun -> when {
+        untilOffset == null -> if (offset == 0) "At $time" else displayName
+        else -> "From ${sunMoment(event, offset)} to " +
+            sunMoment(if (event == SunEvent.SUNSET) SunEvent.SUNRISE else SunEvent.SUNSET, untilOffset)
+    } + note(noteMissing && !hasLocation, "no location yet")
     is Trigger.PhoneStart -> "When the phone starts"
     is Trigger.BatteryLevel -> "When the battery is ${condition.label} $threshold%"
     is Trigger.Charger -> when (source) {
@@ -238,21 +246,35 @@ private fun note(show: Boolean, text: String) = if (show) " ($text)" else ""
 @Composable
 internal fun List<Trigger>.sentence(): String {
     val sentences = withOneDaily().map {
-        if (it is Trigger.DailyTime) dailySentence(dailyTimes(), maxListed = 3) else it.sentence()
+        if (it.isGroupedDaily) dailySentence(dailyTimes(), maxListed = 3) else it.sentence()
     }
     return sentences.mapIndexed { i, text -> if (i == 0) text else text.replaceFirstChar { it.lowercase() } }
         .joinToString(", or ")
 }
 
-/** Only the first daily time, which stands for all of them. */
+/** Daily times share a phrase, but not those with an end, which each have their own window. */
+private val Trigger.isGroupedDaily get() = this is Trigger.DailyTime && until == null
+
+/** For example "sunset", or "30 minutes before sunrise". */
+private fun sunMoment(event: SunEvent, offset: Int): String {
+    val name = if (event == SunEvent.SUNRISE) "sunrise" else "sunset"
+    val minutes = if (abs(offset) == 1) "1 minute" else "${abs(offset)} minutes"
+    return when {
+        offset == 0 -> name
+        offset < 0 -> "$minutes before $name"
+        else -> "$minutes after $name"
+    }
+}
+
+/** Only the first of the grouped daily times, which stands for all of them. */
 private fun List<Trigger>.withOneDaily(): List<Trigger> {
-    val first = indexOfFirst { it is Trigger.DailyTime }
-    return filterIndexed { i, trigger -> trigger !is Trigger.DailyTime || i == first }
+    val first = indexOfFirst { it.isGroupedDaily }
+    return filterIndexed { i, trigger -> !trigger.isGroupedDaily || i == first }
 }
 
 /** In order, each with a space that keeps "8:00 am" on one line. */
 @Composable
-private fun List<Trigger>.dailyTimes(): List<String> = filterIsInstance<Trigger.DailyTime>()
+private fun List<Trigger>.dailyTimes(): List<String> = filterIsInstance<Trigger.DailyTime>().filter { it.until == null }
     .map { it.hour * 60 + it.minute }.distinct().sorted()
     .map { timeOfDay(it / 60, it % 60).replace(' ', '\u00A0') }
 

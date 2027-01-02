@@ -42,6 +42,7 @@ import com.gowthamg.automaton.model.nextIntervalOccurrence
 import com.gowthamg.automaton.ui.common.ConnectedChips
 import com.gowthamg.automaton.ui.common.Draft
 import com.gowthamg.automaton.ui.common.MenuItem
+import com.gowthamg.automaton.ui.common.ProblemText
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.StepCard
 import com.gowthamg.automaton.ui.common.SwitchRow
@@ -55,6 +56,8 @@ internal fun TriggerEditor(
     /** Wi-Fi triggers that get the network name entered in this one. */
     sharingWifiName: List<Draft<Trigger>>,
     showProblems: Boolean,
+    /** Whether the routine puts things back, which a time needs an end for. */
+    putBack: Boolean,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
     onRemove: () -> Unit,
@@ -88,9 +91,9 @@ internal fun TriggerEditor(
                 }
                 draft.value = changed
             }
-            is Trigger.DailyTime -> DailyTimeField(trigger) { draft.value = it }
+            is Trigger.DailyTime -> DailyTimeField(trigger, putBack, showProblems) { draft.value = it }
             is Trigger.Interval -> IntervalField(trigger) { draft.value = it }
-            is Trigger.Sun -> SunFields(trigger, showProblems) { draft.value = it }
+            is Trigger.Sun -> SunFields(trigger, showProblems, putBack) { draft.value = it }
             is Trigger.PhoneStart ->
                 SecondaryText("After the phone is turned on or restarted, and you unlock it for the first time.")
             is Trigger.BatteryLevel -> BatteryLevelFields(trigger) { draft.value = it }
@@ -145,8 +148,19 @@ internal fun TriggerEditor(
 }
 
 @Composable
-private fun DailyTimeField(trigger: Trigger.DailyTime, onChange: (Trigger.DailyTime) -> Unit) {
+private fun DailyTimeField(
+    trigger: Trigger.DailyTime, putBack: Boolean, showProblem: Boolean, onChange: (Trigger.DailyTime) -> Unit
+) {
     TimeButton(trigger.hour, trigger.minute) { hour, minute -> onChange(trigger.copy(hour = hour, minute = minute)) }
+    if (putBack) {
+        Text("Until", style = MaterialTheme.typography.labelLarge)
+        val until = trigger.until
+        TimeButton(
+            (until ?: DEFAULT_UNTIL) / 60, (until ?: DEFAULT_UNTIL) % 60,
+            unset = "Choose an end time".takeIf { until == null }
+        ) { hour, minute -> onChange(trigger.copy(until = hour * 60 + minute)) }
+        if (showProblem && until == null) ProblemText("Choose when to put things back")
+    }
     SwitchRow("Exactly on time", trigger.exact) { onChange(trigger.copy(exact = it)) }
     SecondaryText(
         if (trigger.exact) "Android treats it like an alarm clock, so it may show an alarm icon and this time as your next alarm."
@@ -331,3 +345,6 @@ internal fun BatteryLevelFields(trigger: Trigger.BatteryLevel, onChange: (Trigge
         )
     }
 }
+
+/** Where the picker for an end starts. */
+private const val DEFAULT_UNTIL = 7 * 60

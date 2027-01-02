@@ -68,6 +68,7 @@ import com.gowthamg.automaton.ui.common.ProblemFinder
 import com.gowthamg.automaton.ui.common.ProblemText
 import com.gowthamg.automaton.ui.common.ScriptSheet
 import com.gowthamg.automaton.ui.common.SecondaryText
+import com.gowthamg.automaton.ui.common.SwitchRow
 import com.gowthamg.automaton.ui.common.SectionTitle
 import com.gowthamg.automaton.ui.condition.ConditionsEditor
 import com.gowthamg.automaton.ui.trigger.TriggerEditor
@@ -273,6 +274,7 @@ fun EditAutomationScreen(
                         draft = draft,
                         sharingWifiName = sharing,
                         showProblems = form.showProblems,
+                        putBack = form.putBack && form.showsPutBack,
                         missingAccess = missingAccess,
                         onAllow = onAllow,
                         onRemove = { form.triggers.remove(draft) },
@@ -332,6 +334,15 @@ fun EditAutomationScreen(
                     )
                 } else {
                     CodeField(form.script, onCodeChange = { form.script = it })
+                }
+            }
+            // Also for a plugin's routine, which has no actions here
+            if (form.showsPutBack) {
+                Column {
+                    SwitchRow("Put it back when it ends", form.putBack) { form.putBack = it }
+                    SecondaryText(
+                        "Sound, volume, Do Not Disturb, brightness, screen timeout and torch return to how they were."
+                    )
                 }
             }
         }

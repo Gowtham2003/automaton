@@ -30,14 +30,14 @@ internal fun timeOfDay(hour: Int, minute: Int): String = timeOfDay(
 internal fun timeOfDay(epochMs: Long): String =
     DateFormat.getTimeFormat(LocalContext.current).format(epochMs)
 
-/** Shows a time, and lets the user pick another. */
+/** Shows a time, or [unset] instead of it, and lets the user pick another. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TimeButton(hour: Int, minute: Int, onChange: (hour: Int, minute: Int) -> Unit) {
+internal fun TimeButton(hour: Int, minute: Int, unset: String? = null, onChange: (hour: Int, minute: Int) -> Unit) {
     var showPicker by remember { mutableStateOf(false) }
 
     OutlinedButton(onClick = { showPicker = true }) {
-        Text(timeOfDay(hour, minute), style = MaterialTheme.typography.titleMedium)
+        Text(unset ?: timeOfDay(hour, minute), style = MaterialTheme.typography.titleMedium)
     }
     if (showPicker) {
         val state = rememberTimePickerState(hour, minute)
