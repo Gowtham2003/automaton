@@ -21,3 +21,4 @@ docs/superpowers
 docs/research
 .kotlin
 tools/web-apis/node_modules/
+tools/linker/node_modules/

@@ -66,3 +66,5 @@ Automaton is free software: you can redistribute it and/or modify it under the t
 The font Bricolage Grotesque has its own licence, the [SIL Open Font License](app/src/main/assets/licenses/BricolageGrotesque-OFL.txt).
 
 Scripts get `URL`, `URLSearchParams`, `atob` and `btoa` from [core-js](https://github.com/zloirock/core-js), under the [MIT License](app/src/main/assets/licenses/core-js-MIT.txt).
+
+Plugins made of several files are joined with [Acorn](https://github.com/acornjs/acorn), under the [MIT License](app/src/main/assets/licenses/acorn-MIT.txt).

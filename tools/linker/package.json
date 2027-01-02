@@ -1,0 +1,9 @@
+{
+  "name": "linker",
+  "private": true,
+  "description": "Makes app/src/main/assets/linker.js",
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "acorn": "8.19.2"
+  }
+}
