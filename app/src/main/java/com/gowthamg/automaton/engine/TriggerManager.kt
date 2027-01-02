@@ -339,7 +339,7 @@ class TriggerManager(
     /** Does [actions] straight away, with sample values from the trigger. */
     fun tryActions(actions: List<Action>, onDone: (List<JsBridge.OutputLine>) -> Unit) {
         val data = JSONObject()
-            .put("appName", "App").put("title", "Title").put("text", "Text").put("url", "https://example.com")
+            .put("sender", "Sender").put("appName", "App").put("title", "Title").put("text", "Text").put("url", "https://example.com")
             .put("location", "Location")
         val contextJson = JSONObject()
             .put("trigger", triggerInput(Trigger.Manual.scriptType, EVENT_MANUAL, System.currentTimeMillis(), null, data))

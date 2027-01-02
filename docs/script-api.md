@@ -77,6 +77,7 @@ Every trigger has `type`, `label` (in words, such as "Battery below 20%") and `t
 | `screen` | `state`: `"on"`, `"off"` or `"unlocked"` |
 | `nfc` | `name` (the one you gave the tag) |
 | `notification` | `appName`, `packageName`, `title`, `text` |
+| `sms` | `sender`, `text` |
 | `dailyTime` | `hour`, `minute`, `scheduledTime` |
 | `interval` | `intervalMinutes`, `scheduledTime` |
 | `sun` | `sunEvent`: `"sunrise"` or `"sunset"`, `offsetMinutes`, `sunTime`, `scheduledTime` |

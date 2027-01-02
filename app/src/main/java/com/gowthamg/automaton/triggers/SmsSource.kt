@@ -28,8 +28,8 @@ internal class SmsSource(private val host: TriggerHost) : TriggerSource {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-            // A long message arrives in parts, all in one broadcast
-            val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty()
+            // A long message arrives in parts, all in one broadcast. Android leaves null for one it can't read.
+            val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty().filterNotNull()
             val message = joinParts(parts.map { it.displayOriginatingAddress to it.displayMessageBody }) ?: return
             val matches = { trigger: Trigger -> trigger is Trigger.TextMessage && trigger.isFor(message) }
             host.automations.runsFor(matches).forEach { (automation, trigger) ->

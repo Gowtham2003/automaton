@@ -219,16 +219,19 @@ private const val FULL_NUMBER_DIGITS = 7
 
 /**
  * Whether [sender] is the one typed as [from]. A number is compared by its digits, without the zero some put in
- * front, so that a country code or spaces don't matter. Anything else only has to be part of the sender's name.
+ * front, so that spaces and a country code on either side don't matter. A short code has to be the same. Anything
+ * else only has to be part of the sender's name.
  */
 private fun isSender(from: String, sender: String): Boolean {
     if (!TYPED_NUMBER.matches(from)) return sender.contains(from, ignoreCase = true)
-    val wanted = from.filter { it.isDigit() }.trimStart('0')
+    val typed = from.filter { it.isDigit() }
     val digits = sender.filter { it.isDigit() }
+    val wanted = typed.trimStart('0')
+    val sent = digits.trimStart('0')
     return when {
         wanted.isEmpty() -> false
-        wanted.length < FULL_NUMBER_DIGITS -> digits == wanted
-        else -> digits.endsWith(wanted)
+        wanted.length < FULL_NUMBER_DIGITS || sent.length < FULL_NUMBER_DIGITS -> digits == typed
+        else -> sent.endsWith(wanted) || wanted.endsWith(sent)
     }
 }
 

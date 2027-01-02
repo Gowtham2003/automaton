@@ -428,6 +428,18 @@ class TriggerDecisionsTest {
     }
 
     @Test
+    fun `a country code may be on either side`() {
+        val typed = Trigger.TextMessage(from = "+91 98765 43210")
+        listOf("+919876543210", "9876543210", "09876543210").forEach {
+            assertTrue(it, typed.isFor(TextReceived(it, "hi")))
+        }
+        assertFalse(typed.isFor(TextReceived("57575", "hi")))
+        assertFalse(typed.isFor(TextReceived("9876500000", "hi")))
+        assertTrue(Trigger.TextMessage(from = "01234").isFor(TextReceived("01234", "hi")))
+        assertFalse(Trigger.TextMessage(from = "01234").isFor(TextReceived("901234", "hi")))
+    }
+
+    @Test
     fun `parts of a long text are joined`() {
         assertEquals(TextReceived("123", "Hello world"), joinParts(listOf("123" to "Hello ", "123" to "world")))
         assertEquals(TextReceived("", ""), joinParts(listOf(null to null)))
