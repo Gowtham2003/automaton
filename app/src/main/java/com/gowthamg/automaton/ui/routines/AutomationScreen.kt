@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,14 +44,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.Tiles
+import com.gowthamg.automaton.model.contains
 import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.Permission
 import com.gowthamg.automaton.model.PermissionSummary
 import com.gowthamg.automaton.model.RunRecord
 import com.gowthamg.automaton.model.RunStats
@@ -64,7 +68,6 @@ import com.gowthamg.automaton.ui.action.steps
 import com.gowthamg.automaton.ui.activity.NOTABLE_DELAY_MS
 import com.gowthamg.automaton.ui.activity.RunRow
 import com.gowthamg.automaton.ui.activity.timeAgo
-import com.gowthamg.automaton.ui.trigger.AutomationHeader
 import com.gowthamg.automaton.ui.common.ScriptSection
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.SectionTitle
@@ -72,6 +75,7 @@ import com.gowthamg.automaton.ui.common.Steps
 import com.gowthamg.automaton.ui.condition.steps
 import com.gowthamg.automaton.ui.plugin.PermissionRow
 import com.gowthamg.automaton.ui.plugin.PluginSource
+import com.gowthamg.automaton.ui.trigger.AutomationHeader
 import com.gowthamg.automaton.ui.trigger.steps
 
 private const val EARLIER_RUNS = 2
@@ -89,6 +93,7 @@ fun AutomationScreen(
     onAddTile: () -> Unit,
     onRemoveTile: () -> Unit,
     onToggle: () -> Unit,
+    onOpensWithoutTap: (Boolean) -> Unit,
     onRunNow: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
@@ -275,9 +280,30 @@ fun AutomationScreen(
             }
 
             // The user's own routines aren't restricted, so there is nothing to tell
-            automation.permissions?.let { PermissionSection(it.summarize(automation.settings, automation.settingValues)) }
+            automation.permissions?.let {
+                PermissionSection(it.summarize(automation.settings, automation.settingValues))
+                if (Permission.OPEN in it) OpensWithoutTapRow(automation.opensWithoutTap, onOpensWithoutTap)
+            }
             ScriptSection(automation.script)
         }
+    }
+}
+
+@Composable
+private fun OpensWithoutTapRow(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Open apps and links without a tap", style = MaterialTheme.typography.bodyLarge)
+            SecondaryText("When off, you get a notification to tap unless you started the run yourself")
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

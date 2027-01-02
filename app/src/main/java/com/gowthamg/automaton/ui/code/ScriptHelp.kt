@@ -186,7 +186,7 @@ internal val FUNCTIONS = listOf(
     ),
     HelpEntry("atm.alarm.ring(title, {text})", "Rings the phone's alarm sound, even in silent mode, until you tap Stop in its notification or 5 minutes pass. If Automaton can't show notifications, it stops after 20 seconds. Up to 3 a run, with each text cut to 5,000 characters."),
     HelpEntry("atm.widget.set(text), atm.widget.clear()", "Shows a short text on this routine's widgets instead of its last run, until the script changes or clears it."),
-    HelpEntry("atm.apps.openUrl(url)", "Opens a link in the browser or the app it belongs to. Android often blocks this in the background; Automaton then shows a notification to tap. atm.apps.openUrl() and atm.apps.open() work 3 times a run between them, and an address can be up to 100,000 characters."),
+    HelpEntry("atm.apps.openUrl(url)", "Opens a link in the browser or the app it belongs to. In the background, Android only allows this if Automaton may display over other apps; without that it shows a notification to tap. atm.apps.openUrl() and atm.apps.open() work 3 times a run between them, and an address can be up to 100,000 characters."),
     HelpEntry("atm.apps.open(name)", "Opens an app by the name under its icon, or by its package name. Works in the background like atm.apps.openUrl()."),
     HelpEntry("atm.routine.run(name)", "Starts another routine, by its name or ID, and doesn't wait for it. It has to be on, and its conditions are checked. Routines can run each other 3 deep and can't loop. Up to 10 a run. Not for plugins."),
     HelpEntry("atm.clipboard.copy(text)", "Copies text of up to 100,000 characters, ready to paste in any app."),

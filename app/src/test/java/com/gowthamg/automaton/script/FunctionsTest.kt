@@ -147,6 +147,7 @@ class FunctionsTest {
         fun names(access: Access) = functionsNeeding(access).toList()
         assertEquals(listOf("sound.setMode", "sound.setDoNotDisturb"), names(Access.DO_NOT_DISTURB))
         assertEquals(listOf("display.setBrightness", "display.setTimeout"), names(Access.SYSTEM_SETTINGS))
+        assertEquals(listOf("apps.openUrl", "apps.open"), names(Access.DISPLAY_OVER_APPS))
         assertEquals(listOf("media.nowPlaying"), names(Access.READ_NOTIFICATIONS))
         assertEquals(listOf("network.wifiName"), names(Access.WIFI_NAMES))
     }
@@ -158,6 +159,8 @@ class FunctionsTest {
                 "sound.setDoNotDisturb" to Access.DO_NOT_DISTURB,
                 "display.setBrightness" to Access.SYSTEM_SETTINGS,
                 "display.setTimeout" to Access.SYSTEM_SETTINGS,
+                "apps.openUrl" to Access.DISPLAY_OVER_APPS,
+                "apps.open" to Access.DISPLAY_OVER_APPS,
                 "media.nowPlaying" to Access.READ_NOTIFICATIONS,
                 "network.wifiName" to Access.WIFI_NAMES,
                 "calendar.events" to Access.CALENDAR,

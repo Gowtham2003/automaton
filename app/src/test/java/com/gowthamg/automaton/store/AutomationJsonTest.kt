@@ -24,7 +24,11 @@ class AutomationJsonTest {
                 name = "imported", triggers = TRIGGER_TYPES, script = "",
                 permissions = Permissions(setOf("example.com", "*.example.org"), granted = setOf(Permission.NOTIFY))
             ),
-            Automation(name = "none", triggers = TRIGGER_TYPES, script = "", permissions = Permissions())
+            Automation(name = "none", triggers = TRIGGER_TYPES, script = "", permissions = Permissions()),
+            Automation(
+                name = "opens", triggers = TRIGGER_TYPES, script = "",
+                permissions = Permissions(granted = setOf(Permission.OPEN)), opensWithoutTap = true
+            )
         )
         assertEquals(automations, AutomationJson.decode(AutomationJson.encode(automations)))
     }

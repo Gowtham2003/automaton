@@ -209,6 +209,7 @@ fun AutomatonApp(
                             },
                             onRemoveTile = { triggerManager.removeTile(automation) },
                             onToggle = { toggle(automation) },
+                            onOpensWithoutTap = { triggerManager.update(automation.copy(opensWithoutTap = it)) },
                             onRunNow = { triggerManager.runNow(automation) },
                             onEdit = { navigator.open(EditAutomationRoute(route.id)) },
                             onDuplicate = {

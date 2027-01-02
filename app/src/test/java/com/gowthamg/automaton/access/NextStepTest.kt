@@ -42,6 +42,11 @@ class NextStepTest {
     }
 
     @Test
+    fun `opening apps from the background is allowed on a page in Settings`() {
+        assertEquals(AccessStep.Open(SettingsPage.DISPLAY_OVER_APPS), next(Access.DISPLAY_OVER_APPS, sdk = 29))
+    }
+
+    @Test
     fun `changing the calendar asks to read it too`() {
         assertEquals(
             AccessStep.Ask(

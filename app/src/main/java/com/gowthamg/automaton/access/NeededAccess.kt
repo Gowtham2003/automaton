@@ -13,7 +13,8 @@ import com.gowthamg.automaton.script.suggestPermissions
 /** The order to ask in: what more routines depend on comes first. */
 internal val ACCESS_ORDER = listOf(
     Access.BACKGROUND, Access.WIFI_NAMES, Access.BLUETOOTH, Access.CALENDAR, Access.CALENDAR_EDIT,
-    Access.READ_NOTIFICATIONS, Access.DO_NOT_DISTURB, Access.SYSTEM_SETTINGS, Access.EXACT_ALARMS,
+    Access.READ_NOTIFICATIONS, Access.DO_NOT_DISTURB, Access.SYSTEM_SETTINGS, Access.DISPLAY_OVER_APPS,
+    Access.EXACT_ALARMS,
     Access.NOTIFICATIONS
 )
 
@@ -24,7 +25,13 @@ fun List<Automation>.neededAccess(missing: Set<Access>): Access? {
 }
 
 /** Because of what starts or limits it, or what its script calls. */
-private fun Automation.needs(access: Access): Boolean = mayCall(script, permissions, access) || when (access) {
+private fun Automation.needs(access: Access): Boolean {
+    // Until the user lets a plugin open things without a tap, it only offers them in a notification
+    if (access == Access.DISPLAY_OVER_APPS && permissions != null && !opensWithoutTap) return false
+    return mayCall(script, permissions, access) || usedBy(access)
+}
+
+private fun Automation.usedBy(access: Access): Boolean = when (access) {
     Access.BACKGROUND -> runsOnItsOwn
     Access.WIFI_NAMES -> usesWifiNames
     Access.BLUETOOTH -> triggers.any { it is Trigger.Bluetooth }
@@ -32,7 +39,7 @@ private fun Automation.needs(access: Access): Boolean = mayCall(script, permissi
     Access.READ_NOTIFICATIONS -> readsNotifications
     Access.EXACT_ALARMS -> isTimed
     Access.NOTIFICATIONS -> (permissions ?: suggestPermissions(script)).usesNotifications
-    Access.CALENDAR_EDIT, Access.DO_NOT_DISTURB, Access.SYSTEM_SETTINGS -> false
+    Access.CALENDAR_EDIT, Access.DO_NOT_DISTURB, Access.SYSTEM_SETTINGS, Access.DISPLAY_OVER_APPS -> false
 }
 
 /** The access that [script] needs for what it calls. With [permissions], only what it is allowed to call. */
@@ -66,6 +73,7 @@ private val Access.scriptPermission
         Access.READ_NOTIFICATIONS -> Permission.NOW_PLAYING
         Access.DO_NOT_DISTURB -> Permission.SOUND
         Access.SYSTEM_SETTINGS -> Permission.DISPLAY
+        Access.DISPLAY_OVER_APPS -> Permission.OPEN
         Access.BACKGROUND, Access.BLUETOOTH, Access.EXACT_ALARMS, Access.NOTIFICATIONS -> null
     }
 

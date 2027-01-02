@@ -138,6 +138,7 @@ class MainActivity : ComponentActivity() {
             add(Access.DO_NOT_DISTURB)
         }
         if (!Settings.System.canWrite(this@MainActivity)) add(Access.SYSTEM_SETTINGS)
+        if (!Settings.canDrawOverlays(this@MainActivity)) add(Access.DISPLAY_OVER_APPS)
     }
 
     private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -176,6 +177,11 @@ class MainActivity : ComponentActivity() {
             SettingsPage.SYSTEM_SETTINGS -> startFirst(
                 Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, ownPackage),
                 Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
+            )
+            // Android 11+ ignores the package and shows the list of apps
+            SettingsPage.DISPLAY_OVER_APPS -> startFirst(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, ownPackage),
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
             )
             // Only asked for where Android has it
             SettingsPage.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

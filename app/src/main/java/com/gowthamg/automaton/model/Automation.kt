@@ -255,7 +255,9 @@ data class Automation(
     /** Checked when a trigger fires, but not when the user starts it. */
     val conditions: Condition.Group = NO_CONDITIONS,
     /** What [script] was made from, or null if it was written as code. Set both together, with [toScript]. */
-    val actions: List<Action>? = null
+    val actions: List<Action>? = null,
+    /** Lets a restricted script open apps and links in the background, see [opensOnlyByTap]. */
+    val opensWithoutTap: Boolean = false
 ) {
     /** Whether it can be chosen for text shared to Automaton. */
     val takesShares get() = enabled && Trigger.Share in triggers

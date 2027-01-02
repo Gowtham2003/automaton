@@ -285,6 +285,7 @@ private fun Attention.reason(): String = when (this) {
         Access.READ_NOTIFICATIONS -> "Needs notification access"
         Access.DO_NOT_DISTURB -> "Needs Do Not Disturb access"
         Access.SYSTEM_SETTINGS -> "Needs permission to modify system settings"
+        Access.DISPLAY_OVER_APPS -> "Needs permission to display over other apps"
         Access.EXACT_ALARMS -> "May run late until you allow exact alarms"
         Access.NOTIFICATIONS -> "Can't show notifications until you allow them"
         Access.BACKGROUND -> "Needs to run in the background"

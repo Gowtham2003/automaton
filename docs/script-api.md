@@ -175,7 +175,7 @@ While Do Not Disturb is on, `sound.getMode()` returns `"silent"`. Setting `"norm
 | Function | Does | Permission |
 |---|---|---|
 | `apps.open(name)` | Opens an app by the name under its icon, or its package name | `open` |
-| `apps.openUrl(url)` | Opens a link. In the background, Android may only allow a notification to tap | `open` |
+| `apps.openUrl(url)` | Opens a link. In the background this needs "Display over other apps"; without it there is a notification to tap | `open` |
 | `media.play()`, `media.pause()`, `media.next()`, `media.previous()` | Controls the app that played last | `sound` |
 | `media.nowPlaying()` | `{ app, title, artist, playing }`, or `null`. Needs notification access | `nowPlaying` |
 | `routine.run(name)` | Starts another routine by name or ID, without waiting. It has to be on | not for plugins |

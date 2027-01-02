@@ -23,5 +23,8 @@ enum class Access {
     DO_NOT_DISTURB,
 
     /** "Modify system settings": the screen's brightness and timeout. */
-    SYSTEM_SETTINGS
+    SYSTEM_SETTINGS,
+
+    /** "Display over other apps": lets a script open apps and links while Automaton is in the background. */
+    DISPLAY_OVER_APPS
 }

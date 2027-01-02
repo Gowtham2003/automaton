@@ -15,7 +15,7 @@ sealed interface AccessStep {
 }
 
 enum class SettingsPage {
-    APP, APP_NOTIFICATIONS, LOCATION, BATTERY, NOTIFICATION_ACCESS, DO_NOT_DISTURB, SYSTEM_SETTINGS, EXACT_ALARMS
+    APP, APP_NOTIFICATIONS, LOCATION, BATTERY, NOTIFICATION_ACCESS, DO_NOT_DISTURB, SYSTEM_SETTINGS, DISPLAY_OVER_APPS, EXACT_ALARMS
 }
 
 /**
@@ -65,6 +65,7 @@ fun nextStep(
         Access.READ_NOTIFICATIONS -> AccessStep.Open(SettingsPage.NOTIFICATION_ACCESS)
         Access.DO_NOT_DISTURB -> AccessStep.Open(SettingsPage.DO_NOT_DISTURB)
         Access.SYSTEM_SETTINGS -> AccessStep.Open(SettingsPage.SYSTEM_SETTINGS)
+        Access.DISPLAY_OVER_APPS -> AccessStep.Open(SettingsPage.DISPLAY_OVER_APPS)
         Access.EXACT_ALARMS ->
             if (sdk < Build.VERSION_CODES.S) null else AccessStep.Open(SettingsPage.EXACT_ALARMS)
     }

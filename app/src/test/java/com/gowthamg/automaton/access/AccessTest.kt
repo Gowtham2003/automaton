@@ -51,6 +51,17 @@ class AccessTest {
         }
     }
 
+    @Test fun aPluginNeedsToDisplayOverAppsOnlyOnceItMayOpenWithoutATap() {
+        val missing = setOf(Access.DISPLAY_OVER_APPS)
+        val own = network.copy(script = "atm.apps.open('Clock')")
+        val plugin = own.copy(permissions = Permissions(granted = setOf(Permission.OPEN)))
+        assertEquals(Access.DISPLAY_OVER_APPS, listOf(own).neededAccess(missing))
+        assertNull(listOf(plugin).neededAccess(missing))
+        assertEquals(Access.DISPLAY_OVER_APPS, listOf(plugin.copy(opensWithoutTap = true)).neededAccess(missing))
+        // The switch gives no permission of its own
+        assertNull(listOf(own.copy(permissions = Permissions(), opensWithoutTap = true)).neededAccess(missing))
+    }
+
     @Test fun locationIsOnlyNeededToRecogniseANamedNetwork() {
         val missing = setOf(Access.WIFI_NAMES)
         val home = network.copy(triggers = listOf(Trigger.Wifi("Home", connected = true)))

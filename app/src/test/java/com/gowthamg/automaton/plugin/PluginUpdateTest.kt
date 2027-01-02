@@ -51,6 +51,14 @@ class PluginUpdateTest {
         )
     }
 
+    @Test fun anUpdateKeepsOpeningWithoutATapOnlyIfItCouldAlreadyOpen() {
+        val opens = Permissions(setOf("a.com"), granted = setOf(Permission.NOTIFY, Permission.OPEN))
+        val before = installed.copy(permissions = opens, opensWithoutTap = true)
+        assertTrue(before.updatedTo(newer(opens)).opensWithoutTap)
+        // Left over from a version that could open: asking again starts with it off
+        assertFalse(installed.copy(opensWithoutTap = true).updatedTo(newer(opens)).opensWithoutTap)
+    }
+
     @Test fun newPermissionsTurnItOff() {
         assertFalse(installed.updatedTo(newer(Permissions(setOf("a.com", "b.com"), granted = setOf(Permission.NOTIFY)))).enabled)
         assertFalse(installed.updatedTo(newer(Permissions(setOf("a.com"), granted = setOf(Permission.NOTIFY, Permission.DEVICE_INFO)))).enabled)

@@ -136,6 +136,7 @@ object AutomationJson {
         .putOpt("plugin", plugin?.toJson())
         .putOpt("exportedAs", exportedAs?.toJson())
         .putOpt("tileSlot", tileSlot)
+        .put("opensWithoutTap", opensWithoutTap)
 
     private fun PluginInfo.toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -219,6 +220,7 @@ object AutomationJson {
             plugin = if (has("plugin")) getJSONObject("plugin").toPluginInfo() else null,
             exportedAs = optJSONObject("exportedAs")?.toPluginInfo(),
             tileSlot = optInt("tileSlot").takeIf { it in TILE_SLOTS },
+            opensWithoutTap = optBoolean("opensWithoutTap"),
             // As for permissions: without its conditions it would run when it shouldn't
             conditions = if (has("conditions")) ConditionJson.decode(getJSONObject("conditions")) else NO_CONDITIONS
         )

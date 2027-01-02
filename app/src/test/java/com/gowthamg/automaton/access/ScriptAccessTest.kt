@@ -20,6 +20,8 @@ class ScriptAccessTest {
         assertEquals(listOf(Access.DO_NOT_DISTURB), needs(Action.DoNotDisturb(true)))
         assertEquals(listOf(Access.SYSTEM_SETTINGS), needs(Action.SetBrightness(null)))
         assertEquals(listOf(Access.SYSTEM_SETTINGS), needs(Action.SetScreenTimeout(30)))
+        assertEquals(listOf(Access.DISPLAY_OVER_APPS), needs(Action.OpenApp("com.example")))
+        assertEquals(listOf(Access.DISPLAY_OVER_APPS), needs(Action.OpenLink("https://example.com")))
         assertEquals(emptyList<Access>(), needs(Action.Vibrate))
     }
 

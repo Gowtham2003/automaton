@@ -14,6 +14,13 @@ internal val SCREEN_EVENTS = ScreenState.entries.map { Trigger.Screen(it).displa
 /** Runs that follow something the user just did with the phone, so they should see the result. */
 internal val SEEN_EVENTS = USER_EVENTS + Trigger.Nfc("", "").displayName
 
+/**
+ * Whether apps and links a run opens must wait for a tap on a notification. "Display over other apps" is
+ * allowed for all of Automaton, so a restricted script also needs the user's yes for its own routine.
+ */
+internal fun opensOnlyByTap(restricted: Boolean, opensWithoutTap: Boolean, event: String?, inForeground: Boolean) =
+    restricted && !opensWithoutTap && event !in SEEN_EVENTS && !inForeground
+
 /** What kind of thing started a run, as far as its event tells. [OTHER] events read well as they are. */
 internal enum class EventKind { USER, SHARE, PHONE_START, NFC, NOTIFICATION, CALENDAR, ROUTINE, REPEAT, DAILY, OTHER }
 

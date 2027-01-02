@@ -21,6 +21,7 @@ import com.gowthamg.automaton.model.SEEN_EVENTS
 import com.gowthamg.automaton.model.SettingType
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.effectiveSettings
+import com.gowthamg.automaton.model.opensOnlyByTap
 import com.gowthamg.automaton.model.scriptType
 import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.model.triggerInput
@@ -88,7 +89,8 @@ internal class ScriptRunner(
             automation.id,
             automation.permissions?.resolve(values),
             automation.actions,
-            chain
+            chain,
+            automation.opensWithoutTap
         )
     }
 
@@ -102,7 +104,8 @@ internal class ScriptRunner(
         storageOwner: String = StorageStore.EDITOR,
         permissions: Permissions? = null,
         actions: List<Action>? = null,
-        chain: List<String> = emptyList()
+        chain: List<String> = emptyList(),
+        opensWithoutTap: Boolean = false
     ): List<JsBridge.OutputLine> {
         val ctx = contextJson ?: JSONObject()
             .put(
@@ -117,7 +120,8 @@ internal class ScriptRunner(
         return try {
             val (sandbox, isolate) = openIsolate()
             isolate.use {
-                val byUser = ctx.optJSONObject("trigger")?.optString("label") in SEEN_EVENTS
+                val event = ctx.optJSONObject("trigger")?.optString("label")
+                val byUser = event in SEEN_EVENTS
                 val endsAt = SystemClock.elapsedRealtime() + TIMEOUT_MS
                 val messages = RunMessages(
                     host, storageOwner, byUser,
@@ -127,7 +131,8 @@ internal class ScriptRunner(
                 // The Playground has no widget
                 val isPlayground = storageOwner == StorageStore.EDITOR
                 val phone = AndroidPhone(
-                    context, messages, sound, screen, opener,
+                    context, messages, sound, screen,
+                    opener.forRun { opensOnlyByTap(permissions != null, opensWithoutTap, event, host.isAppForeground) },
                     onWidgetText = if (isPlayground) null else { text -> onWidgetText(storageOwner, text) },
                     onRunRoutine = { wanted -> onRunRoutine(wanted, chain) },
                     logRoutine = if (isPlayground) PLAYGROUND else storageOwner

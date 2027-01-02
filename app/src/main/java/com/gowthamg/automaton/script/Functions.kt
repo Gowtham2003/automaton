@@ -136,8 +136,8 @@ private val COMMANDS: List<Command<*>> = listOf(
     command("display.setBrightness", DISPLAY, { value("percent") }, Access.SYSTEM_SETTINGS) { phone.setBrightness(it) },
     command("display.setTimeout", DISPLAY, { value("seconds") }, Access.SYSTEM_SETTINGS) { phone.setScreenTimeout(it) },
     command("clipboard.copy", Gate.Needs(Permission.CLIPBOARD), { textUpTo("text", MAX_WHOLE) }) { phone.copyText(it) },
-    command("apps.openUrl", OPEN, { textUpTo("url", MAX_WHOLE) }, limit = OPENS) { phone.openUrl(it, scope) },
-    command("apps.open", OPEN, { text("name") }, limit = OPENS) { phone.openApp(it, scope) },
+    command("apps.openUrl", OPEN, { textUpTo("url", MAX_WHOLE) }, Access.DISPLAY_OVER_APPS, OPENS) { phone.openUrl(it, scope) },
+    command("apps.open", OPEN, { text("name") }, Access.DISPLAY_OVER_APPS, OPENS) { phone.openApp(it, scope) },
     // No permission allows this: the other routine may not be restricted
     command("routine.run", Gate.OwnScriptsOnly, { text("routine") }, limit = ROUTINE_RUNS) { phone.runRoutine(it) }
 ) + MediaCommand.entries.map { media ->

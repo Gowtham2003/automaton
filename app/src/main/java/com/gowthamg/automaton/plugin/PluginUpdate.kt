@@ -1,7 +1,9 @@
 package com.gowthamg.automaton.plugin
 
+import com.gowthamg.automaton.model.contains
 import com.gowthamg.automaton.model.missingSetup
 import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.Permission
 import com.gowthamg.automaton.model.Permissions
 import com.gowthamg.automaton.model.effectiveSettings
 
@@ -26,6 +28,8 @@ private fun Automation.withPackage(newer: AutomatonPackage): Automation {
     return copy(
         script = newer.script,
         permissions = newer.permissions,
+        // It is not carried over to an ability the plugin didn't have
+        opensWithoutTap = opensWithoutTap && Permission.OPEN in (permissions ?: Permissions()),
         settings = newer.settings,
         // A key that changed type must not keep its value: an encrypted secret could end up as text
         settingValues = settingValues.filterKeys { key ->

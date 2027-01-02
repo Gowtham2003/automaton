@@ -17,6 +17,8 @@ internal fun Access.hint(): String = when (this) {
         "the list that opens."
     Access.SYSTEM_SETTINGS -> "To change the screen's brightness or timeout, Automaton needs permission to " +
         "modify system settings."
+    Access.DISPLAY_OVER_APPS -> "To open apps and links while you aren't using Automaton, it needs to be " +
+        "allowed to display over other apps. It draws nothing over them."
     Access.EXACT_ALARMS -> "Routines set for a time may run late until you allow exact alarms."
     Access.NOTIFICATIONS -> "Your routines can't show notifications until you allow them."
 }
