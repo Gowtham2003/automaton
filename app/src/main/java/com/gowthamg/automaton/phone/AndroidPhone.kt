@@ -4,8 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.hardware.camera2.CameraAccessException
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
@@ -49,12 +47,8 @@ class AndroidPhone(
 
     /** Android turns it off again if Automaton stops running. */
     override fun torch(on: Boolean) {
-        val cameras = context.getSystemService(CameraManager::class.java)
         try {
-            val withFlash = cameras.cameraIdList.firstOrNull {
-                cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            }
-            cameras.setTorchMode(checkNotNull(withFlash) { "This phone has no torch" }, on)
+            context.setTorch(on)
         } catch (_: CameraAccessException) {
             error("The torch can't be used while the camera is in use")
         }
