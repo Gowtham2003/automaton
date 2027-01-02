@@ -301,7 +301,10 @@ private fun OpensWithoutTapRow(checked: Boolean, onChange: (Boolean) -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text("Open apps and links without a tap", style = MaterialTheme.typography.bodyLarge)
-            SecondaryText("When off, you get a notification to tap unless you started the run yourself")
+            SecondaryText(
+                "When off, you get a notification to tap unless you started the run yourself. " +
+                    "Links to websites it can't connect to always need one."
+            )
         }
         Switch(checked = checked, onCheckedChange = null)
     }

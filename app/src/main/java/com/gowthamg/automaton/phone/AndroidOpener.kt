@@ -21,29 +21,44 @@ class AndroidOpener(private val context: Context) {
 
     private val openMutex = Mutex()
 
-    /** What one run opens with. While [onlyByTap] says so, it is only offered in a notification. */
-    fun forRun(onlyByTap: () -> Boolean): OpenPhone = object : OpenPhone {
-        override fun openUrl(url: String, scope: CoroutineScope) = openUrl(url, scope, onlyByTap)
-        override fun openApp(app: String, scope: CoroutineScope) = openApp(app, scope, onlyByTap)
+    /**
+     * What one run opens with.
+     * @param onlyByTap whether a link, or an app if null, may only be offered in a notification
+     * @param record takes what was opened or offered while Automaton wasn't on screen, for the run's output
+     */
+    class Run(
+        val onlyByTap: (link: String?) -> Boolean,
+        val isAppForeground: () -> Boolean,
+        val record: (String) -> Unit
+    )
+
+    fun forRun(run: Run): OpenPhone = object : OpenPhone {
+        override fun openUrl(url: String, scope: CoroutineScope) = openUrl(url, scope, run)
+        override fun openApp(app: String, scope: CoroutineScope) = openApp(app, scope, run)
     }
 
     /** Opens it the way a browser opens a link, so only what apps offer to websites. */
-    private fun openUrl(url: String, scope: CoroutineScope, onlyByTap: () -> Boolean) {
+    private fun openUrl(url: String, scope: CoroutineScope, run: Run) {
         val scheme = linkScheme(url)
         val uri = Uri.parse(url.trim()).normalizeScheme()
-        val name = if (scheme == "http" || scheme == "https") uri.host ?: url else url
-        open(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE), name, scope, onlyByTap)
+        val isWeb = scheme == "http" || scheme == "https"
+        val name = if (isWeb) uri.host ?: url else url
+        // Another app's kind of link may hold something private, which the run history shouldn't keep
+        val recorded = if (isWeb) name else "a $scheme: link"
+        val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        open(view, name, recorded, url, scope, run)
     }
 
     /** [app] is a package name, or the name shown under the app's icon. */
-    private fun openApp(app: String, scope: CoroutineScope, onlyByTap: () -> Boolean) {
+    private fun openApp(app: String, scope: CoroutineScope, run: Run) {
         val packages = context.packageManager
         val intent = packages.getLaunchIntentForPackage(app) ?: packages
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .firstOrNull { it.loadLabel(packages).toString().equals(app.trim(), ignoreCase = true) }
             ?.let { packages.getLaunchIntentForPackage(it.activityInfo.packageName) }
         requireNotNull(intent) { "There is no app called \"$app\"" }
-        open(intent, intent.component?.packageName?.let { context.appLabel(it) } ?: app, scope, onlyByTap)
+        val name = intent.component?.packageName?.let { context.appLabel(it) } ?: app
+        open(intent, name, name, null, scope, run)
     }
 
     /**
@@ -51,11 +66,19 @@ class AndroidOpener(private val context: Context) {
      * did something or if they let Automaton display over other apps. [OpenActivity] tells whether it was allowed; if not, show a notification to tap.
      * Cancelling [scope] gives up on it.
      */
-    private fun open(target: Intent, name: String, scope: CoroutineScope, onlyByTap: () -> Boolean) {
+    private fun open(
+        target: Intent, name: String, recorded: String, link: String?, scope: CoroutineScope, run: Run
+    ) {
         target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         scope.launch {
             openMutex.withLock {
-                if (onlyByTap()) return@withLock offerToOpen(target, name)
+                // Asked before anything opens and takes the screen
+                val wasAway = !run.isAppForeground()
+                fun offer() {
+                    offerToOpen(target, name)
+                    if (wasAway) run.record("Asked you to open $recorded")
+                }
+                if (run.onlyByTap(link)) return@withLock offer()
                 val request = OpenActivity.Request(target)
                 OpenActivity.request = request
                 val wasAllowed = try {
@@ -68,7 +91,7 @@ class AndroidOpener(private val context: Context) {
                     // If it starts later after all, it must not open the target
                     OpenActivity.request = null
                 }
-                if (!wasAllowed) offerToOpen(target, name)
+                if (!wasAllowed) offer() else if (wasAway) run.record("Opened $recorded")
             }
         }
     }

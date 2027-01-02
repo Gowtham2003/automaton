@@ -50,6 +50,8 @@ enum class Permission(
 
 operator fun Permissions.contains(permission: Permission): Boolean = permission in granted
 
+private val PLAIN_HOST = Regex("[A-Za-z0-9._-]+")
+
 /**
  * What an imported script may use; see docs/automation-format.md. Scripts written in the app
  * have no [Permissions] (null) and aren't restricted.
@@ -115,6 +117,17 @@ data class Permissions(
             add(PermissionSummary(it.text + if (canSend) it.ifItCanSend else "", it.isWarning))
         }
     }
+
+    /**
+     * Whether [link] is a web address at a host [requireHost] accepts. A browser may read unusual characters
+     * differently from java.net.URL, so a host with any is refused.
+     */
+    fun allowsLink(link: String): Boolean = runCatching {
+        val url = URL(link.trim())
+        require(url.protocol == "http" || url.protocol == "https")
+        require(url.host.matches(PLAIN_HOST))
+        requireHost(url)
+    }.isSuccess
 
     fun requireHost(url: URL, function: String = "http.request()") {
         // The HTTP client parses the URL again and may read these differently from java.net.URL,

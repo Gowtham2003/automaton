@@ -16,10 +16,15 @@ internal val SEEN_EVENTS = USER_EVENTS + Trigger.Nfc("", "").displayName
 
 /**
  * Whether apps and links a run opens must wait for a tap on a notification. "Display over other apps" is
- * allowed for all of Automaton, so a restricted script also needs the user's yes for its own routine.
+ * allowed for all of Automaton, so a restricted script also needs the user's yes for its own routine, and even
+ * then only links to the websites it may connect to: a link can carry data anywhere. [link] is null for an app.
  */
-internal fun opensOnlyByTap(restricted: Boolean, opensWithoutTap: Boolean, event: String?, inForeground: Boolean) =
-    restricted && !opensWithoutTap && event !in SEEN_EVENTS && !inForeground
+internal fun opensOnlyByTap(
+    permissions: Permissions?, opensWithoutTap: Boolean, link: String?, event: String?, inForeground: Boolean
+): Boolean {
+    if (permissions == null || event in SEEN_EVENTS || inForeground) return false
+    return !opensWithoutTap || link != null && !permissions.allowsLink(link)
+}
 
 /** What kind of thing started a run, as far as its event tells. [OTHER] events read well as they are. */
 internal enum class EventKind { USER, SHARE, PHONE_START, NFC, NOTIFICATION, CALENDAR, ROUTINE, REPEAT, DAILY, OTHER }

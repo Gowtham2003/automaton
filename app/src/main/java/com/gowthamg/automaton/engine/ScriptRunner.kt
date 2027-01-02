@@ -130,14 +130,23 @@ internal class ScriptRunner(
                 )
                 // The Playground has no widget
                 val isPlayground = storageOwner == StorageStore.EDITOR
+                // Made after the phone, which only calls it during the run
+                lateinit var bridge: JsBridge
+                val opening = AndroidOpener.Run(
+                    onlyByTap = { link ->
+                        opensOnlyByTap(permissions, opensWithoutTap, link, event, host.isAppForeground)
+                    },
+                    isAppForeground = { host.isAppForeground },
+                    record = { bridge.appendOutput(it) }
+                )
                 val phone = AndroidPhone(
                     context, messages, sound, screen,
-                    opener.forRun { opensOnlyByTap(permissions != null, opensWithoutTap, event, host.isAppForeground) },
+                    opener.forRun(opening),
                     onWidgetText = if (isPlayground) null else { text -> onWidgetText(storageOwner, text) },
                     onRunRoutine = { wanted -> onRunRoutine(wanted, chain) },
                     logRoutine = if (isPlayground) PLAYGROUND else storageOwner
                 )
-                val bridge = JsBridge(scope, phone, StorageStore(context, storageOwner), permissions)
+                bridge = JsBridge(scope, phone, StorageStore(context, storageOwner), permissions)
 
                 try {
                     if (!sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS)) {

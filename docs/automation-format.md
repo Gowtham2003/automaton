@@ -161,7 +161,7 @@ They are checked once, when a trigger fires; if they aren't met, nothing runs an
 | `deviceInfo` | `true` | `device.info()`, `sound.getVolume()`, `sound.getMode()`, `sound.getDoNotDisturb()`, `display.getBrightness()` and `display.getTimeout()` |
 | `wifiName` | `true` | `network.wifiName()`: the name of the connected Wi-Fi network. Always shown as a warning. The user also has to allow location access |
 | `sound` | `true` | `alarm.ring()`, `speech.say()`, `media.play()`, `media.pause()`, `media.next()`, `media.previous()`, `sound.setVolume()`, `sound.setMode()` and `sound.setDoNotDisturb()` |
-| `open` | `true` | `apps.openUrl()`, `apps.open()` and the `url` of `notify.show()`. Shown as a warning, because a link can send data to any website, whatever `network` says. In the background they are only offered in a notification to tap, unless you started the run or switched on "Open apps and links without a tap" on the routine |
+| `open` | `true` | `apps.openUrl()`, `apps.open()` and the `url` of `notify.show()`. Shown as a warning, because a link can send data to any website, whatever `network` says. In the background they are only offered in a notification to tap, unless you started the run or switched on "Open apps and links without a tap" on the routine. With the switch on, a link still needs a tap unless it is a web address at a host in `network` |
 | `clipboard` | `true` | `clipboard.copy()` |
 | `display` | `true` | `display.setBrightness()` and `display.setTimeout()`. The user also has to let Automaton modify system settings |
 | `wallpaper` | `true` | `display.setWallpaper()`. Every address it downloads the image from, redirects included, must also be in `network` |
