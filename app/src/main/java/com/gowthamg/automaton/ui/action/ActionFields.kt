@@ -44,6 +44,7 @@ import com.gowthamg.automaton.model.SoundMode
 import com.gowthamg.automaton.model.VolumeType
 import com.gowthamg.automaton.model.WAITS
 import com.gowthamg.automaton.model.WallpaperScreen
+import com.gowthamg.automaton.model.dndWarning
 import com.gowthamg.automaton.model.silentWarning
 import com.gowthamg.automaton.ui.code.CodeField
 import com.gowthamg.automaton.ui.code.ScriptHelpSheet
@@ -90,6 +91,7 @@ internal fun ActionFields(action: Action, placeholders: List<Placeholder>, onCha
         is Action.DoNotDisturb -> {
             OnOffChips(action.on) { onChange(Action.DoNotDisturb(it)) }
             Stays()
+            if (LocalPutsBack.current && action.on) dndWarning(Build.VERSION.SDK_INT)?.let { SecondaryText(it) }
         }
         is Action.SetVolume -> {
             Choice(VolumeType.entries, action.type, { it.label }) { onChange(action.copy(type = it)) }

@@ -1,5 +1,7 @@
 package com.gowthamg.automaton.engine
 
+import com.gowthamg.automaton.model.ScreenState
+import com.gowthamg.automaton.store.HeldStore
 import android.Manifest
 import android.content.Context
 import android.os.ParcelFileDescriptor
@@ -167,6 +169,47 @@ class TriggerManagerTest {
         delay(8_000)
         assertEquals(60_000, timeout())
         assertTrue(manager.runLogs.first().output.startsWith("Put back: screen timeout"))
+    }
+
+    // A screen trigger skips a start while the routine runs, which leaves the End before it out of date
+    @Test
+    fun anEndIsIgnoredOnceItsTriggerHasFiredAgain() = onMain {
+        shell("appops set ${instrumentation.targetContext.packageName} WRITE_SETTINGS allow")
+        shell("settings put system screen_off_timeout 60000")
+        shell("input keyevent KEYCODE_WAKEUP")
+        val actions = listOf<Action>(Action.SetScreenTimeout(15), Action.Wait(20))
+        manager.add(
+            Automation(
+                name = "Screen off", triggers = listOf(Trigger.Screen(ScreenState.OFF)),
+                script = actions.toScript(), actions = actions, putBack = true
+            )
+        )
+        delay(2_000)
+        shell("input keyevent KEYCODE_SLEEP")
+        delay(6_000)
+        shell("input keyevent KEYCODE_WAKEUP")
+        delay(4_000)
+        shell("input keyevent KEYCODE_SLEEP")
+        delay(20_000)
+        val after = timeout()
+        shell("input keyevent KEYCODE_WAKEUP")
+        assertEquals(15_000, after)
+    }
+
+    @Test
+    fun whatIsHeldForATriggerTheRoutineNoLongerHasIsPutBack() = onMain {
+        val automation = addPutBackRoutine()
+        shell("dumpsys battery set ac 1")
+        delay(8_000)
+        assertEquals(15_000, timeout())
+        manager.close()
+        // As if an update had changed how the trigger is saved
+        val store = HeldStore(instrumentation.targetContext)
+        val held = store.held
+        store.held = held.copy(starts = mapOf(automation.id to mapOf("old form" to 1L)))
+        manager = TriggerManager(instrumentation.targetContext, scope)
+        delay(6_000)
+        assertEquals(60_000, timeout())
     }
 
     @Test

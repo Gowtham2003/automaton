@@ -77,8 +77,6 @@ fun AutomatonApp(
     val context = LocalContext.current
     val officialPlugins by produceState(emptyList<AutomatonPackage>()) { value = OfficialPlugins.load(context) }
 
-    /** The automation that was just saved, if Automaton should offer to undo it. */
-    var undoForId by rememberSaveable { mutableStateOf<String?>(null) }
     // The routines that need setup first, until it has been explained once
     val waiting = if (isSetupDone) emptyList() else triggerManager.automations.awaitingSetup(missingAccess)
     LaunchedEffect(waiting.isNotEmpty(), navigator.currentRoute) {
@@ -234,9 +232,6 @@ fun AutomatonApp(
                             syntaxProblem = triggerManager::syntaxProblem,
                             onSave = { saved, secrets ->
                                 triggerManager.save(saved, secrets)
-                                // Not again after a small change, such as the name
-                                val isNew = saved.actions != automation?.actions || saved.triggers != automation?.triggers
-                                undoForId = saved.id.takeIf { isNew }
                                 if (route.fromPlayground) {
                                     navigator.openInTab(AutomationsRoute, AutomationRoute(saved.id))
                                 } else {

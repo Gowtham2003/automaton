@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.model
 
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,6 +49,16 @@ class PutBackTextTest {
         val shared = silentWarning(34)
         assertFalse(shared.offersDnd)
         assertEquals("${own.text} Vibrate doesn't.", shared.text)
+    }
+
+
+    @Test
+    fun `Do Not Disturb is warned about where it isn't Automaton's own`() {
+        assertEquals(
+            "Putting this back can also turn off a Sleep or Do Not Disturb schedule that is on at that moment. Vibrate doesn't.",
+            dndWarning(34)
+        )
+        assertNull(dndWarning(35))
     }
 
 }

@@ -134,6 +134,7 @@ class TriggerManager(
         end = ::endTriggers
     )
     private val sources = TriggerSources(triggerHost, find = ::find)
+    private val starts = Starts()
     private val firing = Firing(
         unmetCondition = ::unmetCondition,
         current = { id ->
@@ -419,6 +420,8 @@ class TriggerManager(
     // — Putting back —
 
     private fun endTriggers(matches: (Automation, Trigger) -> Boolean) {
+        // Now, as the next start may be right behind this
+        val stands = starts.watch()
         launchAwake(LOAD_WAKE_MS) {
             // An alarm may have just created the service
             loading.join()
@@ -427,7 +430,10 @@ class TriggerManager(
                     launchAwake(PUT_BACK_WAKE_MS) {
                         // After the run that made the change, which may still be going
                         firing.end(automation.id) {
-                            if (putBack.ended(automation.id, startKey(trigger))) finish(automation.id, automation.name)
+                            val key = startKey(trigger)
+                            if (stands(automation.id, key) && putBack.ended(automation.id, key)) {
+                                finish(automation.id, automation.name)
+                            }
                         }
                     }
                 }
@@ -442,6 +448,15 @@ class TriggerManager(
         // One that should have been put back when it was turned off or deleted
         before.starts.keys.filter { id -> automations.none { it.id == id && it.enabled && it.putBack } }
             .forEach { release(it, nameOf(it)) }
+        // A trigger saved differently by now, by an update or an edit that was cut short, would never end
+        automations.filter { it.enabled && it.putBack }.forEach { automation ->
+            val gone = before.starts[automation.id].orEmpty().keys - automation.triggers.map(::startKey).toSet()
+            if (gone.isNotEmpty()) launchAwake(PUT_BACK_WAKE_MS) {
+                firing.end(automation.id) {
+                    if (gone.map { putBack.ended(automation.id, it) }.any { it }) finish(automation.id, automation.name)
+                }
+            }
+        }
         val rebooted = before.boot != bootCount()
         // Wi-Fi and VPN take a while to come up after a restart
         val waits = rebooted && automations.any { automation ->
@@ -531,6 +546,8 @@ class TriggerManager(
         chain: List<String> = emptyList(), trigger: Trigger? = null
     ) {
         val triggeredAt = System.currentTimeMillis()
+        // Also when the start is then skipped: what the trigger began is still so
+        if (trigger != null) starts.fired(automation.id, startKey(trigger))
         val screen = if (isScreenOn()) "on" else "off"
         Logs.get()?.add(
             automation.id, "trigger", "\"${automation.name}\" ${safeEvent(event)}, screen $screen",

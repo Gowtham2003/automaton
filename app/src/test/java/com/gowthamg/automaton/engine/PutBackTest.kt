@@ -22,6 +22,9 @@ class PutBackTest {
         )
         val written = mutableListOf<PhoneSetting>()
         var ignoresWrites = false
+
+        /** As a system setting that the phone doesn't have. */
+        var unreadable: PhoneSetting? = null
         var dndOn = false
 
         /** How long Do Not Disturb takes to change, as before Android 14. */
@@ -37,7 +40,7 @@ class PutBackTest {
 
         // Silent and vibrate mute the ring stream, and giving it a volume unmutes it
         override fun read(setting: PhoneSetting) =
-            if (setting == VOLUME_RING && values[SOUND_MODE] != "normal") "0" else values[setting]
+            if (setting == unreadable) error("no such setting") else if (setting == VOLUME_RING && values[SOUND_MODE] != "normal") "0" else values[setting]
 
         override fun write(setting: PhoneSetting, value: String) {
             written += setting
@@ -205,6 +208,39 @@ class PutBackTest {
         write("a", BRIGHTNESS, "auto")
         assertEquals(null, putBack.endDue("a", listOf("time")))
         assertEquals("auto", phone.values[BRIGHTNESS])
+    }
+
+
+    @Test
+    fun `a setting that can't be read is still changed`() {
+        phone.unreadable = BRIGHTNESS
+        run(BRIGHTNESS, "auto")
+        assertEquals("auto", phone.values[BRIGHTNESS])
+        assertTrue(store.held.settings.isEmpty())
+    }
+
+    @Test
+    fun `only what a routine holds is read when it lets go`() {
+        run(SOUND_MODE, "vibrate")
+        phone.unreadable = BRIGHTNESS
+        assertEquals(listOf(SOUND_MODE), putBack.release("a").put)
+    }
+
+    @Test
+    fun `a held setting that can't be read any more stays held`() {
+        run(BRIGHTNESS, "auto")
+        phone.unreadable = BRIGHTNESS
+        assertEquals(listOf(BRIGHTNESS), putBack.release("a").failed)
+        assertEquals(listOf("a"), putBack.pending())
+    }
+
+    @Test
+    fun `changing it back by hand is not reported`() {
+        run(BRIGHTNESS, "auto")
+        phone.values[BRIGHTNESS] = "manual:100"
+        val report = putBack.release("a")
+        assertEquals(emptyList<PhoneSetting>(), report.put + report.leftAlone + report.failed)
+        assertTrue(store.held.settings.isEmpty())
     }
 
 }

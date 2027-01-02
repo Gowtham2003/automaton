@@ -39,12 +39,20 @@ private fun Trigger.endText(time: (Int, Int) -> String): String? = when (this) {
 
 class SilentWarning(val text: String, val offersDnd: Boolean)
 
+/** From Android 15 Do Not Disturb turned on by an app is its own, and turning it off leaves schedules on. */
+private const val OWN_DND = 35
+
 /**
  * Said where a routine that puts things back sets the phone to silent. Silent is Do Not Disturb underneath, so
- * leaving it turns off schedules too. From Android 15 Do Not Disturb turned on by an app is its own, and safe.
+ * leaving it turns off schedules too.
  */
 fun silentWarning(sdk: Int): SilentWarning {
     val text = "Putting this back can also turn off a Sleep or Do Not Disturb schedule that started meanwhile."
-    return if (sdk >= 35) SilentWarning(text, offersDnd = true)
+    return if (sdk >= OWN_DND) SilentWarning(text, offersDnd = true)
     else SilentWarning("$text Vibrate doesn't.", offersDnd = false)
 }
+
+/** Said where such a routine turns Do Not Disturb on, or null if Automaton's own is safe to turn off. */
+fun dndWarning(sdk: Int): String? =
+    "Putting this back can also turn off a Sleep or Do Not Disturb schedule that is on at that moment. Vibrate doesn't."
+        .takeIf { sdk < OWN_DND }

@@ -38,7 +38,8 @@ internal class PutBack(
     fun recorder(routine: String) = ChangeRecorder { setting, write -> record(routine, setting, write) }
 
     private fun record(routine: String, setting: PhoneSetting, write: () -> Unit) {
-        val before = phone.read(setting)
+        // A setting the phone doesn't have can't be put back, which mustn't keep it from being changed
+        val before = runCatching { phone.read(setting) }.getOrElse { return write() }
         // A stream that silent or vibrate mutes reads 0, which isn't its volume
         val isMuted = before == "0" &&
             (setting == PhoneSetting.VOLUME_RING || setting == PhoneSetting.VOLUME_NOTIFICATION) &&
@@ -56,7 +57,8 @@ internal class PutBack(
             store.held = old
             throw e
         }
-        store.held = held.changed(routine, setting, settled(setting) { it != before } ?: "on")
+        val after = runCatching { settled(setting) { it != before } ?: "on" }.getOrNull()
+        store.held = held.changed(routine, setting, after)
     }
 
     /** Android 13 and older change Do Not Disturb a moment after being asked to, so it is waited for. */
@@ -96,7 +98,13 @@ internal class PutBack(
         val failed = mutableListOf<PhoneSetting>()
         // In order, and read one at a time, as putting one back can change the next
         for (setting in order(routine)) {
-            val current = phone.read(setting)
+            if (held.settings[setting]?.holders?.any { it.routine == routine } != true) continue
+            val read = runCatching { phone.read(setting) }
+            if (read.isFailure) {
+                failed += setting
+                continue
+            }
+            val current = read.getOrNull()
             val release = held.release(routine, setting, current, phone.isDndOn())
             val outcome = release.outcome
             if (outcome is Outcome.Write && outcome.value != current) {
@@ -121,7 +129,8 @@ internal class PutBack(
      * first if the sound mode is going back to one of those, and after it otherwise.
      */
     private fun order(routine: String): List<PhoneSetting> {
-        val mode = held.release(routine, PhoneSetting.SOUND_MODE, phone.read(PhoneSetting.SOUND_MODE), false).outcome
+        val current = runCatching { phone.read(PhoneSetting.SOUND_MODE) }.getOrNull()
+        val mode = held.release(routine, PhoneSetting.SOUND_MODE, current, false).outcome
         if (mode !is Outcome.Write || mode.value == "normal") return PhoneSetting.entries
         val muted = listOf(PhoneSetting.VOLUME_RING, PhoneSetting.VOLUME_NOTIFICATION)
         val order = PhoneSetting.entries - muted.toSet()

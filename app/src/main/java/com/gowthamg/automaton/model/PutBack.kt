@@ -89,6 +89,10 @@ data class Held(
         val dropped = copy(settings = settings - setting)
         fun kept() = copy(settings = settings + (setting to record.copy(holders = others)))
         if (record.holders.last() != holder) return Release(kept(), Outcome.Unchanged)
+        // Already what it would be put back to, so there is nothing to do or to report
+        if (current == (others.lastOrNull()?.set ?: record.original)) {
+            return Release(if (others.isEmpty()) dropped else kept(), Outcome.Unchanged)
+        }
 
         val changedByOthers = current != null && holder.set != null && current != holder.set
         // Changing the ringer mode would turn off a Do Not Disturb that isn't the routine's
