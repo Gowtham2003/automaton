@@ -39,7 +39,7 @@ enum class Permission(
         isWarning = true, ifItCanSend = ", and send them to the places above"
     ),
     /** The sender and text of the message that started the script. */
-    SMS("readSms", "Read the texts that start it", isWarning = true, ifItCanSend = ", and send them to the places above"),
+    SMS("readSms", "Read the texts that start it, including one-time codes", isWarning = true, ifItCanSend = ", and send them to the places above"),
     /** Calendar conditions, and the title, place and times of the event that started the script. */
     CALENDAR(
         "readCalendar", "Read your calendar events",
