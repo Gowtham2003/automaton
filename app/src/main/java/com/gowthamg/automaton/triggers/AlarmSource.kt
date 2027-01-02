@@ -4,9 +4,9 @@ import android.os.PowerManager
 import com.gowthamg.automaton.log.Logs
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Trigger
-import com.gowthamg.automaton.model.dueTrigger
 import com.gowthamg.automaton.model.lastOccurrence
 import com.gowthamg.automaton.model.overdueTrigger
+import com.gowthamg.automaton.model.startDue
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,13 +21,22 @@ internal class AlarmSource(
     private val alarms = Alarms(host.context)
 
     /** Sets every alarm again, and first runs what is overdue. */
-    override fun sync() {
-        host.automations.forEach { automation ->
-            val overdue = alarms.timeSet(automation.id)?.takeIf { automation.enabled }
-                ?.let { overdueTrigger(automation.triggers, it, System.currentTimeMillis()) }
-            // First, so that the overdue alarm is ignored if it arrives after all
-            alarms.schedule(automation)
-            if (overdue != null) fireTimed(automation, overdue)
+    override fun sync() = host.automations.forEach(::sync)
+
+    fun sync(automation: Automation) {
+        endDue(automation)
+        val overdue = alarms.timeSet(automation.id)?.takeIf { automation.enabled }
+            ?.let { overdueTrigger(automation.triggers, it, System.currentTimeMillis()) }
+        // First, so that the overdue alarm is ignored if it arrives after all
+        alarms.schedule(automation)
+        if (overdue != null) fireTimed(automation, overdue)
+    }
+
+    /** Ends the time windows that are over, however late. */
+    private fun endDue(automation: Automation) {
+        val now = System.currentTimeMillis()
+        alarms.ends(automation).filter { it.second <= now }.forEach { (trigger) ->
+            host.end { a, t -> a.id == automation.id && t == trigger }
         }
     }
 
@@ -50,8 +59,10 @@ internal class AlarmSource(
                 id, "alarm",
                 "\"${automation.name}\" " + if (isEarly) "early, set again" else "due $time, screen $screen"
             )
+            endDue(automation)
             alarms.schedule(automation)
-            if (!isEarly) dueTrigger(automation.triggers, now)?.let { fireTimed(automation, it) }
+            // The alarm may have been for an end only
+            if (!isEarly) startDue(automation.triggers, due, now)?.let { fireTimed(automation, it) }
         }
     }
 

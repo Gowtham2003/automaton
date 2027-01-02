@@ -50,12 +50,12 @@ import com.gowthamg.automaton.phone.readOccurrences
 import com.gowthamg.automaton.plugin.Backup
 import com.gowthamg.automaton.plugin.restoredInto
 import com.gowthamg.automaton.script.JsBridge
-import com.gowthamg.automaton.store.AutomationJson
 import com.gowthamg.automaton.store.AutomationStore
 import com.gowthamg.automaton.store.HeldSaver
 import com.gowthamg.automaton.store.HeldStore
 import com.gowthamg.automaton.store.SecretBox
 import com.gowthamg.automaton.store.StorageStore
+import com.gowthamg.automaton.store.startKey
 import com.gowthamg.automaton.triggers.LOAD_WAKE_MS
 import com.gowthamg.automaton.triggers.TriggerHost
 import com.gowthamg.automaton.triggers.TriggerSources
@@ -416,12 +416,16 @@ class TriggerManager(
     // — Putting back —
 
     private fun endTriggers(matches: (Automation, Trigger) -> Boolean) {
-        automations.filter { it.enabled && it.putBack }.forEach { automation ->
-            automation.triggers.filter { matches(automation, it) }.forEach { trigger ->
-                launchAwake(PUT_BACK_WAKE_MS) {
-                    // After the run that made the change, which may still be going
-                    firing.end(automation.id) {
-                        if (putBack.ended(automation.id, startKey(trigger))) finish(automation.id, automation.name)
+        launchAwake(LOAD_WAKE_MS) {
+            // An alarm may have just created the service
+            loading.join()
+            automations.filter { it.enabled && it.putBack }.forEach { automation ->
+                automation.triggers.filter { matches(automation, it) }.forEach { trigger ->
+                    launchAwake(PUT_BACK_WAKE_MS) {
+                        // After the run that made the change, which may still be going
+                        firing.end(automation.id) {
+                            if (putBack.ended(automation.id, startKey(trigger))) finish(automation.id, automation.name)
+                        }
                     }
                 }
             }
@@ -435,9 +439,6 @@ class TriggerManager(
     }
 
     private fun nameOf(id: String) = automations.firstOrNull { it.id == id }?.name ?: "A deleted routine"
-
-    /** Identifies a trigger among those that started a routine. */
-    private fun startKey(trigger: Trigger) = AutomationJson.encodeTriggers(listOf(trigger))
 
     /** Puts back what the routine holds and records what happened. */
     private fun finish(id: String, name: String, isRetry: Boolean = false) {
@@ -529,7 +530,10 @@ class TriggerManager(
         loading.join()
         // Only a run that something will end notes what it changes
         val trigger = cause.trigger?.takeIf { automation.putBack && it.hasEnd && it in automation.triggers }
-        if (trigger != null) putBack.begin(automation.id, startKey(trigger))
+        if (trigger != null) {
+            putBack.begin(automation.id, startKey(trigger))
+            sources.watchEnds(automation)
+        }
         val lines = recorder.record(automation, event, cause.triggeredAt, cause.scheduledAt) {
             val contextJson = JSONObject()
                 .put("trigger", triggerInput(cause.type, event, cause.triggeredAt, cause.scheduledAt, cause.data))

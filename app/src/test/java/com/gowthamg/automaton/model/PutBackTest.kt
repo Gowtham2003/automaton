@@ -92,10 +92,15 @@ class PutBackTest {
     @Test
     fun `a routine holds until none of its triggers does`() {
         val held = vibrating.started("a", "wifi", 1).started("a", "bluetooth", 2).ended("a", "wifi")
-        assertEquals(setOf("bluetooth"), held.starts["a"])
+        assertEquals(setOf("bluetooth"), held.starts["a"]?.keys)
         assertFalse(held.isPending("a"))
-        assertEquals(1L, held.since["a"])
         assertTrue(held.ended("a", "bluetooth").isPending("a"))
+    }
+
+    @Test
+    fun `each start has its own time, which starting again moves`() {
+        val held = Held().started("a", "wifi", 1).started("a", "time", 2).started("a", "wifi", 3)
+        assertEquals(mapOf("wifi" to 3L, "time" to 2L), held.starts["a"])
     }
 
     @Test

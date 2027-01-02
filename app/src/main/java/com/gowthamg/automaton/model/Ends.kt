@@ -45,6 +45,14 @@ fun endAt(trigger: Trigger, since: Long, zone: TimeZone = TimeZone.getDefault())
     else -> null
 }
 
+/** When each time trigger among those that started a routine ends. [starts] is as in [Held]. */
+fun heldEnds(
+    triggers: List<Trigger>, starts: Map<String, Long>, key: (Trigger) -> String, zone: TimeZone = TimeZone.getDefault()
+): List<Pair<Trigger, Long>> = triggers.mapNotNull { trigger ->
+    val since = if (trigger is Trigger.DailyTime || trigger is Trigger.Sun) starts[key(trigger)] else null
+    since?.let { endAt(trigger, it, zone) }?.let { trigger to it }
+}
+
 /** The trigger that an alarm set for [dueAt] is to run, or null if the alarm was only for an end. */
 fun startDue(triggers: List<Trigger>, dueAt: Long, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Trigger? =
     dueTrigger(triggers.filter { (lastOccurrence(it, nowMs, zone) ?: 0) >= dueAt }, nowMs, zone)

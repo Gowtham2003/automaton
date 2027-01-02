@@ -8,7 +8,7 @@ import com.gowthamg.automaton.log.Logs
 import com.gowthamg.automaton.log.skipText
 import com.gowthamg.automaton.model.Skip
 import com.gowthamg.automaton.model.SkipReason
-import com.gowthamg.automaton.model.dueTrigger
+import com.gowthamg.automaton.model.startDue
 import com.gowthamg.automaton.store.AutomationStore
 import com.gowthamg.automaton.store.SkipStore
 import com.gowthamg.automaton.triggers.Alarms
@@ -42,9 +42,11 @@ class AlarmReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Main).launch {
             try {
                 AutomationStore(context).load().firstOrNull { it.id == id }?.let { automation ->
-                    Alarms(context).schedule(automation)
+                    val alarms = Alarms(context)
                     val now = System.currentTimeMillis()
-                    dueTrigger(automation.triggers, now)?.let {
+                    val due = alarms.timeSet(id) ?: now
+                    alarms.schedule(automation)
+                    startDue(automation.triggers, due, now)?.let {
                         SkipStore(context).set(id, Skip(now, it.displayName, SkipReason.NotStarted))
                         Logs.get()?.add(id, "skip", skipText(SkipReason.NotStarted))
                     }

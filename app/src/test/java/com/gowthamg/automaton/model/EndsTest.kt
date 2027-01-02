@@ -58,4 +58,12 @@ class EndsTest {
         assertNull(startDue(listOf(night), 7 * hour + day, 7 * hour + day, utc))
         assertEquals(night, startDue(listOf(night), 22 * hour, 22 * hour + 4 * 60_000L, utc))
     }
+
+    @Test
+    fun `only the triggers that started have an end, each from its own start`() {
+        val other = Trigger.DailyTime(9, 0, until = 10 * 60)
+        val ends = heldEnds(listOf(night, other), mapOf("night" to 22 * hour), { if (it == night) "night" else "other" }, utc)
+        assertEquals(listOf(night to day + 7 * hour), ends)
+    }
+
 }

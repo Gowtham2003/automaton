@@ -14,11 +14,15 @@ import com.gowthamg.automaton.model.after
 import com.gowthamg.automaton.model.at
 import com.gowthamg.automaton.model.calendarData
 import com.gowthamg.automaton.model.dueEvents
+import com.gowthamg.automaton.model.isOn
+import com.gowthamg.automaton.model.nextEnd
 import com.gowthamg.automaton.model.nextMoment
 import com.gowthamg.automaton.phone.canReadCalendar
 import com.gowthamg.automaton.phone.readOccurrences
 import com.gowthamg.automaton.phone.setCalendarAlarm
 import com.gowthamg.automaton.store.AutomationJson
+import com.gowthamg.automaton.store.HeldStore
+import com.gowthamg.automaton.store.startKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -69,7 +73,8 @@ internal class CalendarSource(private val host: TriggerHost) : TriggerSource {
         }
         observe()
         val now = System.currentTimeMillis()
-        val events = withContext(Dispatchers.IO) { context.readOccurrences(now - DAY_MS, now + AHEAD_MS).orEmpty() }
+        val found = withContext(Dispatchers.IO) { context.readOccurrences(now - DAY_MS, now + AHEAD_MS) }
+        val events = found.orEmpty()
         // Read again, since they may have changed meanwhile
         val routines = active()
         routines.forEach { automation ->
@@ -98,7 +103,19 @@ internal class CalendarSource(private val host: TriggerHost) : TriggerSource {
                 host.fire(automation, trigger, data, found.moment)
             }
         }
-        val next = nextMoment(routines.flatMap { it.calendarTriggers }, events, now)
+        val starts = HeldStore(context).held.starts
+        val held = routines.flatMap { automation ->
+            val keys = starts[automation.id].orEmpty().keys
+            automation.calendarTriggers.filter { startKey(it) in keys }.map { automation to it }
+        }
+        // A calendar that couldn't be read ends nothing
+        if (found != null) held.filterNot { (_, trigger) -> trigger.isOn(events, now) }.forEach { (automation, over) ->
+            host.end { a, t -> a.id == automation.id && t == over }
+        }
+        val next = listOfNotNull(
+            nextMoment(routines.flatMap { it.calendarTriggers }, events, now),
+            held.mapNotNull { (_, trigger) -> nextEnd(trigger, events, now) }.minOrNull()
+        ).minOrNull()
         context.setCalendarAlarm(if (routines.isEmpty()) null else minOf(next ?: Long.MAX_VALUE, now + DAY_MS))
     }
 

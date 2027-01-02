@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.core.content.edit
 import com.gowthamg.automaton.model.Held
 import com.gowthamg.automaton.model.HeldJson
+import com.gowthamg.automaton.model.Trigger
+
+/** Identifies a trigger among those that started a routine. */
+fun startKey(trigger: Trigger) = AutomationJson.encodeTriggers(listOf(trigger))
 
 /** Where what routines hold is kept. */
 interface HeldSaver {

@@ -5,6 +5,8 @@ import com.gowthamg.automaton.plugin.AutomatonPackage
 import com.gowthamg.automaton.plugin.InvalidPackageException
 import com.gowthamg.automaton.store.AutomationJson
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,4 +58,27 @@ class CalendarTriggerTest {
     @Test fun packageWithTheConditionNeedsThePermission() {
         assertThrows(InvalidPackageException::class.java) { AutomatonPackage.write(conditional, info, Permissions()) }
     }
+
+    private val meetings = Trigger.CalendarEvent(atStart = true, offset = 10)
+    private val minute = 60_000L
+    private val first = Occurrence(1, begin = 100 * minute, end = 160 * minute)
+    private val second = Occurrence(2, begin = 150 * minute, end = 200 * minute)
+
+    @Test
+    fun `a calendar start is on until no matching event is`() {
+        assertFalse(meetings.isOn(listOf(first), 89 * minute))
+        assertTrue(meetings.isOn(listOf(first), 90 * minute))
+        assertTrue(meetings.isOn(listOf(first, second), 170 * minute))
+        assertFalse(meetings.isOn(listOf(first, second), 200 * minute))
+        // It was deleted
+        assertFalse(meetings.isOn(emptyList(), 120 * minute))
+    }
+
+    @Test
+    fun `the next calendar end is the earliest one ahead`() {
+        assertEquals(160 * minute, nextEnd(meetings, listOf(second, first), 100 * minute))
+        assertEquals(200 * minute, nextEnd(meetings, listOf(second, first), 160 * minute))
+        assertNull(nextEnd(meetings, listOf(first), 160 * minute))
+    }
+
 }

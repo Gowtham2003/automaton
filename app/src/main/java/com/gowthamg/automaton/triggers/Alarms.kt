@@ -11,8 +11,11 @@ import com.gowthamg.automaton.AutomationService
 import com.gowthamg.automaton.MainActivity
 import com.gowthamg.automaton.log.Logs
 import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.heldEnds
 import com.gowthamg.automaton.model.isNextAlarmExact
 import com.gowthamg.automaton.model.nextAlarm
+import com.gowthamg.automaton.store.HeldStore
+import com.gowthamg.automaton.store.startKey
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,7 +35,9 @@ class Alarms(private val context: Context) {
     /** Each automation has at most one alarm, set for the earliest of its daily and repeat triggers. */
     fun schedule(automation: Automation) {
         val now = System.currentTimeMillis()
-        val at = nextAlarm(automation.triggers, now)
+        // Ends that are due are ended by AlarmSource, and an alarm for one would only fire again and again
+        val end = ends(automation).map { it.second }.filter { it > now }.minOrNull()
+        val at = listOfNotNull(nextAlarm(automation.triggers, now), end).minOrNull()
         if (!automation.enabled || at == null) {
             cancel(automation)
             return
@@ -49,7 +54,7 @@ class Alarms(private val context: Context) {
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-        } else if (isNextAlarmExact(automation.triggers, now)) {
+        } else if (at != end && isNextAlarmExact(automation.triggers, now)) {
             // Opened from where Android shows the next alarm
             val openApp = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
@@ -59,6 +64,10 @@ class Alarms(private val context: Context) {
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
+
+    /** When the time triggers that the routine holds settings for end. Read here, for [AlarmReceiver]. */
+    fun ends(automation: Automation) =
+        heldEnds(automation.triggers, HeldStore(context).held.starts[automation.id].orEmpty(), ::startKey)
 
     fun cancel(automation: Automation) {
         times.edit { remove(automation.id) }

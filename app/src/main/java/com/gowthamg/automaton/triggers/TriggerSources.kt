@@ -38,6 +38,12 @@ internal class TriggerSources(host: TriggerHost, find: suspend (id: String) -> A
 
     fun syncCalendar() = calendar.sync()
 
+    /** Call when a run of [automation] has started something that has to be ended by the clock or calendar. */
+    fun watchEnds(automation: Automation) {
+        alarms.sync(automation)
+        calendar.sync()
+    }
+
     fun fireAlarm(id: String) = alarms.fire(id)
 
     fun cancelAlarm(automation: Automation) {

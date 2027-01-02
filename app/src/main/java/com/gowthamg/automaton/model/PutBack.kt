@@ -38,18 +38,14 @@ sealed interface Outcome {
 data class Release(val held: Held, val outcome: Outcome)
 
 data class Held(
-    /** The triggers of each routine that haven't ended, by the routine's ID. */
-    val starts: Map<String, Set<String>> = emptyMap(),
+    /** The triggers of each routine that haven't ended and when each last fired, by the routine's ID. */
+    val starts: Map<String, Map<String, Long>> = emptyMap(),
     val settings: Map<PhoneSetting, SettingRecord> = emptyMap(),
-    /** When each routine with a start began. */
-    val since: Map<String, Long> = emptyMap(),
     /** The phone's start count when this was saved, to tell a restart. */
     val boot: Int = 0
 ) {
-    fun started(routine: String, trigger: String, now: Long) = copy(
-        starts = starts + (routine to starts[routine].orEmpty() + trigger),
-        since = if (routine in since) since else since + (routine to now)
-    )
+    fun started(routine: String, trigger: String, now: Long) =
+        copy(starts = starts + (routine to starts[routine].orEmpty() + (trigger to now)))
 
     fun ended(routine: String, trigger: String): Held {
         val left = starts[routine].orEmpty() - trigger
@@ -57,7 +53,7 @@ data class Held(
     }
 
     /** Drops the routine's starts. What it changed stays held until it is released. */
-    fun forget(routine: String) = copy(starts = starts - routine, since = since - routine)
+    fun forget(routine: String) = copy(starts = starts - routine)
 
     /** Whether the routine is over but still has something to put back. */
     fun isPending(routine: String) =
@@ -106,8 +102,7 @@ data class Held(
 object HeldJson {
 
     fun encode(held: Held): String = JSONObject()
-        .put("starts", JSONObject(held.starts.mapValues { JSONArray(it.value) }))
-        .put("since", JSONObject(held.since))
+        .put("starts", JSONObject(held.starts.mapValues { JSONObject(it.value) }))
         .put("boot", held.boot)
         .put("settings", JSONObject(held.settings.entries.associate { (setting, record) ->
             setting.name to JSONObject()
@@ -125,12 +120,11 @@ object HeldJson {
         return try {
             val saved = JSONObject(json)
             val starts = saved.getJSONObject("starts")
-            val since = saved.getJSONObject("since")
             val settings = saved.getJSONObject("settings")
             Held(
                 starts = starts.keys().asSequence().associateWith { id ->
-                    val array = starts.getJSONArray(id)
-                    List(array.length()) { array.getString(it) }.toSet()
+                    val triggers = starts.getJSONObject(id)
+                    triggers.keys().asSequence().associateWith { triggers.getLong(it) }
                 },
                 settings = settings.keys().asSequence().associate { name ->
                     val record = settings.getJSONObject(name)
@@ -144,7 +138,6 @@ object HeldJson {
                         record.getBoolean("dndWasOn")
                     )
                 },
-                since = since.keys().asSequence().associateWith { since.getLong(it) },
                 boot = saved.getInt("boot")
             )
         } catch (_: JSONException) {

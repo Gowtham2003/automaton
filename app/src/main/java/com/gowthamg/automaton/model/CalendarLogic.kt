@@ -118,6 +118,14 @@ fun dueEvents(
         .sortedBy { it.moment }
 }
 
+/** Whether what a start of this trigger began is still going on: a matching event, early start included. */
+fun Trigger.CalendarEvent.isOn(events: List<Occurrence>, now: Long): Boolean =
+    events.any { matches(it) && now >= it.begin - offset * 60_000L && now < it.end }
+
+/** When the next matching event ends, or null. */
+fun nextEnd(trigger: Trigger.CalendarEvent, events: List<Occurrence>, now: Long): Long? =
+    events.filter { trigger.matches(it) && it.end > now }.minOfOrNull { it.end }
+
 /** What a routine's calendar triggers have run: moments from [since] on that aren't in [handled] are still to run. */
 data class CalendarProgress(val since: Long, val handled: Set<String>)
 
