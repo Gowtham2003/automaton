@@ -33,6 +33,7 @@ internal class TriggerSources(private val host: TriggerHost, find: suspend (id: 
         ScreenSource(host),
         HeadphonesSource(host),
         BluetoothSource(host),
+        SmsSource(host),
         notifications
     )
 
