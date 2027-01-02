@@ -38,6 +38,11 @@ import java.util.zip.ZipOutputStream
 /** The message can be shown to the user. */
 class InvalidPackageException(message: String) : Exception(message)
 
+/** Runs `linkModules` of tools/linker: takes its request and gives its reply. */
+typealias Linker = suspend (request: String) -> String
+
+private val IMPORT_OR_EXPORT = Regex("""(?<![\w$.])(import|export)(?![\w$])""")
+
 /** An `.automaton` file that has been read and checked; see docs/automation-format.md. */
 class AutomatonPackage(
     val name: String,
@@ -52,8 +57,34 @@ class AutomatonPackage(
     val icon: ByteArray?,
     /** Unknown manifest fields and files, to show before installing. */
     val warnings: List<String>,
-    val putBack: Boolean = false
+    val putBack: Boolean = false,
+    /** The package's other scripts by path, until [linked] joins what [script] imports into it. */
+    val modules: Map<String, String> = emptyMap(),
+    /** The file [script] is from. */
+    private val main: String = "main.js"
 ) {
+    /**
+     * This package with the files its script imports joined into it, which it needs before it can be installed.
+     * Throws [InvalidPackageException].
+     */
+    suspend fun linked(linker: Linker): AutomatonPackage {
+        if (modules.isEmpty() && !IMPORT_OR_EXPORT.containsMatchIn(script)) return this
+        val files = JSONObject(modules).put(main, script)
+        val reply = linker(JSONObject().put("main", main).put("files", files).toString())
+        val (joined, used) = try {
+            val json = JSONObject(reply)
+            if (json.has("error")) throw InvalidPackageException(json.getString("error"))
+            val used = json.getJSONArray("used")
+            json.getString("script") to List(used.length()) { used.getString(it) }.toSet()
+        } catch (e: JSONException) {
+            throw InvalidPackageException("The plugin's files couldn't be joined")
+        }
+        return AutomatonPackage(
+            name, info, triggers, conditions, permissions, settings, joined, readme, licenseText, icon,
+            warnings - used.map { "Unused file: $it" }.toSet(), putBack
+        )
+    }
+
     /** Installed turned off, so the user can review and set it up first. */
     fun toAutomation(official: Boolean = false) = Automation(
         name = name,
@@ -80,6 +111,7 @@ class AutomatonPackage(
         private val ID = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+")
         private val CLOCK = Regex("([01][0-9]|2[0-3]):([0-5][0-9])")
         private val SCRIPT_NAME = Regex("[A-Za-z0-9._-]+\\.js")
+        private val MODULE_PATH = Regex("([A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\\.js")
         private val FIELDS = setOf(
             "format", "id", "name", "version", "triggers", "putBack", "conditions", "main", "summary", "description",
             "author", "license", "homepage", "permissions", "settings", "minApi"
@@ -240,7 +272,11 @@ class AutomatonPackage(
             require(SCRIPT_NAME.matches(main)) { "\"main\" must name a .js file at the top level" }
             val script = requireNotNull(files[main]) { "The script $main is missing" }
 
-            val knownFiles = setOf(MANIFEST, main, "README.md", "LICENSE", "icon.png")
+            // Kept by path for linked(); they count as unused until it finds them imported
+            val modules = files.keys
+                .filter { it != main && MODULE_PATH.matches(it) && it.split('/').none { part -> part == "." || part == ".." } }
+                .associateWith { files.getValue(it).decode(it) }
+            val knownFiles = setOf(MANIFEST, main, "README.md", "LICENSE", "icon.png") 
             return AutomatonPackage(
                 name = name,
                 info = PluginInfo(
@@ -261,7 +297,9 @@ class AutomatonPackage(
                 licenseText = files["LICENSE"]?.decode("LICENSE"),
                 icon = files["icon.png"],
                 warnings = json.keys().asSequence().filter { it !in FIELDS }.map { "Unknown manifest field: $it" }.toList() +
-                    files.keys.filter { it !in knownFiles }.map { "Unused file: $it" }
+                    files.keys.filter { it !in knownFiles }.map { "Unused file: $it" },
+                modules = modules,
+                main = main
             )
         }
 

@@ -11,6 +11,7 @@ import com.gowthamg.automaton.model.TRIGGER_TYPES
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.effectiveSettings
 import com.gowthamg.automaton.store.AutomationJson
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -345,4 +346,92 @@ class AutomatonPackageTest {
         assertEquals("07:00", AutomatonPackage.triggerJson(package_.triggers.first()).getString("until"))
     }
 
+
+    private fun severalFiles(main: String, vararg others: Pair<String, String>) = read(
+        zip(
+            "manifest.json" to manifest(), "main.js" to main.toByteArray(),
+            *others.map { (name, text) -> name to text.toByteArray() }.toTypedArray()
+        )
+    )
+
+    private fun reply(script: String, vararg used: String): Linker =
+        { JSONObject().put("script", script).put("used", JSONArray(used.toList())).toString() }
+
+    @Test
+    fun `a single file without imports is not linked`() = runBlocking {
+        val plugin = severalFiles("console.log('important')")
+        assertEquals("console.log('important')", plugin.linked { error("called") }.script)
+    }
+
+    @Test
+    fun `a single file with an export is linked`() = runBlocking {
+        assertEquals("x", severalFiles("export const a = 1").linked(reply("x")).script)
+    }
+
+    @Test
+    fun `helper files are sent to the linker`() = runBlocking {
+        var sent = JSONObject()
+        severalFiles("run()", "lib/a.js" to "export const a = 1").linked { request ->
+            sent = JSONObject(request)
+            reply("x")(request)
+        }
+        assertEquals("main.js", sent.getString("main"))
+        val files = sent.getJSONObject("files")
+        assertEquals("run()", files.getString("main.js"))
+        assertEquals("export const a = 1", files.getString("lib/a.js"))
+        assertEquals(2, files.length())
+    }
+
+    @Test
+    fun `the linked script replaces main`() = runBlocking {
+        val linked = severalFiles("import './a.js'", "a.js" to "").linked(reply("joined", "a.js"))
+        assertEquals("joined", linked.toAutomation().script)
+        assertTrue(linked.modules.isEmpty())
+        assertEquals(emptyList<String>(), linked.warnings)
+    }
+
+    @Test
+    fun `a linker error rejects the package`() {
+        val plugin = severalFiles("import './a.js'")
+        val error = assertThrows(InvalidPackageException::class.java) {
+            runBlocking { plugin.linked { """{"error": "main.js line 1: no"}""" } }
+        }
+        assertEquals("main.js line 1: no", error.message)
+    }
+
+    @Test
+    fun `a reply that makes no sense rejects the package`() {
+        val plugin = severalFiles("import './a.js'")
+        assertThrows(InvalidPackageException::class.java) { runBlocking { plugin.linked { "undefined" } } }
+    }
+
+    @Test
+    fun `unused files are warned about`() = runBlocking {
+        val linked = severalFiles("import './a.js'", "a.js" to "", "b.js" to "").linked(reply("x", "a.js"))
+        assertEquals(listOf("Unused file: b.js"), linked.warnings)
+    }
+
+    @Test
+    fun `paths with dot segments are not modules`() {
+        val plugin = severalFiles("run()", "../a.js" to "", "lib/./b.js" to "", "/c.js" to "")
+        assertTrue(plugin.modules.isEmpty())
+        assertEquals(3, plugin.warnings.size)
+    }
+
+    @Test
+    fun `the script the manifest names is main, whatever else is there`() = runBlocking {
+        val plugin = read(
+            zip(
+                "manifest.json" to manifest { put("main", "app.js") }, "app.js" to "import './main.js'".toByteArray(),
+                "main.js" to "export const a = 1".toByteArray()
+            )
+        )
+        var sent = JSONObject()
+        plugin.linked { request ->
+            sent = JSONObject(request)
+            reply("x", "main.js")(request)
+        }
+        assertEquals("app.js", sent.getString("main"))
+        assertEquals("export const a = 1", sent.getJSONObject("files").getString("main.js"))
+    }
 }

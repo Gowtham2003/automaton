@@ -33,6 +33,8 @@ class OfficialPluginsTest {
         val plugins = folders.map { read(it) }
         plugins.forEach { plugin ->
             assertEquals(plugin.name, emptyList<String>(), plugin.warnings)
+            // Only packages from outside the app are linked
+            assertTrue(plugin.name, plugin.modules.isEmpty())
             assertTrue(plugin.name, plugin.info.id.startsWith("com.gowthamg.automaton."))
             assertTrue(plugin.name, plugin.info.summary.isNotEmpty())
             assertTrue(plugin.name, plugin.info.description.isNotEmpty())
