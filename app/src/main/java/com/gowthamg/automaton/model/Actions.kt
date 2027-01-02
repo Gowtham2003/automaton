@@ -64,6 +64,7 @@ enum class Placeholder(val label: String, internal val code: String) {
     APP("App that sent it", "(atm.context.trigger.appName || '')"),
     TITLE("Title", "(atm.context.trigger.title || '')"),
     LOCATION("Where the event is", "(atm.context.trigger.location || '')"),
+    SENDER("Who sent the text", "(atm.context.trigger.sender || '')"),
     TEXT("Text", "(atm.context.trigger.text || '')"),
     LINK("Link", "(atm.context.trigger.url || '')");
 
@@ -77,7 +78,10 @@ enum class Placeholder(val label: String, internal val code: String) {
                 APP -> triggers.any { it is Trigger.AppNotification }
                 TITLE -> triggers.any { it is Trigger.AppNotification || it is Trigger.CalendarEvent }
                 LOCATION -> triggers.any { it is Trigger.CalendarEvent }
-                TEXT -> triggers.any { it is Trigger.AppNotification || it is Trigger.Share }
+                SENDER -> triggers.any { it is Trigger.TextMessage }
+                TEXT -> triggers.any {
+                    it is Trigger.AppNotification || it is Trigger.TextMessage || it is Trigger.Share
+                }
                 LINK -> Trigger.Share in triggers
             }
         }

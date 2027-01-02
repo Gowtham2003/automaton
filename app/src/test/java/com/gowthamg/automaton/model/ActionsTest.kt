@@ -128,6 +128,14 @@ class ActionsTest {
     }
 
     @Test
+    fun `a text offers who sent it and what it says`() {
+        assertEquals(
+            listOf(Placeholder.BATTERY, Placeholder.DATE, Placeholder.SENDER, Placeholder.TEXT),
+            Placeholder.offeredFor(listOf(Trigger.TextMessage(any = true)))
+        )
+    }
+
+    @Test
     fun `every action survives a round trip`() {
         val saved = listOf(automation(everything), automation(null))
         assertEquals(saved, AutomationJson.decode(AutomationJson.encode(saved)))
