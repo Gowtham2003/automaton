@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -56,6 +57,7 @@ import com.gowthamg.automaton.model.SettingType
 import com.gowthamg.automaton.model.problem
 import com.gowthamg.automaton.script.JsBridge
 import com.gowthamg.automaton.ui.action.ActionsEditor
+import com.gowthamg.automaton.ui.action.LocalPutsBack
 import com.gowthamg.automaton.ui.action.LocalRoutines
 import com.gowthamg.automaton.ui.action.OnTry
 import com.gowthamg.automaton.ui.action.suggestedName
@@ -327,11 +329,13 @@ fun EditAutomationScreen(
                     }
                 }
                 if (form.usesActions) {
-                    ActionsEditor(
-                        form.actionDrafts, chosenTriggers, form.showProblems, form.syntaxProblems, problemFinder,
-                        missingAccess,
-                        onAllow, onTry
-                    )
+                    CompositionLocalProvider(LocalPutsBack provides (form.putBack && form.showsPutBack)) {
+                        ActionsEditor(
+                            form.actionDrafts, chosenTriggers, form.showProblems, form.syntaxProblems, problemFinder,
+                            missingAccess,
+                            onAllow, onTry
+                        )
+                    }
                 } else {
                     CodeField(form.script, onCodeChange = { form.script = it })
                 }

@@ -54,6 +54,7 @@ import com.gowthamg.automaton.Tiles
 import com.gowthamg.automaton.model.contains
 import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.Held
 import com.gowthamg.automaton.model.Permission
 import com.gowthamg.automaton.model.PermissionSummary
 import com.gowthamg.automaton.model.RunRecord
@@ -86,6 +87,9 @@ fun AutomationScreen(
     automation: Automation,
     runs: List<RunRecord>,
     isRunning: Boolean,
+    /** What routines have changed and still have to put back. */
+    held: Held,
+    onPutBack: () -> Unit,
     skip: Skip?,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
@@ -221,7 +225,9 @@ fun AutomationScreen(
             }
             // Its description is the last step
 
-            RoutineStatus(automation, runs.firstOrNull(), skip, missingAccess, onAllow, onSetUp = onEdit)
+            RoutineStatus(
+                automation, runs.firstOrNull(), skip, missingAccess, onAllow, onEdit, held, onPutBack
+            )
 
             SectionTitle("What it does")
             Steps(

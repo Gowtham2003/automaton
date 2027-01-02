@@ -7,10 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Scripts can list upcoming calendar events with `atm.calendar.events()` and add events with `atm.calendar.add()`.
+- Routines can put back what they changed when their trigger ends: turn on **Put it back when it ends** to return sound, volume, Do Not Disturb, brightness, screen timeout and torch to how they were, for example when you leave a Wi-Fi network. Daily time and sunrise or sunset triggers can have an end time.
 
 ### Changed
 
 - Try and Save are at the bottom of the routine editor.
+- Saving a routine no longer offers to add a second one that undoes it. Use **Put it back when it ends** instead.
 
 ## [0.2.0] - 2026-12-31
 

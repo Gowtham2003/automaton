@@ -1,8 +1,10 @@
 package com.gowthamg.automaton.ui.routines
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -13,24 +15,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.access.neededAccess
 import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.model.Automation
+import com.gowthamg.automaton.model.Held
 import com.gowthamg.automaton.model.NO_CONDITIONS
 import com.gowthamg.automaton.model.RunRecord
 import com.gowthamg.automaton.model.Skip
 import com.gowthamg.automaton.model.SkipReason
+import com.gowthamg.automaton.model.canEnd
 import com.gowthamg.automaton.model.missingSetup
 import com.gowthamg.automaton.model.nextAlarm
+import com.gowthamg.automaton.model.putBackLine
 import com.gowthamg.automaton.model.skipToShow
+import com.gowthamg.automaton.store.startKey
 import com.gowthamg.automaton.ui.activity.timeAgo
 import com.gowthamg.automaton.ui.common.SecondaryText
 import com.gowthamg.automaton.ui.common.dayBounds
 import com.gowthamg.automaton.ui.common.hint
 import com.gowthamg.automaton.ui.common.timeOfDay
 import com.gowthamg.automaton.ui.condition.sentence
+import com.gowthamg.automaton.ui.trigger.sentence
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 
 /**
@@ -44,7 +53,9 @@ internal fun RoutineStatus(
     skip: Skip?,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
-    onSetUp: () -> Unit
+    onSetUp: () -> Unit,
+    held: Held,
+    onPutBack: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!automation.enabled) SecondaryText("Turned off") else nextLine(automation)?.let { SecondaryText(it) }
@@ -57,12 +68,38 @@ internal fun RoutineStatus(
             val error = latest.summaryLine.removePrefix("Error: ")
             Problem("Failed ${timeAgo(latest.triggeredAt)}" + if (error.isEmpty()) "" else ": $error")
         }
+        PutBackStatus(automation, held, onPutBack)
         skipToShow(skip, latest)?.let {
             Column {
                 Text("Skipped ${timeAgo(it.at)}", style = MaterialTheme.typography.titleSmall)
                 SecondaryText(it.reason.text())
             }
         }
+    }
+}
+
+/** What the routine holds and how it gets put back, and which of its runs don't put anything back. */
+@Composable
+private fun PutBackStatus(automation: Automation, held: Held, onPutBack: () -> Unit) {
+    val holds = held.settings.values.any { record -> record.holders.any { it.routine == automation.id } }
+    if (holds) {
+        val keys = held.starts[automation.id].orEmpty().keys
+        val isPending = held.isPending(automation.id)
+        val context = LocalContext.current
+        val line = putBackLine(automation.triggers.filter { startKey(it) in keys }, isPending) { hour, minute ->
+            val time = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute) }
+            DateFormat.getTimeFormat(context).format(time.time)
+        }
+        if (isPending) Problem(line, "Put back now", onPutBack)
+        else Column {
+            Text(line, style = MaterialTheme.typography.titleSmall)
+            TextButton(onClick = onPutBack, modifier = Modifier.offset(x = (-12).dp)) { Text("Put back now") }
+        }
+    }
+    val others = automation.triggers.filterNot { it.canEnd }
+    if (automation.putBack && others.isNotEmpty()) {
+        val sentences = others.sentence().replaceFirstChar { it.lowercase() }
+        SecondaryText("Runs started $sentences aren't put back.")
     }
 }
 

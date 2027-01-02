@@ -21,6 +21,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -75,11 +76,11 @@ internal fun ActionFields(action: Action, placeholders: List<Placeholder>, onCha
         }
         is Action.SetSound -> {
             Choice(SoundMode.entries, action.mode, { it.label }) { onChange(Action.SetSound(it)) }
-            SecondaryText(STAYS)
+            Stays()
         }
         is Action.DoNotDisturb -> {
             OnOffChips(action.on) { onChange(Action.DoNotDisturb(it)) }
-            SecondaryText(STAYS)
+            Stays()
         }
         is Action.SetVolume -> {
             Choice(VolumeType.entries, action.type, { it.label }) { onChange(action.copy(type = it)) }
@@ -98,11 +99,11 @@ internal fun ActionFields(action: Action, placeholders: List<Placeholder>, onCha
             Choice(BRIGHTNESS_LEVELS, action.percent, { if (it == null) "Automatic" else "$it%" }) {
                 onChange(Action.SetBrightness(it))
             }
-            SecondaryText(STAYS)
+            Stays()
         }
         is Action.SetScreenTimeout -> {
             Choice(SCREEN_TIMEOUTS, action.seconds, ::duration) { onChange(Action.SetScreenTimeout(it)) }
-            SecondaryText(STAYS)
+            Stays()
         }
         is Action.Vibrate -> {}
         is Action.ControlMedia -> {
@@ -179,7 +180,15 @@ internal fun ActionFields(action: Action, placeholders: List<Placeholder>, onCha
     }
 }
 
+/** Whether the routine being edited puts back what it changes, so that it doesn't stay. */
+internal val LocalPutsBack = compositionLocalOf { false }
+
 private const val STAYS = "It stays like this until something changes it, such as another routine."
+
+@Composable
+private fun Stays() {
+    if (!LocalPutsBack.current) SecondaryText(STAYS)
+}
 
 private const val OPENS_LATER = "If Android doesn't allow this in the background, Automaton shows a notification to tap."
 
