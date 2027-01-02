@@ -68,11 +68,11 @@ class LinkerTest {
     }
 
     @Test
-    fun aLargePluginLinksOrIsRefused() {
-        val big = "// ${"x".repeat(100)}\n".repeat(9_000) + "export const a = 'big';"
+    fun aLargePluginLinks() {
+        // Real code, which takes the parser far more memory than comments do
+        val big = (0 until 17_000).joinToString("\n") { "function f$it() { return [$it, { a: 'b' }]; }" } +
+            "\nexport const a = 'big';"
         val plugin = plugin("main.js" to "import {a} from './a.js';\nconsole.log(a);", "a.js" to big)
-        val result = runCatching { run(plugin) }
-        result.exceptionOrNull()?.let { assertTrue(it.toString(), it is InvalidPackageException) }
-        result.getOrNull()?.let { assertEquals(listOf("big"), it) }
+        assertEquals(listOf("big"), run(plugin))
     }
 }

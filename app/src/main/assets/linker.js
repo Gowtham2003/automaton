@@ -6412,7 +6412,6 @@
 // returns its exports, and main, which may await and return, comes last. docs/automation-format.md has the rules.
 
 const RESERVED = ['__modules', '__default'];
-const LOOKS_LIKE_MODULE = /^\s*(import|export)\b/m;
 
 class Refusal extends Error {}
 
@@ -6477,19 +6476,41 @@ function resolve(files, from, node) {
     return found;
 }
 
-function link$request(request, parse) {
+function link$request(request, acorn) {
     try {
-        return JSON.stringify(link(JSON.parse(request), parse));
+        return JSON.stringify(link(JSON.parse(request), acorn));
     } catch (e) {
         if (!(e instanceof Refusal)) throw e;
         return JSON.stringify({ error: e.message });
     }
 }
 
-function link({ main, files }, parse) {
+function link({ main, files }, { parse, tokenizer }) {
     const modules = [];  // Wrapped files, each after what it imports
     const exported = new Map();  // Path to the names it exports
     const chain = [];
+
+    /** Whether [source] is a plain script, such as one with sloppy-mode code, that was never meant as a module. */
+    function isScript(source) {
+        const options = { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true };
+        try {
+            parse(source, options);
+            return true;
+        } catch {
+            // It may just have a mistake: then only an import or export in its code, not in text, makes it a module
+            let before;
+            try {
+                for (const token of tokenizer(source, options)) {
+                    const word = token.type.keyword;
+                    if ((word === 'import' || word === 'export') && before !== '.') return false;
+                    before = token.type.label;
+                }
+            } catch {
+                // Nothing after what can't be read can tell
+            }
+            return true;
+        }
+    }
 
     function read(path) {
         const source = files[path].replace(/^\uFEFF/, '').replace(/^#!.*/, '');
@@ -6501,8 +6522,7 @@ function link({ main, files }, parse) {
             return { source, body: parse(source, options).body };
         } catch (e) {
             if (!e.loc) throw e;
-            // A script that was never meant as a module, such as one with sloppy-mode code
-            if (path === main && !LOOKS_LIKE_MODULE.test(source)) return null;
+            if (path === main && isScript(source)) return null;
             return refuse(path, { loc: { start: e.loc } }, e.message.replace(/ \(\d+:\d+\)$/, ''));
         }
     }
@@ -6626,10 +6646,12 @@ function link({ main, files }, parse) {
     if (code.unchanged) return { script: files[main], used };
     const start = modules.length ? `const __modules = {};\n${modules.join('')}` : '';
     const imports = code.imports ? `${code.imports}\n` : '';
-    return { script: start + imports + code.body, used };
+    // With files to keep apart, main gets a function of its own too, so that they don't see its names
+    const script = modules.length ? `${start}return await (async () => {\n${imports}${code.body}\n})();` : imports + code.body;
+    return { script, used };
 }
 
-globalThis.linkModules = (request) => link$request(request, acorn.parse);
+globalThis.linkModules = (request) => link$request(request, acorn);
 })();
 // The sandbox takes only text as the result
 '';

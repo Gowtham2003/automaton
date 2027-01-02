@@ -79,6 +79,10 @@ class AutomatonPackage(
         } catch (e: JSONException) {
             throw InvalidPackageException("The plugin's files couldn't be joined")
         }
+        // Joining can make far more text than was read, and the 1 MB limit holds for what is stored
+        if (joined.encodeToByteArray().size > MAX_BYTES) {
+            throw InvalidPackageException("The joined script is larger than 1 MB")
+        }
         return AutomatonPackage(
             name, info, triggers, conditions, permissions, settings, joined, readme, licenseText, icon,
             warnings - used.map { "Unused file: $it" }.toSet(), putBack
@@ -276,7 +280,7 @@ class AutomatonPackage(
             val modules = files.keys
                 .filter { it != main && MODULE_PATH.matches(it) && it.split('/').none { part -> part == "." || part == ".." } }
                 .associateWith { files.getValue(it).decode(it) }
-            val knownFiles = setOf(MANIFEST, main, "README.md", "LICENSE", "icon.png") 
+            val knownFiles = setOf(MANIFEST, main, "README.md", "LICENSE", "icon.png")
             return AutomatonPackage(
                 name = name,
                 info = PluginInfo(

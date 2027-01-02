@@ -16,7 +16,7 @@ await writeFile(new URL('linker.js', assets), `// Generated from tools/linker/li
 ${await read('node_modules/acorn/dist/acorn.js')}
 (() => {
 ${source}
-globalThis.linkModules = (request) => link$request(request, acorn.parse);
+globalThis.linkModules = (request) => link$request(request, acorn);
 })();
 // The sandbox takes only text as the result
 '';

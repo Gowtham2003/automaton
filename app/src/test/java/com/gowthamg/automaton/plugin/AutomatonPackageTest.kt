@@ -434,4 +434,13 @@ class AutomatonPackageTest {
         assertEquals("app.js", sent.getString("main"))
         assertEquals("export const a = 1", sent.getJSONObject("files").getString("main.js"))
     }
+
+    @Test
+    fun `a joined script over 1 MB is refused`() {
+        val plugin = severalFiles("import './a.js'", "a.js" to "")
+        val error = assertThrows(InvalidPackageException::class.java) {
+            runBlocking { plugin.linked(reply("x".repeat(AutomatonPackage.MAX_BYTES + 1), "a.js")) }
+        }
+        assertMentions("larger than 1 MB", error.message.orEmpty())
+    }
 }

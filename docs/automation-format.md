@@ -99,7 +99,7 @@ import { rainSoon } from './lib/weather.js';
 - Imported values are copied once a file has run, so importers don't see a variable it changes later.
 - The names `__modules` and `__default` are taken.
 
-Automaton joins the files into one script when it reads the package, so that script is what is shown before installing and what runs, with the same permissions for all of it. "Duplicate and edit" and export give that one script. A missing file, an import cycle or a mistake in the code blocks the import, naming the file. Files that nothing imports are ignored.
+Automaton joins the files into one script when it reads the package, so that script is what is shown before installing and what runs, with the same permissions for all of it. The joined script has to be within the 1 MB limit too. "Duplicate and edit" and export give that one script. A missing file, an import cycle or a mistake in the code blocks the import, naming the file. Files that nothing imports are ignored.
 
 Older versions of Automaton install such a package but fail to run it.
 

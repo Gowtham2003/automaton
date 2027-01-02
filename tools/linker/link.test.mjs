@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parse } from 'acorn';
+import * as acorn from 'acorn';
 import { linkModules } from './link.mjs';
 
 const AsyncFunction = (async () => {}).constructor;
 
-const link = (files) => JSON.parse(linkModules(JSON.stringify({ main: 'main.js', files }), parse));
+const link = (files) => JSON.parse(linkModules(JSON.stringify({ main: 'main.js', files }), acorn));
 
 const run = (files) => {
     const reply = link(files);
@@ -91,4 +91,30 @@ test('refuses what it cannot link', () => {
     refuses({ 'main.js': "import './a.js'", 'a.js': 'return' }, /^a\.js line 1: /);
     refuses({ 'main.js': "import './a.js'\nconst __modules = 1", 'a.js': '' }, /__modules/);
     refuses({ 'main.js': "import './a.js'", 'a.js': 'let __default' }, /__default/);
+});
+
+test('a sloppy script with import or export at the start of a line stays as it is', () => {
+    for (const main of [
+        '/*\nexport your data first\n*/\nvar o = 010; return o',
+        'const s = `\nimport this\n`;\nwith (Math) return PI',
+        '// export\nvar o = 010; await o',
+    ]) {
+        assert.deepEqual(link({ 'main.js': main }), { script: main, used: [] });
+    }
+});
+
+test('a mistake is reported in a file whose import is not at the start of a line', () => {
+    refuses({ 'main.js': "'use strict'; import {a} from './a.js'; const = 1", 'a.js': 'export const a = 1' },
+        /^main\.js line 1: /);
+    refuses({ 'main.js': "/* x */ import {a} from './a.js'; var o = 010;", 'a.js': 'export const a = 1' },
+        /^main\.js line 1: /);
+});
+
+test("main's names don't reach the imported files", async () => {
+    assert.equal(await run({
+        'main.js': "import {host, Map} from './a.js';\nconst URL = 'https://x.y/z';\nfunction parseInt() {}\n" +
+            'return host(URL) + new Map + (await 1);',
+        'a.js': 'const u = new URL("https://a.b");\nexport const host = (s) => parseInt("1") + new URL(s).host;\n' +
+            'export class Map { toString() { return u.host } }',
+    }), '1x.ya.b1');
 });
