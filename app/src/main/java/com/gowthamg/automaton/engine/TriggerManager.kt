@@ -60,11 +60,13 @@ import com.gowthamg.automaton.triggers.LOAD_WAKE_MS
 import com.gowthamg.automaton.triggers.TriggerHost
 import com.gowthamg.automaton.triggers.TriggerSources
 import com.gowthamg.automaton.triggers.launchAwake
+import com.gowthamg.automaton.triggers.stillHolds
 import com.gowthamg.automaton.ui.common.appName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -122,8 +124,10 @@ class TriggerManager(
         },
         phone = AndroidPhoneStates(context),
         now = System::currentTimeMillis,
-        bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) }
+        bootCount = ::bootCount
     )
+    private fun bootCount() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+
     private val triggerHost = TriggerHost(
         context, scope, automations,
         fire = { automation, trigger, data, scheduledAt ->
@@ -160,6 +164,7 @@ class TriggerManager(
             if (saved.isNotEmpty()) syncTriggers() else sources.syncNotifications()
             recorder.load()
             retryPutBack()
+            endMissed()
         }
     }
 
@@ -432,6 +437,31 @@ class TriggerManager(
         }
     }
 
+    /** Finds the Ends that happened while Automaton wasn't there to see them. */
+    private fun endMissed() {
+        val before = held
+        if (before.starts.isEmpty()) return
+        // One that should have been put back when it was turned off or deleted
+        before.starts.keys.filter { id -> automations.none { it.id == id && it.enabled && it.putBack } }
+            .forEach { release(it, nameOf(it)) }
+        val rebooted = before.boot != bootCount()
+        // Wi-Fi and VPN take a while to come up after a restart
+        val waits = rebooted && automations.any { automation ->
+            val keys = before.starts[automation.id].orEmpty().keys
+            automation.triggers.any { (it is Trigger.Wifi || it is Trigger.Vpn) && startKey(it) in keys }
+        }
+        launchAwake(PUT_BACK_WAKE_MS) {
+            if (waits) delay(NETWORK_UP_MS)
+            val readings = sources.readings(rebooted)
+            endTriggers { automation, trigger ->
+                // Only a start from before: one since then is watched as usual
+                val since = before.starts[automation.id]?.get(startKey(trigger))
+                since != null && held.starts[automation.id]?.get(startKey(trigger)) == since &&
+                    stillHolds(trigger, since, readings) == false
+            }
+        }
+    }
+
     private fun release(id: String, name: String, isRetry: Boolean = false) {
         launchAwake(PUT_BACK_WAKE_MS) {
             firing.end(id) { if (!isRetry || id in putBack.pending()) finish(id, name, isRetry) }
@@ -562,6 +592,7 @@ class TriggerManager(
 
     private companion object {
         const val DAY_MS = 24 * 60 * 60_000L
+        const val NETWORK_UP_MS = 2 * 60_000L
         /** An end waits for the run before it, which can take the whole of a script's time. */
         const val PUT_BACK_WAKE_MS = ScriptRunner.TIMEOUT_MS + LOAD_WAKE_MS
     }
