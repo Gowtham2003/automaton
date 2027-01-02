@@ -12,7 +12,7 @@ import com.gowthamg.automaton.MainActivity
 import com.gowthamg.automaton.log.Logs
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.heldEnds
-import com.gowthamg.automaton.model.isNextAlarmExact
+import com.gowthamg.automaton.model.isAlarmClock
 import com.gowthamg.automaton.model.nextAlarm
 import com.gowthamg.automaton.store.HeldStore
 import com.gowthamg.automaton.store.startKey
@@ -36,8 +36,8 @@ class Alarms(private val context: Context) {
     fun schedule(automation: Automation) {
         val now = System.currentTimeMillis()
         // Ends that are due are ended by AlarmSource, and an alarm for one would only fire again and again
-        val end = ends(automation).map { it.second }.filter { it > now }.minOrNull()
-        val at = listOfNotNull(nextAlarm(automation.triggers, now), end).minOrNull()
+        val ends = ends(automation).filter { it.second > now }
+        val at = listOfNotNull(nextAlarm(automation.triggers, now), ends.minOfOrNull { it.second }).minOrNull()
         if (!automation.enabled || at == null) {
             cancel(automation)
             return
@@ -54,7 +54,7 @@ class Alarms(private val context: Context) {
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-        } else if (at != end && isNextAlarmExact(automation.triggers, now)) {
+        } else if (isAlarmClock(automation.triggers, ends, at, now)) {
             // Opened from where Android shows the next alarm
             val openApp = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE

@@ -8,6 +8,7 @@ import com.gowthamg.automaton.model.ShownNotification
 import com.gowthamg.automaton.model.TRIGGER_TYPES
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.dueTrigger
+import com.gowthamg.automaton.model.isAlarmClock
 import com.gowthamg.automaton.model.isMet
 import com.gowthamg.automaton.model.isNextAlarmExact
 import com.gowthamg.automaton.model.isRandomTagId
@@ -87,6 +88,22 @@ class TriggerDecisionsTest {
         assertFalse(isNextAlarmExact(triggers, at("08:00:00"), utc))
         assertFalse(isNextAlarmExact(listOf(Trigger.DailyTime(8, 0)), at("07:30:00"), utc))
         assertFalse(isNextAlarmExact(listOf(Trigger.NetworkChange), at("07:30:00"), utc))
+    }
+
+    @Test
+    fun `an end is as exact as the time it ends`() {
+        val utc = TimeZone.getTimeZone("UTC")
+        fun at(time: String) = java.time.Instant.parse("2026-12-25T${time}Z").toEpochMilli()
+        val exact = Trigger.DailyTime(8, 0, exact = true, until = 9 * 60)
+        val loose = Trigger.DailyTime(8, 0, until = 9 * 60)
+        val end = at("09:00:00")
+        assertTrue(isAlarmClock(listOf(exact), listOf(exact to end), end, at("08:30:00"), utc))
+        assertFalse(isAlarmClock(listOf(loose), listOf(loose to end), end, at("08:30:00"), utc))
+        // An end that isn't exact doesn't become so because the next day's start is
+        val other = Trigger.DailyTime(12, 0, exact = true)
+        assertFalse(isAlarmClock(listOf(loose, other), listOf(loose to end), end, at("08:30:00"), utc))
+        // A start still counts as before
+        assertTrue(isAlarmClock(listOf(exact), emptyList(), at("08:00:00"), at("07:30:00"), utc))
     }
 
     /** The next [count] runs from [now], in local time with the UTC offset. */

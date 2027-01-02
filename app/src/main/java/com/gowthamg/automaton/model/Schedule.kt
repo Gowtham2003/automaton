@@ -56,6 +56,19 @@ fun isNextAlarmExact(
 }
 
 /**
+ * Whether the alarm set for [at], a start or one of the [ends], is to be an alarm clock, which phones don't
+ * delay. An end follows the trigger it ends.
+ */
+fun isAlarmClock(
+    triggers: List<Trigger>,
+    ends: List<Pair<Trigger, Long>>,
+    at: Long,
+    nowMs: Long,
+    zone: TimeZone = TimeZone.getDefault()
+): Boolean = ends.any { (trigger, end) -> end == at && trigger is Trigger.DailyTime && trigger.exact } ||
+    at == nextAlarm(triggers, nowMs, zone) && isNextAlarmExact(triggers, nowMs, zone)
+
+/**
  * The trigger an alarm firing at [nowMs] was for: the one whose time passed most recently. A daily
  * trigger wins a tie, since a repeating one comes round again sooner.
  */
