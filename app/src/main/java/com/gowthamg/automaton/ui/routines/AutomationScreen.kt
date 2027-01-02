@@ -58,6 +58,7 @@ import com.gowthamg.automaton.model.Held
 import com.gowthamg.automaton.model.Permission
 import com.gowthamg.automaton.model.PermissionSummary
 import com.gowthamg.automaton.model.RunRecord
+import com.gowthamg.automaton.model.lastRun
 import com.gowthamg.automaton.model.RunStats
 import com.gowthamg.automaton.model.Setting
 import com.gowthamg.automaton.model.SettingType
@@ -226,7 +227,7 @@ fun AutomationScreen(
             // Its description is the last step
 
             RoutineStatus(
-                automation, runs.firstOrNull(), skip, missingAccess, onAllow, onEdit, held, onPutBack
+                automation, runs.lastRun(automation.id), skip, missingAccess, onAllow, onEdit, held, onPutBack
             )
 
             SectionTitle("What it does")

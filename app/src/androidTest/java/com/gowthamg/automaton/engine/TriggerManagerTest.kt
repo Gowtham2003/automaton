@@ -141,6 +141,35 @@ class TriggerManagerTest {
     }
 
     @Test
+    fun aWindowThatStartsAfterItsEndIsPutBackAtOnce() = onMain {
+        val context = instrumentation.targetContext
+        shell("appops set ${context.packageName} WRITE_SETTINGS allow")
+        shell("settings put system screen_off_timeout 60000")
+        // Due ten minutes ago and over five minutes ago
+        val now = java.util.Calendar.getInstance()
+        now.set(java.util.Calendar.SECOND, 0)
+        now.set(java.util.Calendar.MILLISECOND, 0)
+        val due = now.timeInMillis - 10 * 60_000
+        fun minutes(ms: Long) = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+            .let { it.get(java.util.Calendar.HOUR_OF_DAY) to it.get(java.util.Calendar.MINUTE) }
+        val (hour, minute) = minutes(due)
+        val (endHour, endMinute) = minutes(due + 5 * 60_000)
+        val actions = listOf<Action>(Action.SetScreenTimeout(15))
+        val automation = Automation(
+            name = "Late", triggers = listOf(Trigger.DailyTime(hour, minute, until = endHour * 60 + endMinute)),
+            script = actions.toScript(), actions = actions, putBack = true
+        )
+        manager.add(automation)
+        delay(1_000)
+        context.getSharedPreferences("alarms", android.content.Context.MODE_PRIVATE)
+            .edit().putLong(automation.id, due).commit()
+        manager.fireAlarmById(automation.id)
+        delay(8_000)
+        assertEquals(60_000, timeout())
+        assertTrue(manager.runLogs.first().output.startsWith("Put back: screen timeout"))
+    }
+
+    @Test
     fun turningARoutineOffPutsBackAtOnce() = onMain {
         val automation = addPutBackRoutine()
         shell("dumpsys battery set ac 1")

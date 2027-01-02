@@ -59,13 +59,14 @@ data class Held(
     fun isPending(routine: String) =
         routine !in starts && settings.values.any { record -> record.holders.any { it.routine == routine } }
 
-    /** Call before [routine] changes a setting that is [before] now. */
-    fun changing(routine: String, setting: PhoneSetting, before: String, dndOn: Boolean): Held {
+    /** Call before [routine] changes a setting that is [before] now, or null if that can't be read. */
+    fun changing(routine: String, setting: PhoneSetting, before: String?, dndOn: Boolean): Held {
         val old = settings[setting]
         val newest = old?.holders?.lastOrNull()?.set
         // If it isn't what the newest holder set, someone else changed it, and that is what to go back to
-        val record = if (old == null || newest != null && newest != before) {
-            SettingRecord(before, listOf(Holder(routine, null)), dndOn)
+        val record = if (old == null || newest != null && before != null && newest != before) {
+            // Torch, and Do Not Disturb from Android 15, can't be read and are only noted when turned on
+            SettingRecord(before ?: "off", listOf(Holder(routine, null)), dndOn)
         } else {
             old.copy(holders = old.holders.filterNot { it.routine == routine } + Holder(routine, null))
         }

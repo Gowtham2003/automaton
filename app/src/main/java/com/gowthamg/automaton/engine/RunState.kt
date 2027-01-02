@@ -3,6 +3,7 @@ package com.gowthamg.automaton.engine
 import android.content.Context
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.RunRecord
+import com.gowthamg.automaton.model.lastRun
 import com.gowthamg.automaton.model.missingSettings
 import com.gowthamg.automaton.store.AutomationStore
 import com.gowthamg.automaton.store.RunLogStore
@@ -46,7 +47,7 @@ fun runStates(
     runs: List<RunRecord> = emptyList(),
     widgetTexts: Map<String, String> = emptyMap()
 ): List<RunState> = automations.map { automation ->
-    val lastRun = runs.firstOrNull { it.automationId == automation.id }
+    val lastRun = runs.lastRun(automation.id)
     RunState(
         automationId = automation.id,
         name = automation.name,

@@ -21,9 +21,7 @@ import com.gowthamg.automaton.model.Action
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Condition
 import com.gowthamg.automaton.model.EVENT_MANUAL
-import com.gowthamg.automaton.model.EVENT_PUT_BACK
 import com.gowthamg.automaton.model.Held
-import com.gowthamg.automaton.model.PhoneSetting
 import com.gowthamg.automaton.model.RunRecord
 import com.gowthamg.automaton.model.hasEnd
 import com.gowthamg.automaton.model.EVENT_ROUTINE
@@ -474,20 +472,10 @@ class TriggerManager(
     private fun finish(id: String, name: String, isRetry: Boolean = false) {
         val report = putBack.release(id)
         // A retry that got nowhere was already said
-        if (report.put.isEmpty() && report.leftAlone.isEmpty() && (isRetry || report.failed.isEmpty())) return
-        fun List<PhoneSetting>.listed() = joinToString { it.label }
-        val lines = listOfNotNull(
-            report.put.takeIf { it.isNotEmpty() }?.let { "Put back: ${it.listed()}" },
-            report.leftAlone.takeIf { it.isNotEmpty() }?.let { "Left alone, changed since: ${it.listed()}" },
-            report.failed.takeIf { it.isNotEmpty() }?.let { "Error: Couldn't put back: ${it.listed()}" }
-        )
-        recorder.add(
-            RunRecord(
-                automationId = id, automationName = name, triggeredAt = System.currentTimeMillis(),
-                success = report.failed.isEmpty(), output = lines.joinToString("\n"), event = EVENT_PUT_BACK
-            )
-        )
-        Logs.get()?.add(id, "put back", "\"$name\" ${lines.joinToString("; ")}")
+        if (report.put.isEmpty() && report.leftAlone.isEmpty() && isRetry) return
+        val record = report.record(id, name, System.currentTimeMillis()) ?: return
+        recorder.add(record)
+        Logs.get()?.add(id, "put back", "\"$name\" ${record.output.replace("\n", "; ")}")
         val tag = "putback:$id"
         if (report.failed.isEmpty()) {
             host.removeNotification(tag)
@@ -561,7 +549,8 @@ class TriggerManager(
         // Only a run that something will end notes what it changes
         val trigger = cause.trigger?.takeIf { automation.putBack && it.hasEnd && it in automation.triggers }
         if (trigger != null) {
-            putBack.begin(automation.id, startKey(trigger))
+            val isTimed = trigger is Trigger.DailyTime || trigger is Trigger.Sun
+            putBack.begin(automation.id, startKey(trigger), cause.scheduledAt.takeIf { isTimed })
             sources.watchEnds(automation)
         }
         val lines = recorder.record(automation, event, cause.triggeredAt, cause.scheduledAt) {

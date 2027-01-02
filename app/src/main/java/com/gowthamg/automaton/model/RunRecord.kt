@@ -37,8 +37,14 @@ data class RunRecord(
     }
 }
 
+/** The latest run of a routine. Putting back isn't one, and mustn't hide a run that failed. */
+fun List<RunRecord>.lastRun(automationId: String): RunRecord? =
+    firstOrNull { it.automationId == automationId && it.event != EVENT_PUT_BACK }
+
 /** What a number of runs have in common. */
-class RunStats(runs: List<RunRecord>) {
+class RunStats(records: List<RunRecord>) {
+    private val runs = records.filter { it.event != EVENT_PUT_BACK }
+
     val count = runs.size
     val failed = runs.count { !it.success }
 

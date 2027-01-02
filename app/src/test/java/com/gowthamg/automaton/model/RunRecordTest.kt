@@ -122,4 +122,15 @@ class RunRecordTest {
         assertEquals("Repeat: every hour", startedBy(Trigger.Interval(60).displayName))
         assertEquals("Charger connected", startedBy(Trigger.Charger(true).displayName))
     }
+
+    @Test
+    fun `putting back is not a run`() {
+        val failed = run(success = false, at = 1)
+        val putBack = run(at = 2).copy(event = EVENT_PUT_BACK)
+        val runs = listOf(putBack, failed)
+        assertEquals(failed, runs.lastRun(failed.automationId))
+        assertEquals(1, RunStats(runs).count)
+        assertEquals(1, RunStats(runs).failed)
+    }
+
 }

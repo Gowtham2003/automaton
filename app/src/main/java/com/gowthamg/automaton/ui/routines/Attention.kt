@@ -5,6 +5,7 @@ import com.gowthamg.automaton.access.ownNeededAccess
 import com.gowthamg.automaton.model.Access
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.RunRecord
+import com.gowthamg.automaton.model.lastRun
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.nextAlarm
 
@@ -56,7 +57,7 @@ fun homeList(
     nowMs: Long
 ): Map<HomeGroup, List<Pair<Automation, Attention?>>> {
     val groups = automations
-        .map { automation -> automation to automation.attention(runs.firstOrNull { it.automationId == automation.id }, missing) }
+        .map { automation -> automation to automation.attention(runs.lastRun(automation.id), missing) }
         .groupBy { (automation, attention) -> if (attention != null) HomeGroup.NEEDS_ATTENTION else automation.homeGroup }
     return HomeGroup.entries.mapNotNull { group ->
         val routines = groups[group] ?: return@mapNotNull null

@@ -52,6 +52,7 @@ import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Idea
 import com.gowthamg.automaton.model.NO_CONDITIONS
 import com.gowthamg.automaton.model.RunRecord
+import com.gowthamg.automaton.model.lastRun
 import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.nextAlarm
 import com.gowthamg.automaton.ui.activity.timeAgo
@@ -136,7 +137,7 @@ fun AutomationsScreen(
                         AutomationRow(
                             automation = automation,
                             group = group,
-                            lastRun = runs.firstOrNull { it.automationId == automation.id },
+                            lastRun = runs.lastRun(automation.id),
                             attention = attention,
                             now = now,
                             isRunning = automation.id in triggerManager.runningIds,
