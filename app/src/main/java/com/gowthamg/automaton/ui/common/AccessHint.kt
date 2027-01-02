@@ -11,6 +11,8 @@ internal fun Access.hint(): String = when (this) {
     Access.CALENDAR -> "To use your calendar in your routines, Automaton needs to read it."
     Access.CALENDAR_EDIT -> "To add events to your calendar, Automaton needs to be allowed to read and change it."
     Access.BLUETOOTH -> "To notice your Bluetooth devices, Automaton needs access to nearby devices."
+    Access.SMS -> "To react to text messages, Automaton needs permission to receive them. If Android won't " +
+        "let you allow it, open Automaton's App info, tap ⋮ and Allow restricted settings."
     Access.READ_NOTIFICATIONS -> "To notice other apps' notifications or see what's playing, Automaton needs " +
         "notification access. It only looks while a routine needs it."
     Access.DO_NOT_DISTURB -> "To silence your phone, Automaton needs Do Not Disturb access. Choose Automaton in " +

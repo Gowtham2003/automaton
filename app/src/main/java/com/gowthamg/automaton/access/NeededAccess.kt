@@ -13,6 +13,7 @@ import com.gowthamg.automaton.script.suggestPermissions
 /** The order to ask in: what more routines depend on comes first. */
 internal val ACCESS_ORDER = listOf(
     Access.BACKGROUND, Access.WIFI_NAMES, Access.BLUETOOTH, Access.CALENDAR, Access.CALENDAR_EDIT,
+    Access.SMS,
     Access.READ_NOTIFICATIONS, Access.DO_NOT_DISTURB, Access.SYSTEM_SETTINGS, Access.DISPLAY_OVER_APPS,
     Access.EXACT_ALARMS,
     Access.NOTIFICATIONS
@@ -37,6 +38,7 @@ private fun Automation.usedBy(access: Access): Boolean = when (access) {
     Access.BLUETOOTH -> triggers.any { it is Trigger.Bluetooth }
     Access.CALENDAR -> usesCalendar
     Access.READ_NOTIFICATIONS -> readsNotifications
+    Access.SMS -> readsTexts
     Access.EXACT_ALARMS -> isTimed
     Access.NOTIFICATIONS -> (permissions ?: suggestPermissions(script)).usesNotifications
     Access.CALENDAR_EDIT, Access.DO_NOT_DISTURB, Access.SYSTEM_SETTINGS, Access.DISPLAY_OVER_APPS -> false
@@ -77,7 +79,7 @@ private val Access.scriptPermission
         Access.DO_NOT_DISTURB -> Permission.SOUND
         Access.SYSTEM_SETTINGS -> Permission.DISPLAY
         Access.DISPLAY_OVER_APPS -> Permission.OPEN
-        Access.BACKGROUND, Access.BLUETOOTH, Access.EXACT_ALARMS, Access.NOTIFICATIONS -> null
+        Access.BACKGROUND, Access.BLUETOOTH, Access.SMS, Access.EXACT_ALARMS, Access.NOTIFICATIONS -> null
     }
 
 /** A restricted script without the permission can't, whatever it contains. */

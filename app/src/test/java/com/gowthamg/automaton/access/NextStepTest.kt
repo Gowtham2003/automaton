@@ -63,4 +63,11 @@ class NextStepTest {
         assertNull(next(Access.BLUETOOTH, sdk = 30))
         assertNull(next(Access.EXACT_ALARMS, sdk = 30))
     }
+
+    @Test
+    fun `texts are allowed in a dialog, then in Settings`() {
+        assertEquals(AccessStep.Ask("asked_sms", listOf(Manifest.permission.RECEIVE_SMS)), next(Access.SMS))
+        dialogShows = false
+        assertEquals(AccessStep.Open(SettingsPage.APP), next(Access.SMS))
+    }
 }

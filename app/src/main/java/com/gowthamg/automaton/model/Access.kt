@@ -16,6 +16,9 @@ enum class Access {
     /** Reading and changing the calendar, for scripts that add events. */
     CALENDAR_EDIT,
 
+    /** Receiving text messages, for their trigger. */
+    SMS,
+
     /** "Notification access": what other apps' notifications say, and what they are playing. */
     READ_NOTIFICATIONS,
 

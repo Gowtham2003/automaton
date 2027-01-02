@@ -167,4 +167,11 @@ class AccessTest {
         // A plugin without the permission can't, whatever it contains
         assertEquals(null, needed(add, Permissions()))
     }
+
+    @Test fun smsAccessIsOnlyNeededByARoutineThatReadsTexts() {
+        val missing = setOf(Access.SMS)
+        val any = network.copy(triggers = listOf(Trigger.TextMessage(any = true)))
+        assertEquals(Access.SMS, listOf(any).neededAccess(missing))
+        assertNull(listOf(network.copy(triggers = listOf(Trigger.TextMessage()))).neededAccess(missing))
+    }
 }

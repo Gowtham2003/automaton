@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
         if (!isGranted(Manifest.permission.READ_CALENDAR) || !isGranted(Manifest.permission.WRITE_CALENDAR)) {
             add(Access.CALENDAR_EDIT)
         }
+        if (!isGranted(Manifest.permission.RECEIVE_SMS)) add(Access.SMS)
         if (!NotificationListener.isAllowed(this@MainActivity)) add(Access.READ_NOTIFICATIONS)
         if (!getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) {
             add(Access.DO_NOT_DISTURB)

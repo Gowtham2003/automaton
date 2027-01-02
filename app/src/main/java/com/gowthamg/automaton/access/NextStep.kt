@@ -62,6 +62,7 @@ fun nextStep(
             Manifest.permission.WRITE_CALENDAR, "asked_calendar_edit",
             permissions = listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
         )
+        Access.SMS -> ask(Manifest.permission.RECEIVE_SMS, "asked_sms")
         Access.READ_NOTIFICATIONS -> AccessStep.Open(SettingsPage.NOTIFICATION_ACCESS)
         Access.DO_NOT_DISTURB -> AccessStep.Open(SettingsPage.DO_NOT_DISTURB)
         Access.SYSTEM_SETTINGS -> AccessStep.Open(SettingsPage.SYSTEM_SETTINGS)

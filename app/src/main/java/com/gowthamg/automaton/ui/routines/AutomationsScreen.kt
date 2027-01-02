@@ -292,6 +292,7 @@ private fun Attention.reason(): String = when (this) {
         Access.BLUETOOTH -> "Needs access to nearby devices"
         Access.CALENDAR -> "Needs calendar access"
         Access.CALENDAR_EDIT -> "Needs access to change your calendar"
+        Access.SMS -> "Needs SMS access"
         Access.READ_NOTIFICATIONS -> "Needs notification access"
         Access.DO_NOT_DISTURB -> "Needs Do Not Disturb access"
         Access.SYSTEM_SETTINGS -> "Needs permission to modify system settings"
