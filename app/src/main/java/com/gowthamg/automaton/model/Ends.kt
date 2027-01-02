@@ -11,7 +11,7 @@ val Trigger.canEnd: Boolean
         is Trigger.UsbDevice, is Trigger.Screen, is Trigger.BatteryLevel, is Trigger.DailyTime, is Trigger.Sun -> true
         is Trigger.CalendarEvent -> atStart
         is Trigger.Manual, is Trigger.Share, is Trigger.NetworkChange, is Trigger.Interval, is Trigger.PhoneStart,
-        is Trigger.Nfc, is Trigger.AppNotification -> false
+        is Trigger.Nfc, is Trigger.AppNotification, is Trigger.TextMessage -> false
     }
 
 /** A time whose end the user hasn't chosen yet. */

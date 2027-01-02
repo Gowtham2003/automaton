@@ -30,7 +30,7 @@ internal fun opensOnlyByTap(
 }
 
 /** What kind of thing started a run, as far as its event tells. [OTHER] events read well as they are. */
-internal enum class EventKind { USER, SHARE, PHONE_START, NFC, NOTIFICATION, CALENDAR, ROUTINE, REPEAT, DAILY, OTHER }
+internal enum class EventKind { USER, SHARE, PHONE_START, NFC, NOTIFICATION, TEXT_MESSAGE, CALENDAR, ROUTINE, REPEAT, DAILY, OTHER }
 
 // The digits are the phone's own, which needn't be 0 to 9
 private val DAILY_EVENT = Regex("""\p{Nd}{2}:\p{Nd}{2} daily""")
@@ -42,6 +42,7 @@ internal fun eventKind(event: String): EventKind = when (event) {
     Trigger.Nfc("", "").displayName -> EventKind.NFC
     Trigger.AppNotification("", "").displayName -> EventKind.NOTIFICATION
     Trigger.CalendarEvent().displayName -> EventKind.CALENDAR
+    Trigger.TextMessage().displayName -> EventKind.TEXT_MESSAGE
     EVENT_ROUTINE -> EventKind.ROUTINE
     in INTERVALS.map { Trigger.Interval(it).displayName } -> EventKind.REPEAT
     else -> if (DAILY_EVENT.matches(event)) EventKind.DAILY else EventKind.OTHER

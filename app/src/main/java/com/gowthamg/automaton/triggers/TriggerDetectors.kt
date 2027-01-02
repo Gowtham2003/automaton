@@ -55,6 +55,7 @@ private val Trigger.detail
         is Trigger.Charger -> if (source == PlugType.ANY) 0 else 1
         is Trigger.Bluetooth -> if (address.isEmpty()) 0 else 1
         is Trigger.AppNotification -> listOf(app, words).count { it.isNotBlank() }
+        is Trigger.TextMessage -> if (any) 0 else listOf(from, words).count { it.isNotBlank() }
         else -> 0
     }
 

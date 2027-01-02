@@ -11,6 +11,7 @@ val Trigger.missing: String?
         this is Trigger.Nfc && tagId.isEmpty() -> "an NFC tag"
         this is Trigger.Sun && !hasLocation -> "a location"
         this is Trigger.AppNotification && !isChosen -> "an app or words"
+        this is Trigger.TextMessage && !isChosen -> "a sender or words"
         else -> null
     }
 
@@ -22,6 +23,7 @@ fun Automation.missingSetup(): List<String> =
 /** The permissions that what starts and limits a routine needs, whatever its script does. */
 fun permissionsNeededBy(triggers: List<Trigger>, conditions: Condition.Group): Set<Permission> = buildSet {
     if (triggers.any { it is Trigger.AppNotification }) add(Permission.READ_NOTIFICATIONS)
+    if (triggers.any { it is Trigger.TextMessage }) add(Permission.SMS)
     if (triggers.any { it is Trigger.CalendarEvent } || conditions.flatten().any { it is Condition.CalendarEvent }) {
         add(Permission.CALENDAR)
     }

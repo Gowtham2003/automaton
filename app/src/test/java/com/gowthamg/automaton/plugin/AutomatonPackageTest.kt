@@ -185,7 +185,7 @@ class AutomatonPackageTest {
             Trigger.Screen(ScreenState.OFF) + Trigger.Screen(ScreenState.UNLOCKED)
         val exported = AutomatonPackage.write(
             Automation(name = "All", triggers = triggers, script = ""), PluginInfo("a.b", 1),
-            Permissions(granted = setOf(Permission.READ_NOTIFICATIONS, Permission.CALENDAR))
+            Permissions(granted = setOf(Permission.READ_NOTIFICATIONS, Permission.SMS, Permission.CALENDAR))
         )
         assertEquals(triggers, read(exported).triggers)
     }
@@ -221,6 +221,22 @@ class AutomatonPackageTest {
         assertEquals(listOf(rent), AutomationJson.decode(AutomationJson.encode(listOf(rent))))
         val exported = AutomatonPackage.write(rent, PluginInfo("a.b", 1), Permissions(granted = setOf(Permission.READ_NOTIFICATIONS)))
         assertEquals(listOf(Trigger.AppNotification("com.bank", "")), read(exported).triggers)
+    }
+
+    @Test
+    fun `a text trigger keeps any and drops what names people`() {
+        val rent = Automation(
+            name = "Rent", script = "",
+            triggers = listOf(Trigger.TextMessage(from = "Priya", words = "rent"), Trigger.TextMessage(any = true))
+        )
+        assertEquals(listOf(rent), AutomationJson.decode(AutomationJson.encode(listOf(rent))))
+        val exported = AutomatonPackage.write(rent, PluginInfo("a.b", 1), Permissions(granted = setOf(Permission.SMS)))
+        assertEquals(listOf(Trigger.TextMessage(), Trigger.TextMessage(any = true)), read(exported).triggers)
+    }
+
+    @Test
+    fun `a text trigger needs its permission`() {
+        assertMentions("readSms", errorOf { put("triggers", JSONArray("""[{"type":"sms","any":true}]""")) })
     }
 
     @Test

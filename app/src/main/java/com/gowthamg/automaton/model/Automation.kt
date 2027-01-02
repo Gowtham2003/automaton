@@ -177,6 +177,21 @@ sealed class Trigger {
     }
 
     /**
+     * A text message arrives. [from] is a number or a sender's name and [words] have to be in the text, each empty
+     * for any. It runs on every message only with [any]: empty filters alone, as in a new plugin, never fire.
+     */
+    data class TextMessage(val from: String = "", val words: String = "", val any: Boolean = false) : Trigger() {
+        override val displayName = "text message"
+        override val typeName    = "Text message"
+
+        val isChosen get() = any || from.isNotBlank() || words.isNotBlank()
+
+        fun isFor(message: TextReceived) = any || isChosen &&
+            (from.isBlank() || isSender(from.trim(), message.sender)) &&
+            message.text.contains(words.trim(), ignoreCase = true)
+    }
+
+    /**
      * A calendar event starts, [offset] minutes early, or ends, [offset] minutes late. An empty [calendar]
      * means any, and [words] have to be in the title, empty for any. A calendar is kept by its name and
      * [account], since its ID differs from phone to phone.
@@ -194,6 +209,26 @@ sealed class Trigger {
         companion object {
             const val MAX_OFFSET = 30
         }
+    }
+}
+
+private val TYPED_NUMBER = Regex("[0-9 +()-]+")
+
+/** Numbers shorter than this are short codes, which have to be the whole sender. */
+private const val FULL_NUMBER_DIGITS = 7
+
+/**
+ * Whether [sender] is the one typed as [from]. A number is compared by its digits, without the zero some put in
+ * front, so that a country code or spaces don't matter. Anything else only has to be part of the sender's name.
+ */
+private fun isSender(from: String, sender: String): Boolean {
+    if (!TYPED_NUMBER.matches(from)) return sender.contains(from, ignoreCase = true)
+    val wanted = from.filter { it.isDigit() }.trimStart('0')
+    val digits = sender.filter { it.isDigit() }
+    return when {
+        wanted.isEmpty() -> false
+        wanted.length < FULL_NUMBER_DIGITS -> digits == wanted
+        else -> digits.endsWith(wanted)
     }
 }
 
@@ -239,7 +274,8 @@ val TRIGGER_TYPES: List<Trigger> = listOf(
     Trigger.UsbDevice(connected = true),
     Trigger.Bluetooth("", "", connected = true),
     Trigger.Nfc("", ""),
-    Trigger.AppNotification("", "")
+    Trigger.AppNotification("", ""),
+    Trigger.TextMessage()
 )
 
 data class Automation(
@@ -278,6 +314,9 @@ data class Automation(
 
     /** Needs [Access.READ_NOTIFICATIONS]. */
     val readsNotifications get() = triggers.any { it is Trigger.AppNotification && it.isChosen }
+
+    /** Needs [Access.SMS]. */
+    val readsTexts get() = triggers.any { it is Trigger.TextMessage && it.isChosen }
 
     val usesCalendar
         get() = triggers.any { it is Trigger.CalendarEvent } ||

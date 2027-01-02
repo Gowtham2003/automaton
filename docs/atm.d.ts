@@ -55,6 +55,7 @@ declare namespace atm {
               readonly title?: string;
               readonly text?: string;
           }
+        | Started<"sms"> & { readonly sender?: string; readonly text?: string }
         | Started<"dailyTime"> & { readonly hour: number; readonly minute: number }
         | Started<"interval"> & { readonly intervalMinutes: number }
         | Started<"sun"> & { readonly sunEvent: "sunrise" | "sunset"; readonly offsetMinutes: number; readonly sunTime?: number }

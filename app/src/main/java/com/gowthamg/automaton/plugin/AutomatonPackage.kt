@@ -104,7 +104,8 @@ class AutomatonPackage(
 
         /**
          * A package of [automation] to share, described by [info]. Leaves out the user's setting
-         * values, Wi-Fi names, Bluetooth devices and the words to look for in notifications. Throws [InvalidPackageException] if it couldn't be installed again.
+         * values, Wi-Fi names, Bluetooth devices, the words to look for in notifications and texts, and who texts are from.
+         * Throws [InvalidPackageException] if it couldn't be installed again.
          */
         fun write(automation: Automation, info: PluginInfo, permissions: Permissions): ByteArray {
             if (automation.script.calls("routine.run")) {
@@ -224,6 +225,9 @@ class AutomatonPackage(
             require(Permission.READ_NOTIFICATIONS !in needed || Permission.READ_NOTIFICATIONS in permissions) {
                 "The notification trigger needs the \"readNotifications\" permission"
             }
+            require(Permission.SMS !in needed || Permission.SMS in permissions) {
+                "The text message trigger needs the \"readSms\" permission"
+            }
             require(Permission.CALENDAR !in needed || Permission.CALENDAR in permissions) {
                 "Calendar triggers and conditions need the \"readCalendar\" permission"
             }
@@ -296,6 +300,8 @@ class AutomatonPackage(
             // Without the words, which can be the name of someone the user knows
             is Trigger.AppNotification -> JSONObject().put("type", "notification")
                 .apply { if (trigger.app.isNotEmpty()) put("app", trigger.app) }
+            // Without the sender and words, which can be someone the user knows
+            is Trigger.TextMessage -> JSONObject().put("type", "sms").apply { if (trigger.any) put("any", true) }
             // Without the calendar and words, which say what the user's events are
             is Trigger.CalendarEvent -> JSONObject().put("type", "calendar")
                 .put("on", if (trigger.atStart) "start" else "end")
@@ -358,6 +364,10 @@ class AutomatonPackage(
             "bluetooth" -> Trigger.Bluetooth("", "", json.requireBoolean("connected"))
             "nfc" -> Trigger.Nfc("", "")
             "notification" -> Trigger.AppNotification(json.optionalString("app"), json.optionalString("words"))
+            "sms" -> Trigger.TextMessage(
+                json.optionalString("from"), json.optionalString("words"),
+                any = json.has("any") && json.requireBoolean("any")
+            )
             "calendar" -> Trigger.CalendarEvent(
                 atStart = when (val on = json.requireString("on")) {
                     "start" -> true

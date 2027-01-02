@@ -133,7 +133,8 @@ internal class TriggerPalette(
     val bluetooth: TriggerColors,
     val nfc: TriggerColors,
     val notification: TriggerColors,
-    val calendar: TriggerColors
+    val calendar: TriggerColors,
+    val sms: TriggerColors
 )
 
 /**
@@ -161,7 +162,7 @@ internal fun TriggerPalette.harmonizedWith(seed: Color): TriggerPalette {
         repeat = repeat.turned(), start = start.turned(), network = network.turned(), wifi = wifi.turned(),
         battery = battery.turned(), charger = charger.turned(), headphones = headphones.turned(),
         vpn = vpn.turned(), usb = usb.turned(), screen = screen.turned(), bluetooth = bluetooth.turned(),
-        nfc = nfc.turned(), notification = notification.turned(), calendar = calendar.turned()
+        nfc = nfc.turned(), notification = notification.turned(), calendar = calendar.turned(), sms = sms.turned()
     )
 }
 
@@ -183,7 +184,8 @@ internal val LightTriggers = TriggerPalette(
     bluetooth = TriggerColors(Color(0xFFCFD8FF), Color(0xFF17286E)),
     nfc = TriggerColors(Color(0xFFEBDCCB), Color(0xFF46301A)),
     notification = TriggerColors(Color(0xFFF6D5FB), Color(0xFF4C1457)),
-    calendar = TriggerColors(Color(0xFFDFE8B4), Color(0xFF333D00))
+    calendar = TriggerColors(Color(0xFFDFE8B4), Color(0xFF333D00)),
+    sms = TriggerColors(Color(0xFFC6E9F7), Color(0xFF06384A))
 )
 
 internal val DarkTriggers = TriggerPalette(
@@ -204,5 +206,6 @@ internal val DarkTriggers = TriggerPalette(
     bluetooth = TriggerColors(Color(0xFF2B3C8A), Color(0xFFCFD8FF)),
     nfc = TriggerColors(Color(0xFF5B4632), Color(0xFFEBDCCB)),
     notification = TriggerColors(Color(0xFF63296F), Color(0xFFF6D5FB)),
-    calendar = TriggerColors(Color(0xFF47520C), Color(0xFFDFE8B4))
+    calendar = TriggerColors(Color(0xFF47520C), Color(0xFFDFE8B4)),
+    sms = TriggerColors(Color(0xFF17536B), Color(0xFFC6E9F7))
 )

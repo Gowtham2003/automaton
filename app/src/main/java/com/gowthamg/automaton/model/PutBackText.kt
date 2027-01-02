@@ -34,7 +34,7 @@ private fun Trigger.endText(time: (Int, Int) -> String): String? = when (this) {
     }
     is Trigger.CalendarEvent -> "when the event ends"
     is Trigger.Manual, is Trigger.Share, is Trigger.NetworkChange, is Trigger.Interval, is Trigger.PhoneStart,
-    is Trigger.Nfc, is Trigger.AppNotification -> null
+    is Trigger.Nfc, is Trigger.AppNotification, is Trigger.TextMessage -> null
 }
 
 class SilentWarning(val text: String, val offersDnd: Boolean)

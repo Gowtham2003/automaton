@@ -62,4 +62,12 @@ class SetupTest {
         )
         assertEquals(emptySet<Permission>(), permissionsNeededBy(listOf(Trigger.Manual), NO_CONDITIONS))
     }
+
+    @Test
+    fun `a text trigger is set up with a sender, words or any message`() {
+        assertEquals("a sender or words", Trigger.TextMessage().missing)
+        assertEquals(null, Trigger.TextMessage(any = true).missing)
+        assertEquals(null, Trigger.TextMessage(words = "rent").missing)
+        assertEquals(setOf(Permission.SMS), permissionsNeededBy(listOf(Trigger.TextMessage(any = true)), NO_CONDITIONS))
+    }
 }

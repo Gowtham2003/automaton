@@ -125,6 +125,7 @@ internal fun TriggerEditor(
             )
             is Trigger.Nfc -> NfcFields(trigger, showProblems) { draft.value = it }
             is Trigger.AppNotification -> NotificationFields(trigger, showProblems) { draft.value = it }
+            is Trigger.TextMessage -> Unit
             is Trigger.CalendarEvent -> CalendarFields(
                 trigger,
                 isAllowed = Access.CALENDAR !in missingAccess,

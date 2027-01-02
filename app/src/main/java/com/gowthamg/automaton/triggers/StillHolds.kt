@@ -47,5 +47,5 @@ fun stillHolds(trigger: Trigger, since: Long, r: Readings): Boolean? = when (tri
     is Trigger.DailyTime, is Trigger.Sun -> endAt(trigger, since)?.let { r.now < it }
     is Trigger.CalendarEvent -> r.events?.let { trigger.isOn(it, r.now) }
     is Trigger.Manual, is Trigger.Share, is Trigger.NetworkChange, is Trigger.Interval, is Trigger.PhoneStart,
-    is Trigger.Nfc, is Trigger.AppNotification -> null
+    is Trigger.Nfc, is Trigger.AppNotification, is Trigger.TextMessage -> null
 }

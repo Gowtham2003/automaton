@@ -23,6 +23,7 @@ class EventKindTest {
             Trigger.Nfc("", "") to EventKind.NFC,
             Trigger.AppNotification("", "") to EventKind.NOTIFICATION,
             Trigger.CalendarEvent() to EventKind.CALENDAR,
+            Trigger.TextMessage() to EventKind.TEXT_MESSAGE,
             Trigger.DailyTime(7, 5) to EventKind.DAILY
         )
         expected.forEach { (trigger, kind) -> assertEquals(trigger.displayName, kind, eventKind(trigger.displayName)) }

@@ -7,6 +7,9 @@ import com.gowthamg.automaton.model.Permissions
 import com.gowthamg.automaton.model.ShownNotification
 import com.gowthamg.automaton.model.TRIGGER_TYPES
 import com.gowthamg.automaton.model.Trigger
+import com.gowthamg.automaton.model.textData
+import com.gowthamg.automaton.model.joinParts
+import com.gowthamg.automaton.model.TextReceived
 import com.gowthamg.automaton.model.dueTrigger
 import com.gowthamg.automaton.model.isAlarmClock
 import com.gowthamg.automaton.model.isMet
@@ -28,6 +31,7 @@ import com.gowthamg.automaton.ui.trigger.dailySentence
 import com.gowthamg.automaton.ui.trigger.sharingWifiName
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -397,5 +401,44 @@ class TriggerDecisionsTest {
         assertEquals(emptyList<Int>(), listOf(join, leave).sharingWifiName(1))
         assertEquals(emptyList<Int>(), listOf(join, leave.copy(ssid = "Home")).sharingWifiName(0))
         assertEquals(emptyList<Int>(), listOf(join, join).sharingWifiName(0))
+    }
+
+    @Test
+    fun `a text trigger matches its sender and words`() {
+        val bank = TextReceived("VK-HDFCBK", "Rs 500 debited")
+        assertTrue(Trigger.TextMessage(from = "hdfc").isFor(bank))
+        assertTrue(Trigger.TextMessage(words = " DEBITED ").isFor(bank))
+        assertFalse(Trigger.TextMessage(from = "hdfc", words = "credited").isFor(bank))
+        assertFalse(Trigger.TextMessage().isFor(bank))
+        assertFalse(Trigger.TextMessage(from = " ").isFor(bank))
+        assertTrue(Trigger.TextMessage(any = true).isFor(bank))
+        assertTrue(Trigger.TextMessage(any = true).isFor(TextReceived("", "")))
+    }
+
+    @Test
+    fun `a number matches however it is typed`() {
+        val sent = TextReceived("+919876543210", "hi")
+        listOf("+91 98765 43210", "98765-43210", "098765 43210", "(98765) 43210").forEach {
+            assertTrue(it, Trigger.TextMessage(from = it).isFor(sent))
+        }
+        assertFalse(Trigger.TextMessage(from = "43210").isFor(sent))
+        assertFalse(Trigger.TextMessage(from = "9876500000").isFor(sent))
+        assertTrue(Trigger.TextMessage(from = "57575").isFor(TextReceived("57575", "hi")))
+        assertFalse(Trigger.TextMessage(from = "+-").isFor(sent))
+    }
+
+    @Test
+    fun `parts of a long text are joined`() {
+        assertEquals(TextReceived("123", "Hello world"), joinParts(listOf("123" to "Hello ", "123" to "world")))
+        assertEquals(TextReceived("", ""), joinParts(listOf(null to null)))
+        assertNull(joinParts(emptyList()))
+    }
+
+    @Test
+    fun `a plugin needs permission to read a text`() {
+        val message = TextReceived("123", "code")
+        assertEquals("123", textData(message, null).getString("sender"))
+        assertEquals("code", textData(message, Permissions(granted = setOf(Permission.SMS))).getString("text"))
+        assertEquals(0, textData(message, Permissions(granted = setOf(Permission.NOTIFY))).length())
     }
 }

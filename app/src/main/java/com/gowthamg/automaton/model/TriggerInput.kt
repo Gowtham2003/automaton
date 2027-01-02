@@ -13,6 +13,15 @@ data class ShownNotification(
     val sentAt: Long = 0
 )
 
+/** A text message, joined if it came in parts. Either field can be empty. */
+data class TextReceived(val sender: String, val text: String)
+
+/** Joins the sender and body of each part of one message, or null if there are none. */
+fun joinParts(parts: List<Pair<String?, String?>>): TextReceived? {
+    if (parts.isEmpty()) return null
+    return TextReceived(parts.first().first.orEmpty(), parts.joinToString("") { it.second.orEmpty() })
+}
+
 /** The trigger's `type` in scripts and packages. */
 val Trigger.scriptType: String
     get() = when (this) {
@@ -34,6 +43,7 @@ val Trigger.scriptType: String
         is Trigger.Nfc -> "nfc"
         is Trigger.AppNotification -> "notification"
         is Trigger.CalendarEvent -> "calendar"
+        is Trigger.TextMessage -> "sms"
     }
 
 /**
@@ -60,6 +70,12 @@ fun notificationData(shown: ShownNotification, appName: String, permissions: Per
         .put("packageName", shown.app)
         .put("title", shown.title)
         .put("text", shown.text)
+
+/** What `atm.context.trigger` has of a text message. As for notifications, a restricted script needs permission. */
+fun textData(message: TextReceived, permissions: Permissions?): JSONObject =
+    if (permissions != null && Permission.SMS !in permissions) JSONObject() else JSONObject()
+        .put("sender", message.sender)
+        .put("text", message.text)
 
 private val LINK = Regex("https?://[^\\s<>\"]+", RegexOption.IGNORE_CASE)
 

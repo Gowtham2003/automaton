@@ -395,6 +395,7 @@ internal fun startedBy(event: String): String = when (eventKind(event)) {
     EventKind.PHONE_START -> "The phone starting"
     EventKind.NFC -> "An NFC tag"
     EventKind.NOTIFICATION -> "A notification"
+    EventKind.TEXT_MESSAGE -> "A text message"
     EventKind.CALENDAR -> "A calendar event"
     EventKind.ROUTINE -> "Another routine"
     EventKind.REPEAT -> "Repeat: ${event.replaceFirstChar { it.lowercase() }}"

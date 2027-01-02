@@ -199,6 +199,7 @@ fun ExportScreen(automation: Automation, onExported: (PluginInfo) -> Unit, onBac
             PermissionSwitch("Open apps and any website", Permission.OPEN)
             PermissionSwitch("Copy text", Permission.CLIPBOARD)
             PermissionSwitch("Read the notifications that start it", Permission.READ_NOTIFICATIONS)
+            PermissionSwitch("Read the texts that start it", Permission.SMS)
             PermissionSwitch("Read your calendar events", Permission.CALENDAR)
             PermissionSwitch("Add events to your calendar", Permission.CALENDAR_ADD)
             PermissionSwitch("See what's playing", Permission.NOW_PLAYING)

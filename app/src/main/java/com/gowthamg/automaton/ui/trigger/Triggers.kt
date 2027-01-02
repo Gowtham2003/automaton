@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -58,6 +59,7 @@ private val Trigger.icon: ImageVector
         is Trigger.Nfc -> AutomatonIcons.Nfc
         is Trigger.AppNotification -> Icons.Filled.Notifications
         is Trigger.CalendarEvent -> Icons.Filled.DateRange
+        is Trigger.TextMessage -> Icons.Filled.Email
     }
 
 internal val Trigger.colors: TriggerColors
@@ -81,6 +83,7 @@ internal val Trigger.colors: TriggerColors
             is Trigger.Nfc -> it.nfc
             is Trigger.AppNotification -> it.notification
             is Trigger.CalendarEvent -> it.calendar
+            is Trigger.TextMessage -> it.sms
         }
     }
 
@@ -125,7 +128,7 @@ private val Trigger.group: TriggerGroup
         is Trigger.Manual, is Trigger.Share, is Trigger.Nfc -> TriggerGroup.YOU
         is Trigger.NetworkChange, is Trigger.Wifi, is Trigger.Vpn, is Trigger.UsbDevice, is Trigger.Headphones, is Trigger.Bluetooth -> TriggerGroup.CONNECTIONS
         is Trigger.PhoneStart, is Trigger.BatteryLevel, is Trigger.Charger, is Trigger.Screen,
-        is Trigger.AppNotification -> TriggerGroup.PHONE
+        is Trigger.AppNotification, is Trigger.TextMessage -> TriggerGroup.PHONE
     }
 
 private val Trigger.typeDescription: String
@@ -148,6 +151,7 @@ private val Trigger.typeDescription: String
         is Trigger.Nfc -> "You hold the phone to a tag"
         is Trigger.AppNotification -> "From an app, or with words you choose"
         is Trigger.CalendarEvent -> "An event starts or ends"
+        is Trigger.TextMessage -> "From a sender, or with words you choose"
     }
 
 @Composable
@@ -230,6 +234,13 @@ internal fun Trigger.sentence(noteMissing: Boolean = true): String = when (this)
         words.isEmpty() -> "When ${appName(app)} shows a notification"
         app.isEmpty() -> "When a notification contains “$words”"
         else -> "When a notification from ${appName(app)} contains “$words”"
+    }
+    is Trigger.TextMessage -> when {
+        !isChosen -> "When a text arrives" + note(noteMissing, "not chosen yet")
+        any -> "When any text arrives"
+        words.isBlank() -> "When a text from $from arrives"
+        from.isBlank() -> "When a text contains “$words”"
+        else -> "When a text from $from contains “$words”"
     }
     is Trigger.CalendarEvent -> buildString {
         val event = if (atStart) "an event starts" else "an event ends"

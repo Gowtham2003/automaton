@@ -194,6 +194,10 @@ object AutomationJson {
         is Trigger.AppNotification -> JSONObject().put("type", "AppNotification")
                                                .put("app", app)
                                                .put("words", words)
+        is Trigger.TextMessage  -> JSONObject().put("type", "TextMessage")
+                                               .put("from", from)
+                                               .put("words", words)
+                                               .put("any", any)
         is Trigger.CalendarEvent -> JSONObject().put("type", "CalendarEvent")
                                                .put("atStart", atStart)
                                                .put("offset", offset)
@@ -279,6 +283,7 @@ object AutomationJson {
         "Bluetooth"     -> Trigger.Bluetooth(getString("address"), getString("name"), getBoolean("connected"))
         "Nfc"           -> Trigger.Nfc(getString("tagId"), getString("name"))
         "AppNotification" -> Trigger.AppNotification(getString("app"), getString("words"))
+        "TextMessage"   -> Trigger.TextMessage(getString("from"), getString("words"), getBoolean("any"))
         "CalendarEvent" -> Trigger.CalendarEvent(
             getBoolean("atStart"), getInt("offset"), getString("calendar"), getString("account"), getString("words")
         )
