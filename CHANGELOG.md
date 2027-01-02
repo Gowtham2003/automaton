@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Routines can start when a text message arrives: from a sender, containing words, or any message. Plugins need permission to read it.
 - The home screen says so if Android didn't start Automaton after a restart. On Xiaomi phones, setup and Settings also lead to the Autostart switch.
 - Scripts can list upcoming calendar events with `atm.calendar.events()` and add events with `atm.calendar.add()`.
 - Routines can put back what they changed when their trigger ends: turn on **Put it back when it ends** to return sound, volume, Do Not Disturb, brightness, screen timeout and torch to how they were, for example when you leave a Wi-Fi network. Daily time and sunrise or sunset triggers can have an end time.
