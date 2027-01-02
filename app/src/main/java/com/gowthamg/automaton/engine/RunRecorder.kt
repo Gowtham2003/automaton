@@ -91,12 +91,17 @@ internal class RunRecorder(
             event          = event,
             scheduledAt    = scheduledAt
         )
+        add(record)
+        logRun(automation.id, automation.name, event, record.durationMs ?: 0, lines)
+        return lines
+    }
+
+    /** Keeps a record of something a routine did. */
+    fun add(record: RunRecord) {
         runLogs.add(0, record)
         if (runLogs.size > RunLogStore.CAPACITY) runLogs.removeAt(runLogs.lastIndex)
         publish()
         scope.launch { runLogStore.append(record) }
-        logRun(automation.id, automation.name, event, record.durationMs ?: 0, lines)
-        return lines
     }
 
     fun setSkip(automationId: String, skip: Skip?) {

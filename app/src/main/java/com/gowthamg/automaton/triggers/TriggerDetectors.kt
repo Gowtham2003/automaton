@@ -125,6 +125,9 @@ class BluetoothTracker {
         return gone
     }
 
+    /** Whether any device is connected. */
+    val anyLinked get() = links.values.any { it.isNotEmpty() }
+
     /** Call once the device's links have settled. Returns whether it is connected, or null if that isn't new. */
     fun settle(address: String): Boolean? {
         val connected = !links[address].isNullOrEmpty()

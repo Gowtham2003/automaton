@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         if (Access.NOTIFICATIONS in before && Access.NOTIFICATIONS !in missingAccess) service?.showNotification()
         if (Access.WIFI_NAMES in before && Access.WIFI_NAMES !in missingAccess) service?.triggerManager?.restartWifi()
         service?.triggerManager?.syncAlarms()
+        service?.triggerManager?.retryPutBack()
     }
 
     private fun findMissingAccess(): Set<Access> = buildSet {

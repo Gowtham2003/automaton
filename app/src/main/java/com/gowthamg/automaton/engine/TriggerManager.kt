@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.PowerManager
+import android.provider.Settings
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -20,6 +21,11 @@ import com.gowthamg.automaton.model.Action
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Condition
 import com.gowthamg.automaton.model.EVENT_MANUAL
+import com.gowthamg.automaton.model.EVENT_PUT_BACK
+import com.gowthamg.automaton.model.Held
+import com.gowthamg.automaton.model.PhoneSetting
+import com.gowthamg.automaton.model.RunRecord
+import com.gowthamg.automaton.model.hasEnd
 import com.gowthamg.automaton.model.EVENT_ROUTINE
 import com.gowthamg.automaton.model.NO_CONDITIONS
 import com.gowthamg.automaton.model.Permissions
@@ -36,6 +42,7 @@ import com.gowthamg.automaton.model.tagId
 import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.model.triggerInput
 import com.gowthamg.automaton.model.unmet
+import com.gowthamg.automaton.phone.AndroidPhoneStates
 import com.gowthamg.automaton.phone.RunHost
 import com.gowthamg.automaton.phone.currentBatteryLevel
 import com.gowthamg.automaton.phone.isPluggedInNow
@@ -43,7 +50,10 @@ import com.gowthamg.automaton.phone.readOccurrences
 import com.gowthamg.automaton.plugin.Backup
 import com.gowthamg.automaton.plugin.restoredInto
 import com.gowthamg.automaton.script.JsBridge
+import com.gowthamg.automaton.store.AutomationJson
 import com.gowthamg.automaton.store.AutomationStore
+import com.gowthamg.automaton.store.HeldSaver
+import com.gowthamg.automaton.store.HeldStore
 import com.gowthamg.automaton.store.SecretBox
 import com.gowthamg.automaton.store.StorageStore
 import com.gowthamg.automaton.triggers.LOAD_WAKE_MS
@@ -95,9 +105,32 @@ class TriggerManager(
         onRunRoutine = ::runRoutine,
         decrypt = secretBox::decrypt
     )
-    private val triggerHost = TriggerHost(context, scope, automations) { automation, trigger, data, scheduledAt ->
-        fireAutomation(automation, trigger.displayName, trigger.scriptType, data, scheduledAt)
-    }
+    private val heldStore = HeldStore(context)
+
+    /** What routines hold and are to put back, as the screens see it. */
+    var held by mutableStateOf(heldStore.held)
+        private set
+
+    private val putBack = PutBack(
+        store = object : HeldSaver {
+            override var held: Held
+                get() = this@TriggerManager.held
+                set(value) {
+                    heldStore.held = value
+                    this@TriggerManager.held = value
+                }
+        },
+        phone = AndroidPhoneStates(context),
+        now = System::currentTimeMillis,
+        bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) }
+    )
+    private val triggerHost = TriggerHost(
+        context, scope, automations,
+        fire = { automation, trigger, data, scheduledAt ->
+            fireAutomation(automation, trigger.displayName, trigger.scriptType, data, scheduledAt, trigger = trigger)
+        },
+        end = ::endTriggers
+    )
     private val sources = TriggerSources(triggerHost, find = ::find)
     private val firing = Firing(
         unmetCondition = ::unmetCondition,
@@ -126,6 +159,7 @@ class TriggerManager(
             automations.forEach { sources.prime(it) }
             if (saved.isNotEmpty()) syncTriggers() else sources.syncNotifications()
             recorder.load()
+            retryPutBack()
         }
     }
 
@@ -147,6 +181,7 @@ class TriggerManager(
         persist()
         recorder.forget(id)
         scope.launch { StorageStore(context, id).clear() }
+        if (automation.putBack) release(id, automation.name)
     }
 
     fun update(automation: Automation) {
@@ -160,9 +195,23 @@ class TriggerManager(
             sources.unprime(old)
             automations[index] = automation
             sources.prime(automation)
+            if (old.changesWhatItHolds(automation)) release(automation.id, automation.name)
         }
         syncTriggers()
         persist()
+    }
+
+    /** Whether what a routine holds no longer fits it, so that it is put back at once. */
+    private fun Automation.changesWhatItHolds(new: Automation) =
+        putBack && (!new.enabled || triggers != new.triggers || actions != new.actions ||
+            script != new.script || !new.putBack)
+
+    /** Puts back what the routine holds, without waiting for its triggers to end. */
+    fun putBackNow(id: String) = release(id, nameOf(id))
+
+    /** Tries again what couldn't be put back, as when the app is opened. */
+    fun retryPutBack() {
+        putBack.pending().forEach { release(it, nameOf(it), isRetry = true) }
     }
 
     /**
@@ -364,6 +413,64 @@ class TriggerManager(
     private fun launchAwake(maxMs: Long, block: suspend CoroutineScope.() -> Unit) =
         scope.launchAwake(context, maxMs, block)
 
+    // — Putting back —
+
+    private fun endTriggers(matches: (Automation, Trigger) -> Boolean) {
+        automations.filter { it.enabled && it.putBack }.forEach { automation ->
+            automation.triggers.filter { matches(automation, it) }.forEach { trigger ->
+                launchAwake(PUT_BACK_WAKE_MS) {
+                    // After the run that made the change, which may still be going
+                    firing.end(automation.id) {
+                        if (putBack.ended(automation.id, startKey(trigger))) finish(automation.id, automation.name)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun release(id: String, name: String, isRetry: Boolean = false) {
+        launchAwake(PUT_BACK_WAKE_MS) {
+            firing.end(id) { if (!isRetry || id in putBack.pending()) finish(id, name, isRetry) }
+        }
+    }
+
+    private fun nameOf(id: String) = automations.firstOrNull { it.id == id }?.name ?: "A deleted routine"
+
+    /** Identifies a trigger among those that started a routine. */
+    private fun startKey(trigger: Trigger) = AutomationJson.encodeTriggers(listOf(trigger))
+
+    /** Puts back what the routine holds and records what happened. */
+    private fun finish(id: String, name: String, isRetry: Boolean = false) {
+        val report = putBack.release(id)
+        // A retry that got nowhere was already said
+        if (report.put.isEmpty() && report.leftAlone.isEmpty() && (isRetry || report.failed.isEmpty())) return
+        fun List<PhoneSetting>.listed() = joinToString { it.label }
+        val lines = listOfNotNull(
+            report.put.takeIf { it.isNotEmpty() }?.let { "Put back: ${it.listed()}" },
+            report.leftAlone.takeIf { it.isNotEmpty() }?.let { "Left alone, changed since: ${it.listed()}" },
+            report.failed.takeIf { it.isNotEmpty() }?.let { "Error: Couldn't put back: ${it.listed()}" }
+        )
+        recorder.add(
+            RunRecord(
+                automationId = id, automationName = name, triggeredAt = System.currentTimeMillis(),
+                success = report.failed.isEmpty(), output = lines.joinToString("\n"), event = EVENT_PUT_BACK
+            )
+        )
+        Logs.get()?.add(id, "put back", "\"$name\" ${lines.joinToString("; ")}")
+        val tag = "putback:$id"
+        if (report.failed.isEmpty()) {
+            host.removeNotification(tag)
+            // What failed before may work now
+            putBack.pending().filter { it != id }.forEach { release(it, nameOf(it), isRetry = true) }
+        } else {
+            host.notify(
+                "$name couldn't put things back",
+                "Check that Automaton still has access, then open it.",
+                tag, null
+            )
+        }
+    }
+
     /** The condition that keeps a triggered automation from running, or null. */
     private suspend fun unmetCondition(automation: Automation): Condition? {
         if (automation.conditions == NO_CONDITIONS) return null
@@ -402,7 +509,7 @@ class TriggerManager(
      */
     private fun fireAutomation(
         automation: Automation, event: String, type: String, data: JSONObject, scheduledAt: Long? = null,
-        chain: List<String> = emptyList()
+        chain: List<String> = emptyList(), trigger: Trigger? = null
     ) {
         val triggeredAt = System.currentTimeMillis()
         val screen = if (isScreenOn()) "on" else "off"
@@ -412,7 +519,7 @@ class TriggerManager(
         )
         // Long enough to wait for a full queue. It is released as soon as this run is over
         launchAwake(ScriptRunner.TIMEOUT_MS * (Firing.MAX_WAITING_RUNS + 1) + LOAD_WAKE_MS) {
-            firing.fire(automation, Cause(event, type, data, triggeredAt, scheduledAt, chain))
+            firing.fire(automation, Cause(event, type, data, triggeredAt, scheduledAt, chain, trigger))
         }
     }
 
@@ -420,11 +527,17 @@ class TriggerManager(
         val event = cause.event
         // A script may run another routine, so they all have to be there
         loading.join()
+        // Only a run that something will end notes what it changes
+        val trigger = cause.trigger?.takeIf { automation.putBack && it.hasEnd && it in automation.triggers }
+        if (trigger != null) putBack.begin(automation.id, startKey(trigger))
         val lines = recorder.record(automation, event, cause.triggeredAt, cause.scheduledAt) {
             val contextJson = JSONObject()
                 .put("trigger", triggerInput(cause.type, event, cause.triggeredAt, cause.scheduledAt, cause.data))
                 .put("appOpen", host.isAppForeground)
-            runner.run(automation, contextJson, cause.chain + automation.id)
+            runner.run(
+                automation, contextJson, cause.chain + automation.id,
+                trigger?.let { putBack.recorder(automation.id) }
+            )
         }
         host.routineRan(automation.name)
         // In the app, the screen already shows the result
@@ -445,5 +558,7 @@ class TriggerManager(
 
     private companion object {
         const val DAY_MS = 24 * 60 * 60_000L
+        /** An end waits for the run before it, which can take the whole of a script's time. */
+        const val PUT_BACK_WAKE_MS = ScriptRunner.TIMEOUT_MS + LOAD_WAKE_MS
     }
 }

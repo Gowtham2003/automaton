@@ -14,6 +14,7 @@ import com.gowthamg.automaton.log.requestDetail
 import com.gowthamg.automaton.log.requestText
 import com.gowthamg.automaton.model.NewEvent
 import com.gowthamg.automaton.model.Permissions
+import com.gowthamg.automaton.model.PhoneSetting
 import com.gowthamg.automaton.model.PlugType
 import com.gowthamg.automaton.model.WallpaperScreen
 import com.gowthamg.automaton.net.RequestInfo
@@ -35,7 +36,9 @@ class AndroidPhone(
     /** Takes a routine's ID or name, and throws if it can't be run. */
     private val onRunRoutine: (String) -> Unit,
     /** Who the debug log says this run is of. */
-    private val logRoutine: String
+    private val logRoutine: String,
+    /** Notes changes that are to be put back. The sound and screen passed in note their own. */
+    private val recorder: ChangeRecorder? = null
 ) : Phone, MessagePhone by messages, SoundPhone by sound, ScreenPhone by screen, OpenPhone by opener {
 
     override fun vibrate(ms: Long) =
@@ -48,7 +51,9 @@ class AndroidPhone(
     /** Android turns it off again if Automaton stops running. */
     override fun torch(on: Boolean) {
         try {
-            context.setTorch(on)
+            // Only turning it on is something to put back
+            if (on && recorder != null) recorder.record(PhoneSetting.TORCH) { context.setTorch(true) }
+            else context.setTorch(on)
         } catch (_: CameraAccessException) {
             error("The torch can't be used while the camera is in use")
         }

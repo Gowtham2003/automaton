@@ -89,7 +89,9 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
     private fun checkBatteryTriggers(level: Int) {
         host.automations.filter { it.enabled }.forEach { automation ->
             automation.triggers.filterIsInstance<Trigger.BatteryLevel>().forEach { trigger ->
-                if (batteryEdges.update(batteryKey(automation, trigger), trigger.isMet(level))) {
+                val isMet = trigger.isMet(level)
+                if (!isMet && automation.putBack) host.end { a, t -> a.id == automation.id && t == trigger }
+                if (batteryEdges.update(batteryKey(automation, trigger), isMet)) {
                     val data = JSONObject()
                         .put("level", level)
                         .put("threshold", trigger.threshold)
@@ -104,6 +106,7 @@ internal class PowerSource(private val host: TriggerHost) : TriggerSource {
     private fun onPlug(plug: PlugType?) {
         charger?.report(plug) { old, new ->
             val fired = chargerTriggers(old, new)
+            fired.forEach(host::endAll)
             host.automations.runsFor { it in fired }.forEach { (automation, trigger) ->
                 val changed = trigger as Trigger.Charger
                 val data = JSONObject()

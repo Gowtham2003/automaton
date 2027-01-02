@@ -6,6 +6,8 @@ import android.os.ParcelFileDescriptor
 import androidx.datastore.preferences.core.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gowthamg.automaton.model.Action
+import com.gowthamg.automaton.model.toScript
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.BatteryCondition
 import com.gowthamg.automaton.model.Trigger
@@ -104,6 +106,49 @@ class TriggerManagerTest {
         } finally {
             listOf("a", "b", "c").forEach { StorageStore(context, it).clear() }
         }
+    }
+
+    private fun timeout() = android.provider.Settings.System.getInt(
+        instrumentation.targetContext.contentResolver, android.provider.Settings.System.SCREEN_OFF_TIMEOUT
+    )
+
+    /** A routine that shortens the screen timeout while charging, saved with the phone unplugged. */
+    private suspend fun addPutBackRoutine(): Automation {
+        shell("appops set ${instrumentation.targetContext.packageName} WRITE_SETTINGS allow")
+        shell("settings put system screen_off_timeout 60000")
+        shell("dumpsys battery unplug")
+        delay(3_000)
+        val actions = listOf<Action>(Action.SetScreenTimeout(15))
+        val automation = Automation(
+            name = "Quick sleep", triggers = listOf(Trigger.Charger(connected = true)),
+            script = actions.toScript(), actions = actions, putBack = true
+        )
+        manager.add(automation)
+        delay(1_000)
+        return automation
+    }
+
+    @Test
+    fun whatARoutineChangedIsPutBackWhenItsTriggerEnds() = onMain {
+        addPutBackRoutine()
+        shell("dumpsys battery set ac 1")
+        delay(8_000)
+        assertEquals(15_000, timeout())
+        shell("dumpsys battery unplug")
+        delay(6_000)
+        assertEquals(60_000, timeout())
+        assertTrue(manager.runLogs.first().output.startsWith("Put back: screen timeout"))
+    }
+
+    @Test
+    fun turningARoutineOffPutsBackAtOnce() = onMain {
+        val automation = addPutBackRoutine()
+        shell("dumpsys battery set ac 1")
+        delay(8_000)
+        assertEquals(15_000, timeout())
+        manager.update(automation.copy(enabled = false))
+        delay(1_000)
+        assertEquals(60_000, timeout())
     }
 
     @Test

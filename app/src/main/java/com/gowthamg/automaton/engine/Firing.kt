@@ -6,7 +6,9 @@ import com.gowthamg.automaton.model.SCREEN_EVENTS
 import com.gowthamg.automaton.model.SEEN_EVENTS
 import com.gowthamg.automaton.model.Skip
 import com.gowthamg.automaton.model.SkipReason
+import com.gowthamg.automaton.model.Trigger
 import com.gowthamg.automaton.model.USER_EVENTS
+import kotlinx.coroutines.CompletableDeferred
 import org.json.JSONObject
 
 /** Why a routine is to run. */
@@ -20,7 +22,9 @@ internal data class Cause(
     /** The time a daily or repeat trigger was set for. */
     val scheduledAt: Long? = null,
     /** The IDs of the routines that led to this run. */
-    val chain: List<String> = emptyList()
+    val chain: List<String> = emptyList(),
+    /** The trigger that fired, or null if none did, as for a run the user started. */
+    val trigger: Trigger? = null
 )
 
 /**
@@ -41,11 +45,34 @@ internal class Firing(
     /** One routine's runs take turns, since two at once would lose each other's changes to storage. */
     private val queue = RunQueue(MAX_WAITING_RUNS)
 
+    /** The runs, by routine ID, that are still finding out whether they run. */
+    private val checking = mutableMapOf<String, MutableList<CompletableDeferred<Unit>>>()
+
     /** Whether a run of the routine is in progress or waiting. */
     fun isBusy(id: String) = queue.isBusy(id)
 
+    /** Calls [block] once the runs of the routine that started before this are over. */
+    suspend fun end(id: String, block: suspend () -> Unit) {
+        checking[id]?.toList()?.forEach { it.await() }
+        queue.run(id, limit = false) { block() }
+    }
+
     /** Returns once the run is over, or it is clear that there won't be one. */
     suspend fun fire(automation: Automation, cause: Cause) {
+        val check = CompletableDeferred<Unit>()
+        checking.getOrPut(automation.id, ::mutableListOf).add(check)
+        fun checked() {
+            checking[automation.id]?.let { if (it.remove(check) && it.isEmpty()) checking.remove(automation.id) }
+            check.complete(Unit)
+        }
+        try {
+            fire(automation, cause, ::checked)
+        } finally {
+            checked()
+        }
+    }
+
+    private suspend fun fire(automation: Automation, cause: Cause, checked: () -> Unit) {
         val event = cause.event
         fun skip(reason: SkipReason) = skipped(automation.id, Skip(cause.triggeredAt, event, reason))
 
@@ -60,7 +87,7 @@ internal class Firing(
         // The screen can turn on and off faster than a run ends
         if (event in SCREEN_EVENTS && isBusy) return skip(SkipReason.StillRunning)
         if (isBusy && event in SEEN_EVENTS) tell("${automation.name} will run after its current run")
-        val queued = queue.run(automation.id) { waited ->
+        val queued = queue.run(automation.id, onJoined = checked) { waited ->
             var latest = automation
             if (waited) {
                 // It may have been edited, turned off or deleted since

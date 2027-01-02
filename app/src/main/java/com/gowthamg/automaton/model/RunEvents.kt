@@ -6,6 +6,9 @@ internal val EVENT_MANUAL = Trigger.Manual.displayName
 /** The run was started by another routine, not by a trigger. */
 internal const val EVENT_ROUTINE = "routine"
 
+/** The record of a routine putting back what it changed, which isn't a run of its script. */
+internal const val EVENT_PUT_BACK = "put back"
+
 /** Runs the user just started by choosing the automation, so its conditions don't matter. */
 internal val USER_EVENTS = setOf(EVENT_MANUAL, Trigger.Share.displayName)
 

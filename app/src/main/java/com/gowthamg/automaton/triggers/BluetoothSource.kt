@@ -50,6 +50,12 @@ internal class BluetoothSource(private val host: TriggerHost) : TriggerSource {
     private fun settleBluetooth(address: String) {
         settlings.getOrPut(address, host::settling).after {
             val connected = bluetoothTracker?.settle(address) ?: return@after
+            val anyLinked = bluetoothTracker?.anyLinked == true
+            host.end { _, t ->
+                t is Trigger.Bluetooth && t.connected != connected &&
+                    // "Any device" is connected until the last one goes
+                    (t.address == address || t.address.isEmpty() && (connected || !anyLinked))
+            }
             val matches = { trigger: Trigger -> trigger is Trigger.Bluetooth && trigger.isFor(address, connected) }
             host.automations.runsFor(matches).forEach { (automation, trigger) ->
                 val data = JSONObject().put("name", (trigger as Trigger.Bluetooth).name).put("connected", connected)

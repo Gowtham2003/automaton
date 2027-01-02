@@ -24,11 +24,19 @@ class RunQueue(private val maxWaiting: Int) {
      * Calls [block] when it is its turn, telling it whether it had to wait. Returns false straight away,
      * without calling it, if too many are waiting.
      */
-    suspend fun run(key: String, block: suspend (waited: Boolean) -> Unit): Boolean {
+    suspend fun run(
+        key: String,
+        /** False for what is never turned away, however many wait. */
+        limit: Boolean = true,
+        /** Called once its place in the line is taken. */
+        onJoined: () -> Unit = {},
+        block: suspend (waited: Boolean) -> Unit
+    ): Boolean {
         val line = lines.getOrPut(key, ::Line)
-        if (line.size > maxWaiting) return false
+        if (limit && line.size > maxWaiting) return false
         val waited = line.size > 0
         line.size++
+        onJoined()
         try {
             line.turn.withLock { block(waited) }
         } finally {

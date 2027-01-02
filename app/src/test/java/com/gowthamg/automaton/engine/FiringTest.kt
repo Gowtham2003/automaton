@@ -29,8 +29,14 @@ class FiringTest {
     /** Runs end when this does. */
     private var gate = CompletableDeferred(Unit)
 
+    /** Condition checks end when this does. */
+    private var checked = CompletableDeferred(Unit)
+
     private val firing = Firing(
-        unmetCondition = { unmet },
+        unmetCondition = {
+            checked.await()
+            unmet
+        },
         current = { stored },
         skipped = { _, skip -> skips.add(skip.reason) },
         tell = { told.add(it) },
@@ -114,4 +120,29 @@ class FiringTest {
         assertEquals(listOf<SkipReason>(SkipReason.QueueFull), skips)
         assertEquals(Firing.MAX_WAITING_RUNS + 1, ran.size)
     }
+
+    @Test
+    fun `an end waits for the run that is going on`() = runBlocking {
+        gate = CompletableDeferred()
+        coroutineScope {
+            launch(start = CoroutineStart.UNDISPATCHED) { fire("network") }
+            launch(start = CoroutineStart.UNDISPATCHED) { firing.end("a") { ran.add("end") } }
+            assertEquals(emptyList<String>(), ran)
+            gate.complete(Unit)
+        }
+        assertEquals(listOf("Lamp network", "end"), ran)
+    }
+
+    @Test
+    fun `an end waits for a start that is still checking conditions`() = runBlocking {
+        checked = CompletableDeferred()
+        coroutineScope {
+            launch(start = CoroutineStart.UNDISPATCHED) { fire("network") }
+            launch(start = CoroutineStart.UNDISPATCHED) { firing.end("a") { ran.add("end") } }
+            assertEquals(emptyList<String>(), ran)
+            checked.complete(Unit)
+        }
+        assertEquals(listOf("Lamp network", "end"), ran)
+    }
+
 }

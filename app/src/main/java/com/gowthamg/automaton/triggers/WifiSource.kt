@@ -98,6 +98,7 @@ internal class WifiSource(private val host: TriggerHost) : TriggerSource {
     private fun settleWifi() {
         settling.after {
             val fired = wifiCallback?.tracker?.update(latestWifi).orEmpty()
+            fired.forEach(host::endAll)
             host.automations.runsFor { it in fired }.forEach { (automation, trigger) ->
                 val wifi = trigger as Trigger.Wifi
                 val data = JSONObject().put("name", wifi.ssid).put("connected", wifi.connected)

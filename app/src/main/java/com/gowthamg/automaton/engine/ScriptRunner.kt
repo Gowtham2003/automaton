@@ -1,6 +1,7 @@
 package com.gowthamg.automaton.engine
 
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.webkit.WebView
 import androidx.javascriptengine.EvaluationFailedException
@@ -30,6 +31,9 @@ import com.gowthamg.automaton.phone.AndroidPhone
 import com.gowthamg.automaton.phone.AndroidOpener
 import com.gowthamg.automaton.phone.AndroidScreen
 import com.gowthamg.automaton.phone.AndroidSound
+import com.gowthamg.automaton.phone.ChangeRecorder
+import com.gowthamg.automaton.phone.RecordingScreen
+import com.gowthamg.automaton.phone.RecordingSound
 import com.gowthamg.automaton.phone.RunHost
 import com.gowthamg.automaton.phone.RunMessages
 import com.gowthamg.automaton.script.JsBridge
@@ -76,7 +80,9 @@ internal class ScriptRunner(
     private var jsSandbox: JavaScriptSandbox? = null
 
     /** Runs an automation's script with its settings and permissions. [chain] is as in [routineToRun]. */
-    suspend fun run(automation: Automation, contextJson: JSONObject, chain: List<String>): List<JsBridge.OutputLine> {
+    suspend fun run(
+        automation: Automation, contextJson: JSONObject, chain: List<String>, recorder: ChangeRecorder? = null
+    ): List<JsBridge.OutputLine> {
         val values = withContext(Dispatchers.IO) { automation.effectiveSettings(decrypt) }
         val missing = automation.settings.filter { it.key !in values }
         if (missing.isNotEmpty()) return errorLines("Fill in these settings first: ${missing.joinToString { it.label }}")
@@ -90,7 +96,8 @@ internal class ScriptRunner(
             automation.permissions?.resolve(values),
             automation.actions,
             chain,
-            automation.opensWithoutTap
+            automation.opensWithoutTap,
+            recorder
         )
     }
 
@@ -105,7 +112,8 @@ internal class ScriptRunner(
         permissions: Permissions? = null,
         actions: List<Action>? = null,
         chain: List<String> = emptyList(),
-        opensWithoutTap: Boolean = false
+        opensWithoutTap: Boolean = false,
+        recorder: ChangeRecorder? = null
     ): List<JsBridge.OutputLine> {
         val ctx = contextJson ?: JSONObject()
             .put(
@@ -140,11 +148,15 @@ internal class ScriptRunner(
                     record = { bridge.appendOutput(it) }
                 )
                 val phone = AndroidPhone(
-                    context, messages, sound, screen,
+                    context, messages,
+                    if (recorder == null) sound
+                    else RecordingSound(sound, recorder, Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM),
+                    if (recorder == null) screen else RecordingScreen(screen, recorder),
                     opener.forRun(opening),
                     onWidgetText = if (isPlayground) null else { text -> onWidgetText(storageOwner, text) },
                     onRunRoutine = { wanted -> onRunRoutine(wanted, chain) },
-                    logRoutine = if (isPlayground) PLAYGROUND else storageOwner
+                    logRoutine = if (isPlayground) PLAYGROUND else storageOwner,
+                    recorder = recorder
                 )
                 bridge = JsBridge(scope, phone, StorageStore(context, storageOwner), permissions)
 
