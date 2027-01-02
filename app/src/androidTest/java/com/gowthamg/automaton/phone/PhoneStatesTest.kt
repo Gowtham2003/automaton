@@ -4,6 +4,7 @@ import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gowthamg.automaton.model.PhoneSetting
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -25,6 +26,12 @@ class PhoneStatesTest {
     fun allow() {
         shell("cmd notification allow_dnd ${context.packageName}")
         shell("appops set ${context.packageName} WRITE_SETTINGS allow")
+    }
+
+    // Other tests expect the app to be without this access
+    @After
+    fun revoke() {
+        shell("cmd notification disallow_dnd ${context.packageName}")
     }
 
     /** Writes [value], reads it back and puts the earlier one back. */
