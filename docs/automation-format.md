@@ -97,6 +97,7 @@ import { rainSoon } from './lib/weather.js';
 - A path starts with `./` or `../`, ends in `.js` and stays inside the package. There is no `import()`, no `import.meta`, and no import of a package name or an address.
 - `main` can still use `await` and `return` outside functions. Imported files can use `await`, not `return`.
 - Imported values are copied once a file has run, so importers don't see a variable it changes later.
+- A name that two `export *` lines give from different files can't be imported.
 - The names `__modules` and `__default` are taken.
 
 Automaton joins the files into one script when it reads the package, so that script is what is shown before installing and what runs, with the same permissions for all of it. The joined script has to be within the 1 MB limit too. "Duplicate and edit" and export give that one script. A missing file, an import cycle or a mistake in the code blocks the import, naming the file. Files that nothing imports are ignored.

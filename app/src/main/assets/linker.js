@@ -6473,6 +6473,7 @@ function resolve(files, from, node) {
     const found = path.join('/');
     if (!found.endsWith('.js')) no('needs the .js extension');
     if (!Object.hasOwn(files, found)) no('is not in the package');
+    if (files[found] === null) no("isn't UTF-8 text");
     return found;
 }
 
@@ -6487,7 +6488,8 @@ function link$request(request, acorn) {
 
 function link({ main, files }, { parse, tokenizer }) {
     const modules = [];  // Wrapped files, each after what it imports
-    const exported = new Map();  // Path to the names it exports
+    // Path to the names it exports, each with the binding it comes from, or null if export * gives it two
+    const exported = new Map();
     const chain = [];
 
     /** Whether [source] is a plain script, such as one with sloppy-mode code, that was never meant as a module. */
@@ -6546,8 +6548,9 @@ function link({ main, files }, { parse, tokenizer }) {
     }
 
     function wrap(path, { imports, body, exports }) {
-        return `__modules[${JSON.stringify(path)}] = await (async () => { 'use strict'; ${imports}\n${body}\n` +
-            `return Object.freeze({ ${exports.join(', ')} }); })();\n`;
+        // Assigned rather than returned: an awaited object with an export named then is taken for a promise
+        return `await (async () => { 'use strict'; ${imports}\n${body}\n` +
+            `__modules[${JSON.stringify(path)}] = Object.freeze({ ${exports.join(', ')} }); })();\n`;
     }
 
     /** [path]'s code without its import and export syntax, loading what it imports. */
@@ -6556,6 +6559,8 @@ function link({ main, files }, { parse, tokenizer }) {
         const imports = [];
         const stars = [];
         const names = new Map();  // Exported name to the expression it has
+        const origins = new Map();  // Exported name to its binding, or to the local name that has it
+        const imported = new Map();  // Local name of an import to its binding
         const edits = [];  // [start, end, text]
 
         const from = (node) => {
@@ -6566,6 +6571,9 @@ function link({ main, files }, { parse, tokenizer }) {
         const module = (target) => `__modules[${JSON.stringify(target)}]`;
         const need = (target, node, name) => {
             if (!exported.get(target).has(name)) refuse(path, node, `${target} has no export named ${name}`);
+            if (exported.get(target).get(name) === null) {
+                refuse(path, node, `${name} is exported by more than one export * in ${target}`);
+            }
         };
 
         for (const node of body) {
@@ -6575,25 +6583,30 @@ function link({ main, files }, { parse, tokenizer }) {
                 for (const s of node.specifiers) {
                     if (s.type === 'ImportNamespaceSpecifier') {
                         imports.push(`const ${s.local.name} = ${module(target)};`);
+                        imported.set(s.local.name, `namespace ${target}`);
                         continue;
                     }
                     const name = s.type === 'ImportDefaultSpecifier' ? 'default' : nameOf(s.imported);
                     need(target, s, name);
+                    imported.set(s.local.name, exported.get(target).get(name));
                     picked.push(`${JSON.stringify(name)}: ${s.local.name}`);
                 }
                 if (picked.length) imports.push(`const {${picked.join(', ')}} = ${module(target)};`);
                 edits.push([node.start, node.end, ';']);
             } else if (node.type === 'ExportAllDeclaration') {
                 const target = from(node.source);
-                if (node.exported) names.set(nameOf(node.exported), module(target));
-                else stars.push(target);
+                if (node.exported) {
+                    names.set(nameOf(node.exported), module(target));
+                    origins.set(nameOf(node.exported), { binding: `namespace ${target}` });
+                } else stars.push(target);
                 edits.push([node.start, node.end, ';']);
             } else if (node.type === 'ExportDefaultDeclaration') {
                 const named = node.declaration.id?.name;
                 const declares = /Declaration$/.test(node.declaration.type);
                 // The declaration's own range leaves out parentheses around it, so only the keywords are replaced
-                const keywords = source.slice(node.start).match(/^export(?:\s|\/\*[\s\S]*?\*\/|\/\/.*\n)+default/)[0];
+                const keywords = source.slice(node.start).match(/^export(?:\s|\/\*[\s\S]*?\*\/|\/\/.*[\r\n\u2028\u2029])+default/)[0];
                 names.set('default', declares && named ? named : '__default');
+                origins.set('default', { binding: `${path} default` });
                 if (declares && named) {
                     edits.push([node.start, node.start + keywords.length, '']);
                 } else {
@@ -6604,7 +6617,10 @@ function link({ main, files }, { parse, tokenizer }) {
                 if (node.declaration) {
                     const declared = node.declaration.declarations?.flatMap((d) => bound(d.id)) ??
                         [node.declaration.id.name];
-                    declared.forEach((name) => names.set(name, name));
+                    declared.forEach((name) => {
+                        names.set(name, name);
+                        origins.set(name, { local: name });
+                    });
                     edits.push([node.start, node.declaration.start, '']);
                 } else {
                     const target = node.source && from(node.source);
@@ -6613,6 +6629,8 @@ function link({ main, files }, { parse, tokenizer }) {
                         if (target) need(target, s, local);
                         names.set(nameOf(s.exported),
                             target ? `${module(target)}[${JSON.stringify(local)}]` : local);
+                        origins.set(nameOf(s.exported),
+                            target ? { binding: exported.get(target).get(local) } : { local });
                     }
                     edits.push([node.start, node.end, ';']);
                 }
@@ -6622,8 +6640,20 @@ function link({ main, files }, { parse, tokenizer }) {
         // A script without any of this keeps its text, and may use the names
         if (path !== main || edits.length) body.forEach((node) => checkNames(path, node));
 
-        const all = new Set(names.keys());
-        stars.forEach((target) => exported.get(target).forEach((name) => name !== 'default' && all.add(name)));
+        const all = new Map();
+        const starred = new Map();  // Name to the file it can be read from, for those export * gives
+        for (const target of stars) {
+            for (const [name, binding] of exported.get(target)) {
+                if (name === 'default' || names.has(name)) continue;
+                if (all.has(name) && all.get(name) !== binding) all.set(name, null);
+                else all.set(name, binding);
+                starred.set(name, target);
+            }
+        }
+        // Only now, as an import may follow the export of what it imports
+        for (const [name, { local, binding }] of origins) {
+            all.set(name, local === undefined ? binding : imported.get(local) ?? `${path} ${local}`);
+        }
         exported.set(path, all);
 
         let code = source;
@@ -6634,10 +6664,10 @@ function link({ main, files }, { parse, tokenizer }) {
             imports: imports.join(' '),
             body: code,
             exports: [
-                ...stars.map((target) =>
-                    `...Object.fromEntries(Object.entries(${module(target)}).filter(([k]) => k !== 'default'))`),
-                ...[...names].map(([name, value]) => `${JSON.stringify(name)}: ${value}`)
-            ]
+                ...[...starred].filter(([name]) => all.get(name) !== null)
+                    .map(([name, target]) => [name, `${module(target)}[${JSON.stringify(name)}]`]),
+                ...names
+            ].map(([name, value]) => `${JSON.stringify(name)}: ${value}`)
         };
     }
 

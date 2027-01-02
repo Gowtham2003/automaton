@@ -443,4 +443,28 @@ class AutomatonPackageTest {
         }
         assertMentions("larger than 1 MB", error.message.orEmpty())
     }
+
+    @Test
+    fun `a module can have spaces in its name`() {
+        val plugin = severalFiles("run()", "lib/my file.js" to "")
+        assertEquals(setOf("lib/my file.js"), plugin.modules.keys)
+    }
+
+    @Test
+    fun `a script that isn't text only blocks a package that imports it`() = runBlocking {
+        val plugin = read(
+            zip(
+                "manifest.json" to manifest(), "main.js" to "run()".toByteArray(),
+                "old.js" to byteArrayOf(0xC3.toByte(), 0x28)
+            )
+        )
+        var sent = JSONObject()
+        val linked = plugin.linked { request ->
+            sent = JSONObject(request)
+            reply("run()")(request)
+        }
+        assertTrue(sent.getJSONObject("files").isNull("old.js"))
+        assertTrue(sent.getJSONObject("files").has("old.js"))
+        assertEquals(listOf("Unused file: old.js"), linked.warnings)
+    }
 }

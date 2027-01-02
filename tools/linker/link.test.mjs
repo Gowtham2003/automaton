@@ -118,3 +118,43 @@ test("main's names don't reach the imported files", async () => {
             'export class Map { toString() { return u.host } }',
     }), '1x.ya.b1');
 });
+
+test('a comment between export and default, with CRLF', async () => {
+    assert.equal(await run({
+        'main.js': "import d from './a.js';\r\nreturn d;",
+        'a.js': 'export // why\r\ndefault 3\r\n',
+    }), 3);
+});
+
+test('a file that exports then', async () => {
+    assert.equal(await run({
+        'main.js': "import * as ns from './a.js';\nreturn typeof ns.then;",
+        'a.js': 'export function then() {}',
+    }), 'function');
+});
+
+test('a name from two export * is ambiguous', async () => {
+    const files = {
+        'index.js': "export * from './a.js';\nexport * from './b.js';",
+        'a.js': 'export const x = 1, y = 2',
+        'b.js': 'export const x = 3',
+    };
+    refuses({ ...files, 'main.js': "import {x} from './index.js'" }, /more than one export \* in index\.js/);
+    assert.equal(await run({ ...files, 'main.js': "import * as ns from './index.js';\nreturn Object.keys(ns).join();" }),
+        'y');
+});
+
+test('the same export reached twice through export * is not ambiguous', async () => {
+    assert.equal(await run({
+        'main.js': "import {x} from './index.js';\nreturn x;",
+        'index.js': "export * from './a.js';\nexport * from './b.js';",
+        'a.js': "export * from './x.js'",
+        'b.js': "export {x};\nimport {x} from './x.js';",
+        'x.js': 'export const x = 1',
+    }), 1);
+});
+
+test('a file that is not text', () => {
+    refuses({ 'main.js': "import './a.js'", 'a.js': null }, /isn't UTF-8 text/);
+    assert.deepEqual(link({ 'main.js': 'run()', 'a.js': null }).used, []);
+});

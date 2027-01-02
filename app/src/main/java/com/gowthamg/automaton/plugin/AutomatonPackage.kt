@@ -59,7 +59,7 @@ class AutomatonPackage(
     val warnings: List<String>,
     val putBack: Boolean = false,
     /** The package's other scripts by path, until [linked] joins what [script] imports into it. */
-    val modules: Map<String, String> = emptyMap(),
+    val modules: Map<String, String?> = emptyMap(),
     /** The file [script] is from. */
     private val main: String = "main.js"
 ) {
@@ -69,7 +69,9 @@ class AutomatonPackage(
      */
     suspend fun linked(linker: Linker): AutomatonPackage {
         if (modules.isEmpty() && !IMPORT_OR_EXPORT.containsMatchIn(script)) return this
-        val files = JSONObject(modules).put(main, script)
+        // One that isn't text is null, for the linker to refuse only if it is imported
+        val files = JSONObject().put(main, script)
+        modules.forEach { (path, text) -> files.put(path, text ?: JSONObject.NULL) }
         val reply = linker(JSONObject().put("main", main).put("files", files).toString())
         val (joined, used) = try {
             val json = JSONObject(reply)
@@ -115,7 +117,7 @@ class AutomatonPackage(
         private val ID = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+")
         private val CLOCK = Regex("([01][0-9]|2[0-3]):([0-5][0-9])")
         private val SCRIPT_NAME = Regex("[A-Za-z0-9._-]+\\.js")
-        private val MODULE_PATH = Regex("([A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\\.js")
+        private val MODULE_PATH = Regex("([^/\\\\\\p{Cntrl}]+/)*[^/\\\\\\p{Cntrl}]+\\.js")
         private val FIELDS = setOf(
             "format", "id", "name", "version", "triggers", "putBack", "conditions", "main", "summary", "description",
             "author", "license", "homepage", "permissions", "settings", "minApi"
@@ -215,10 +217,13 @@ class AutomatonPackage(
             return files
         }
 
-        private fun ByteArray.decode(name: String): String = try {
+        private fun ByteArray.decode(name: String): String =
+            textOrNull() ?: throw InvalidPackageException("$name isn't UTF-8 text")
+
+        private fun ByteArray.textOrNull(): String? = try {
             decodeToString(throwOnInvalidSequence = true)
         } catch (_: CharacterCodingException) {
-            throw InvalidPackageException("$name isn't UTF-8 text")
+            null
         }
 
         private fun parse(json: JSONObject, files: Map<String, ByteArray>): AutomatonPackage {
@@ -279,7 +284,7 @@ class AutomatonPackage(
             // Kept by path for linked(); they count as unused until it finds them imported
             val modules = files.keys
                 .filter { it != main && MODULE_PATH.matches(it) && it.split('/').none { part -> part == "." || part == ".." } }
-                .associateWith { files.getValue(it).decode(it) }
+                .associateWith { files.getValue(it).textOrNull() }
             val knownFiles = setOf(MANIFEST, main, "README.md", "LICENSE", "icon.png")
             return AutomatonPackage(
                 name = name,
