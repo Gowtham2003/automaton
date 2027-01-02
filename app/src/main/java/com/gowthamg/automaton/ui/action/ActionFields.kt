@@ -1,5 +1,6 @@
 package com.gowthamg.automaton.ui.action
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import com.gowthamg.automaton.model.SoundMode
 import com.gowthamg.automaton.model.VolumeType
 import com.gowthamg.automaton.model.WAITS
 import com.gowthamg.automaton.model.WallpaperScreen
+import com.gowthamg.automaton.model.silentWarning
 import com.gowthamg.automaton.ui.code.CodeField
 import com.gowthamg.automaton.ui.code.ScriptHelpSheet
 import com.gowthamg.automaton.ui.common.SecondaryText
@@ -77,6 +79,13 @@ internal fun ActionFields(action: Action, placeholders: List<Placeholder>, onCha
         is Action.SetSound -> {
             Choice(SoundMode.entries, action.mode, { it.label }) { onChange(Action.SetSound(it)) }
             Stays()
+            if (LocalPutsBack.current && action.mode == SoundMode.SILENT) {
+                val warning = silentWarning(Build.VERSION.SDK_INT)
+                SecondaryText(warning.text)
+                if (warning.offersDnd) {
+                    TextButton(onClick = { onChange(Action.DoNotDisturb(true)) }) { Text("Use Do Not Disturb instead") }
+                }
+            }
         }
         is Action.DoNotDisturb -> {
             OnOffChips(action.on) { onChange(Action.DoNotDisturb(it)) }

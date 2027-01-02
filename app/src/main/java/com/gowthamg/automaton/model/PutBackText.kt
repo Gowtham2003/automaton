@@ -36,3 +36,15 @@ private fun Trigger.endText(time: (Int, Int) -> String): String? = when (this) {
     is Trigger.Manual, is Trigger.Share, is Trigger.NetworkChange, is Trigger.Interval, is Trigger.PhoneStart,
     is Trigger.Nfc, is Trigger.AppNotification -> null
 }
+
+class SilentWarning(val text: String, val offersDnd: Boolean)
+
+/**
+ * Said where a routine that puts things back sets the phone to silent. Silent is Do Not Disturb underneath, so
+ * leaving it turns off schedules too. From Android 15 Do Not Disturb turned on by an app is its own, and safe.
+ */
+fun silentWarning(sdk: Int): SilentWarning {
+    val text = "Putting this back can also turn off a Sleep or Do Not Disturb schedule that started meanwhile."
+    return if (sdk >= 35) SilentWarning(text, offersDnd = true)
+    else SilentWarning("$text Vibrate doesn't.", offersDnd = false)
+}

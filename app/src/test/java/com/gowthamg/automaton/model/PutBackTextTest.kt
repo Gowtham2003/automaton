@@ -1,6 +1,8 @@
 package com.gowthamg.automaton.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PutBackTextTest {
@@ -37,4 +39,15 @@ class PutBackTextTest {
     @Test
     fun `says when it couldn't`() =
         assertEquals("Couldn't put everything back yet", line(pending = true))
+
+    @Test
+    fun `silent offers Do Not Disturb only where Automaton has its own`() {
+        val own = silentWarning(35)
+        assertTrue(own.offersDnd)
+        assertEquals("Putting this back can also turn off a Sleep or Do Not Disturb schedule that started meanwhile.", own.text)
+        val shared = silentWarning(34)
+        assertFalse(shared.offersDnd)
+        assertEquals("${own.text} Vibrate doesn't.", shared.text)
+    }
+
 }
