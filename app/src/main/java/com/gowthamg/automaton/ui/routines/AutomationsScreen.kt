@@ -45,9 +45,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gowthamg.automaton.access.anyRunsOnItsOwn
 import com.gowthamg.automaton.access.neededAccess
 import com.gowthamg.automaton.engine.TriggerManager
 import com.gowthamg.automaton.model.Access
+import com.gowthamg.automaton.ui.common.BootStart
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Idea
 import com.gowthamg.automaton.model.NO_CONDITIONS
@@ -73,6 +75,7 @@ fun AutomationsScreen(
     triggerManager: TriggerManager,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
+    bootStart: BootStart,
     onToggle: (Automation) -> Unit,
     onOpen: (Automation) -> Unit,
     onNewAutomation: () -> Unit,
@@ -85,6 +88,7 @@ fun AutomationsScreen(
     val automations = triggerManager.automations
     val runs = triggerManager.runLogs
     val neededAccess = automations.neededAccess(missingAccess)
+    val showBootHint = bootStart.isMissed && automations.anyRunsOnItsOwn()
     val tick by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(60_000 - System.currentTimeMillis() % 60_000)
@@ -124,6 +128,11 @@ fun AutomationsScreen(
                     FirstRoutine(onIdea, onBrowsePlugins, onRestore, besideButton)
                 }
             } else {
+                if (showBootHint) {
+                    item(key = "boot-hint") {
+                        Box(besideButton) { BootHint(bootStart) }
+                    }
+                }
                 if (neededAccess != null) {
                     item(key = "access-hint") {
                         Box(besideButton) {
@@ -358,6 +367,30 @@ private fun AutomationRow(
         } else if (Trigger.Manual in automation.triggers) {
             FilledTonalIconButton(onClick = onRun, enabled = !isRunning) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = "Run ${automation.name}")
+            }
+        }
+    }
+}
+
+@Composable
+private fun BootHint(bootStart: BootStart) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, bottom = 8.dp)
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+            Text(
+                "Your phone didn't start Automaton after restarting, so routines couldn't run until you opened " +
+                    "it. Look for “Autostart” or “Auto launch” in this app's settings.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Row(Modifier.align(Alignment.End)) {
+                TextButton(onClick = bootStart.onDismiss) { Text("Dismiss") }
+                TextButton(onClick = bootStart.onOpen) { Text("Open settings") }
             }
         }
     }

@@ -29,6 +29,7 @@ import com.gowthamg.automaton.Tiles
 import com.gowthamg.automaton.access.awaitingSetup
 import com.gowthamg.automaton.engine.TriggerManager
 import com.gowthamg.automaton.model.Access
+import com.gowthamg.automaton.ui.common.BootStart
 import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.IDEAS
 import com.gowthamg.automaton.model.duplicated
@@ -67,6 +68,7 @@ fun AutomatonApp(
     triggerManager: TriggerManager,
     missingAccess: Set<Access>,
     onAllow: (Access) -> Unit,
+    bootStart: BootStart,
     isSetupDone: Boolean,
     onSetupDone: () -> Unit
 ) {
@@ -117,6 +119,7 @@ fun AutomatonApp(
                         triggerManager = triggerManager,
                         missingAccess = missingAccess,
                         onAllow = onAllow,
+                        bootStart = bootStart,
                         onToggle = ::toggle,
                         onOpen = { navigator.open(AutomationRoute(it.id)) },
                         onNewAutomation = { navigator.open(EditAutomationRoute(null)) },
@@ -252,10 +255,11 @@ fun AutomatonApp(
                     BackHandler { done() }
                     // Also the routines it was opened for once everything is allowed, so the text stays
                     val routines = triggerManager.automations.awaitingSetup(setOf(Access.BACKGROUND))
-                    SetupScreen(routines, missingAccess, onAllow = onAllow, onDone = ::done)
+                    SetupScreen(routines, missingAccess, onAllow = onAllow, onOpenAutostart = bootStart.onOpen, onDone = ::done)
                 }
                 entry<SettingsRoute> {
                     SettingsScreen(
+                        onOpenAutostart = bootStart.onOpen,
                         onBackup = { navigator.open(BackupRoute) },
                         onDebugLog = { navigator.open(DebugLogRoute) },
                         onBack = navigator::goBack

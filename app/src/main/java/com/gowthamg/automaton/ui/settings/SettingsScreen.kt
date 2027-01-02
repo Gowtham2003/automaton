@@ -32,12 +32,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.gowthamg.automaton.AutomationService
 import com.gowthamg.automaton.AutomationWidget
+import com.gowthamg.automaton.access.hasAutostartSwitch
 import com.gowthamg.automaton.ui.theme.ThemeChoice
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBackup: () -> Unit, onDebugLog: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    onOpenAutostart: () -> Unit,
+    onBackup: () -> Unit,
+    onDebugLog: () -> Unit,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val useWallpaper by ThemeChoice.wallpaperColours(context).collectAsState()
@@ -83,6 +89,16 @@ fun SettingsScreen(onBackup: () -> Unit, onDebugLog: () -> Unit, onBack: () -> U
                     .clickable(onClick = onBackup)
                     .then(row)
             ) { Text("Back up and restore") }
+            if (hasAutostartSwitch) {
+                ListItem(
+                    supportingContent = { Text("Turn on Autostart for Automaton") },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    colors = colors,
+                    modifier = Modifier
+                        .clickable(onClick = onOpenAutostart)
+                        .then(row)
+                ) { Text("Start after a restart") }
+            }
             // Android needs the notification while the service runs; only the user can turn it off
             ListItem(
                 supportingContent = { Text("Turn off “Running in the background” on the next screen") },

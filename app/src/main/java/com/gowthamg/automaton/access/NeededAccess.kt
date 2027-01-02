@@ -55,6 +55,9 @@ fun List<Automation>.awaitingSetup(missing: Set<Access>): List<Automation> {
     return filter { it.enabled && it.runsOnItsOwn }
 }
 
+/** Whether any enabled routine has to run without the user starting it. */
+fun List<Automation>.anyRunsOnItsOwn(): Boolean = any { it.enabled && it.runsOnItsOwn }
+
 /** Has a trigger other than the user starting it, so Android must not stop Automaton. */
 private val Automation.runsOnItsOwn get() = triggers.any { it !is Trigger.Manual && it !is Trigger.Share }
 

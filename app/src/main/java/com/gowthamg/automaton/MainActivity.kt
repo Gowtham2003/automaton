@@ -34,9 +34,12 @@ import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
 import com.gowthamg.automaton.access.AccessStep
 import com.gowthamg.automaton.access.SettingsPage
+import com.gowthamg.automaton.access.hasAutostartSwitch
 import com.gowthamg.automaton.access.nextStep
 import com.gowthamg.automaton.model.Access
+import com.gowthamg.automaton.store.BootStarts
 import com.gowthamg.automaton.ui.app.AutomatonApp
+import com.gowthamg.automaton.ui.common.BootStart
 import com.gowthamg.automaton.ui.theme.AutomatonTheme
 import com.gowthamg.automaton.ui.theme.ThemeChoice
 import kotlinx.coroutines.launch
@@ -46,7 +49,9 @@ class MainActivity : ComponentActivity() {
     private var service by mutableStateOf<AutomationService.LocalBinder?>(null)
     private var missingAccess by mutableStateOf(emptySet<Access>())
     private var isSetupDone by mutableStateOf(false)
+    private var isBootMissed by mutableStateOf(false)
     private val prefs by lazy { getSharedPreferences("setup", MODE_PRIVATE) }
+    private val bootStarts by lazy { BootStarts(this) }
 
     // The result is read in onResume, which follows the dialog
     private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -87,7 +92,11 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Starting…") }
                     }
                 } else {
-                    AutomatonApp(tm, missingAccess, onAllow = ::ask, isSetupDone = isSetupDone, onSetupDone = {
+                    val bootStart = BootStart(isBootMissed, onOpen = ::openAutostart, onDismiss = {
+                        bootStarts.dismiss()
+                        isBootMissed = false
+                    })
+                    AutomatonApp(tm, missingAccess, onAllow = ::ask, bootStart, isSetupDone = isSetupDone, onSetupDone = {
                         prefs.edit { putBoolean(KEY_SETUP_DONE, true) }
                         isSetupDone = true
                     })
@@ -102,6 +111,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AutomationService.isAppForeground = true
+        isBootMissed = bootStarts.isMissed()
         // May have changed in a permission dialog or in Settings
         val before = missingAccess
         missingAccess = findMissingAccess()
@@ -215,6 +225,16 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Xiaomi's list of apps that may start by themselves, else Automaton's page in Settings. */
+    private fun openAutostart() {
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        if (!hasAutostartSwitch) return startActivity(details)
+        val list = Intent().setClassName(
+            "com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"
+        )
+        startFirst(list, details)
+    }
+
     /** Starts the first of these that this phone has. */
     private fun startFirst(vararg intents: Intent) {
         for (intent in intents) {
@@ -223,6 +243,8 @@ class MainActivity : ComponentActivity() {
                 return
             } catch (_: ActivityNotFoundException) {
                 // Try the next one
+            } catch (_: SecurityException) {
+                // A maker's own page may not be open to other apps
             }
         }
     }
