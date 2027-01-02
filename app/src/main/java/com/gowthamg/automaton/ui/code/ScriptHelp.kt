@@ -309,7 +309,8 @@ private val CONTEXT_VALUES = listOf(
             "• usb: connected, name, vendorId, productId\n" +
             "• screen: state (\"on\", \"off\" or \"unlocked\")\n" +
             "• nfc: name (the one you gave the tag)\n" +
-            "• notification: appName, packageName, title, text"
+            "• notification: appName, packageName, title, text\n" +
+            "• sms: sender, text"
     ),
     HelpEntry("atm.context.settings", "The values you filled in, for plugins and copies of them."),
     HelpEntry("atm.context.appOpen", "true if Automaton was open when the script started.")

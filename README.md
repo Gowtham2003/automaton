@@ -15,7 +15,7 @@ Automaton runs routines on your Android phone: when something happens, it does w
 
 ## What it can do
 
-- **Start routines by themselves:** at a time of day, at sunrise or sunset, repeatedly, when a calendar event starts or ends, when the phone starts, or when the network, Wi-Fi, battery, charger, VPN, headphones, a USB or a Bluetooth device changes. An NFC tag or another app's notification can start one too.
+- **Start routines by themselves:** at a time of day, at sunrise or sunset, repeatedly, when a calendar event starts or ends, when the phone starts, or when the network, Wi-Fi, battery, charger, VPN, headphones, a USB or a Bluetooth device changes. An NFC tag, a text message or another app's notification can start one too.
 - **Start them yourself:** from the app, a Quick Settings tile, a home screen widget, the app icon, or by sharing text to Automaton.
 - **Only when it makes sense:** add conditions such as the time, the day, the battery level, the Wi-Fi network, being online, or whether a calendar event is happening.
 - **Without code:** show a notification, ring an alarm, speak, ask you first, silence the phone, set a volume or the screen's brightness, control media, turn on the torch, open an app or link, run another routine, and more.
@@ -46,7 +46,7 @@ A plugin is a routine packed in one `.automaton` file. You see what it is allowe
 
 ## Privacy
 
-Automaton has no accounts, ads or analytics. It connects to the internet only when a routine does or when you open a plugin from a link. It asks for a permission when one of your routines needs it: your calendar is only read or added to by routines that use it, and new events sync to whichever account the calendar belongs to, and location, for example, is only used to recognise a Wi-Fi network by its name, or once when you tap to set where sunrise and sunset are calculated.
+Automaton has no accounts, ads or analytics. It connects to the internet only when a routine does or when you open a plugin from a link. It asks for a permission when one of your routines needs it: text messages are only received for routines that start from them, and a plugin you let read them gets the whole text, one-time codes included, and can send it on if it may use the internet or open links. Your calendar is only read or added to by routines that use it, and new events sync to whichever account the calendar belongs to, and location, for example, is only used to recognise a Wi-Fi network by its name, or once when you tap to set where sunrise and sunset are calculated.
 
 ## Building
 

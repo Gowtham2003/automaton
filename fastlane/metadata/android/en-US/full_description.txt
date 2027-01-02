@@ -8,7 +8,7 @@ Make a routine from a list of actions, write it in JavaScript, or install a read
 <li>A calendar event starting or ending</li>
 <li>The network, a Wi-Fi network, a VPN, the battery level or the charger</li>
 <li>Headphones, a USB or Bluetooth device, or an NFC tag</li>
-<li>A notification from another app</li>
+<li>A text message, or a notification from another app</li>
 <li>You: in the app, or with a Quick Settings tile, a widget, the app icon or the share menu</li>
 </ul>
 
