@@ -29,6 +29,13 @@ class SetupTest {
     }
 
     @Test
+    fun `a routine that puts things back needs to know when a time ends`() {
+        val automation = routine(Trigger.DailyTime(22, 0))
+        assertEquals(emptyList<String>(), automation.missingSetup())
+        assertEquals(listOf("an end time"), automation.copy(putBack = true).missingSetup())
+    }
+
+    @Test
     fun `settings and triggers are both listed, each once`() {
         val automation = routine(unscanned, Trigger.Manual, unscanned)
             .copy(settings = listOf(Setting("k", SettingType.TEXT, "Server")))

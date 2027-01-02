@@ -16,7 +16,8 @@ val Trigger.missing: String?
 
 /** The settings to fill in and what the triggers lack, as the user knows them. Empty if it can be turned on. */
 fun Automation.missingSetup(): List<String> =
-    missingSettings().map { it.label } + triggers.mapNotNull { it.missing }.distinct()
+    missingSettings().map { it.label } + triggers.mapNotNull { it.missing }.distinct() +
+        listOfNotNull("an end time".takeIf { putBack && triggers.any { it.needsUntil } })
 
 /** The permissions that what starts and limits a routine needs, whatever its script does. */
 fun permissionsNeededBy(triggers: List<Trigger>, conditions: Condition.Group): Set<Permission> = buildSet {

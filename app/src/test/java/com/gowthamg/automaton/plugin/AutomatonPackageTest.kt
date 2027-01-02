@@ -309,4 +309,24 @@ class AutomatonPackageTest {
         )
         assertEquals(defaults + ("server" to "https://a.test"), saved.effectiveSettings { null })
     }
+
+    @Test
+    fun `the switch and the ends are shared`() {
+        val package_ = read(zip("manifest.json" to manifest {
+            put("putBack", true)
+            put(
+                "triggers", JSONArray()
+                    .put(JSONObject().put("type", "dailyTime").put("hour", 22).put("minute", 0).put("until", "07:00"))
+                    .put(JSONObject().put("type", "sun").put("event", "sunset").put("untilOffset", 30))
+            )
+        }, "main.js" to ByteArray(0)))
+        assertEquals(
+            listOf(Trigger.DailyTime(22, 0, until = 420), Trigger.Sun(SunEvent.SUNSET, 0, null, null, untilOffset = 30)),
+            package_.triggers
+        )
+        assertTrue(package_.toAutomation().putBack)
+        assertEquals(emptyList<String>(), package_.warnings)
+        assertEquals("07:00", AutomatonPackage.triggerJson(package_.triggers.first()).getString("until"))
+    }
+
 }

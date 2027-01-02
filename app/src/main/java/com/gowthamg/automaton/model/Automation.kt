@@ -48,7 +48,11 @@ sealed class Trigger {
      * Some phones deliver ordinary exact alarms minutes late. [exact] uses the kind alarm clocks do,
      * which Android shows to the user as their next alarm.
      */
-    data class DailyTime(val hour: Int, val minute: Int, val exact: Boolean = false) : Trigger() {
+    data class DailyTime(
+        val hour: Int, val minute: Int, val exact: Boolean = false,
+        /** When it ends, in minutes past midnight, for a routine that puts things back. */
+        val until: Int? = null
+    ) : Trigger() {
         override val displayName = "%02d:%02d daily".format(hour, minute)
         override val typeName    = "Time of day"
     }
@@ -57,7 +61,11 @@ sealed class Trigger {
      * At sunrise or sunset at a place, [offset] minutes later, or earlier if negative. Without a [latitude]
      * and [longitude], as in a new plugin, it never fires.
      */
-    data class Sun(val event: SunEvent, val offset: Int, val latitude: Double?, val longitude: Double?) : Trigger() {
+    data class Sun(
+        val event: SunEvent, val offset: Int, val latitude: Double?, val longitude: Double?,
+        /** As [offset], from the other sun event, which ends it for a routine that puts things back. */
+        val untilOffset: Int? = null
+    ) : Trigger() {
         val hasLocation get() = latitude != null && longitude != null
 
         private val moment = event.name.lowercase(Locale.ROOT)
@@ -257,7 +265,9 @@ data class Automation(
     /** What [script] was made from, or null if it was written as code. Set both together, with [toScript]. */
     val actions: List<Action>? = null,
     /** Lets a restricted script open apps and links in the background, see [opensOnlyByTap]. */
-    val opensWithoutTap: Boolean = false
+    val opensWithoutTap: Boolean = false,
+    /** Whether what a run changes goes back to how it was when its trigger ends, see [hasEnd]. */
+    val putBack: Boolean = false
 ) {
     /** Whether it can be chosen for text shared to Automaton. */
     val takesShares get() = enabled && Trigger.Share in triggers

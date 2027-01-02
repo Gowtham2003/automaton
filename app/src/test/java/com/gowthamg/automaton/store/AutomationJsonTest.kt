@@ -4,6 +4,7 @@ import com.gowthamg.automaton.model.Automation
 import com.gowthamg.automaton.model.Permission
 import com.gowthamg.automaton.model.Permissions
 import com.gowthamg.automaton.model.ScreenState
+import com.gowthamg.automaton.model.SunEvent
 import com.gowthamg.automaton.model.TRIGGER_TYPES
 import com.gowthamg.automaton.model.Trigger
 import org.json.JSONArray
@@ -31,6 +32,20 @@ class AutomationJsonTest {
             )
         )
         assertEquals(automations, AutomationJson.decode(AutomationJson.encode(automations)))
+    }
+
+    @Test
+    fun `the switch and the ends survive a round trip`() {
+        val automation = Automation(
+            name = "x", script = "", putBack = true,
+            triggers = listOf(
+                Trigger.DailyTime(22, 0, until = 420),
+                Trigger.Sun(SunEvent.SUNSET, 0, 12.0, 77.0, untilOffset = 30)
+            )
+        )
+        val read = AutomationJson.decode(AutomationJson.encode(listOf(automation))).single()
+        assertEquals(automation.triggers, read.triggers)
+        assertTrue(read.putBack)
     }
 
     @Test

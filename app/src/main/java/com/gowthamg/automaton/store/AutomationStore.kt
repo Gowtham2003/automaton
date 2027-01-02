@@ -137,6 +137,7 @@ object AutomationJson {
         .putOpt("exportedAs", exportedAs?.toJson())
         .putOpt("tileSlot", tileSlot)
         .put("opensWithoutTap", opensWithoutTap)
+        .put("putBack", putBack)
 
     private fun PluginInfo.toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -159,11 +160,13 @@ object AutomationJson {
                                                .put("hour", hour)
                                                .put("minute", minute)
                                                .put("exact", exact)
+                                               .putOpt("until", until)
         is Trigger.Sun          -> JSONObject().put("type", "Sun")
                                                .put("event", event.name)
                                                .put("offset", offset)
                                                .putOpt("latitude", latitude)
                                                .putOpt("longitude", longitude)
+                                               .putOpt("untilOffset", untilOffset)
         is Trigger.Interval     -> JSONObject().put("type", "Interval")
                                                .put("minutes", minutes)
         is Trigger.PhoneStart   -> JSONObject().put("type", "PhoneStart")
@@ -221,6 +224,7 @@ object AutomationJson {
             exportedAs = optJSONObject("exportedAs")?.toPluginInfo(),
             tileSlot = optInt("tileSlot").takeIf { it in TILE_SLOTS },
             opensWithoutTap = optBoolean("opensWithoutTap"),
+            putBack = optBoolean("putBack"),
             // As for permissions: without its conditions it would run when it shouldn't
             conditions = if (has("conditions")) ConditionJson.decode(getJSONObject("conditions")) else NO_CONDITIONS
         )
@@ -247,13 +251,17 @@ object AutomationJson {
         "Share"         -> Trigger.Share
         "NetworkChange" -> Trigger.NetworkChange
         "Wifi"          -> Trigger.Wifi(getString("ssid"), getBoolean("connected"))
-        "DailyTime"     -> Trigger.DailyTime(getInt("hour"), getInt("minute"), optBoolean("exact"))
+        "DailyTime"     -> Trigger.DailyTime(
+            getInt("hour"), getInt("minute"), optBoolean("exact"),
+            if (has("until")) getInt("until") else null
+        )
         "Interval"      -> Trigger.Interval(getInt("minutes"))
         "Sun"           -> SunEvent.entries.firstOrNull { it.name == getString("event") }?.let {
             Trigger.Sun(
                 it, getInt("offset"),
                 if (has("latitude")) getDouble("latitude") else null,
-                if (has("longitude")) getDouble("longitude") else null
+                if (has("longitude")) getDouble("longitude") else null,
+                if (has("untilOffset")) getInt("untilOffset") else null
             )
         }
         "PhoneStart"    -> Trigger.PhoneStart

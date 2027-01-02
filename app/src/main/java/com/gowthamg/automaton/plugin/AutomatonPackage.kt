@@ -51,7 +51,8 @@ class AutomatonPackage(
     val licenseText: String?,
     val icon: ByteArray?,
     /** Unknown manifest fields and files, to show before installing. */
-    val warnings: List<String>
+    val warnings: List<String>,
+    val putBack: Boolean = false
 ) {
     /** Installed turned off, so the user can review and set it up first. */
     fun toAutomation(official: Boolean = false) = Automation(
@@ -62,7 +63,8 @@ class AutomatonPackage(
         enabled = false,
         permissions = permissions,
         settings = settings,
-        plugin = info.copy(official = official)
+        plugin = info.copy(official = official),
+        putBack = putBack
     )
 
     companion object {
@@ -76,9 +78,10 @@ class AutomatonPackage(
         private const val MANIFEST = "manifest.json"
         private const val MAX_NAME_LENGTH = 60
         private val ID = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+")
+        private val CLOCK = Regex("([01][0-9]|2[0-3]):([0-5][0-9])")
         private val SCRIPT_NAME = Regex("[A-Za-z0-9._-]+\\.js")
         private val FIELDS = setOf(
-            "format", "id", "name", "version", "triggers", "conditions", "main", "summary", "description",
+            "format", "id", "name", "version", "triggers", "putBack", "conditions", "main", "summary", "description",
             "author", "license", "homepage", "permissions", "settings", "minApi"
         )
 
@@ -114,6 +117,7 @@ class AutomatonPackage(
                 .put("version", info.version)
                 .put("triggers", JSONArray(automation.triggers.map { triggerJson(it) }))
                 .apply {
+                    if (automation.putBack) put("putBack", true)
                     if (automation.conditions != NO_CONDITIONS) {
                         put("conditions", ConditionJson.encode(automation.conditions.withoutNames()))
                     }
@@ -244,6 +248,7 @@ class AutomatonPackage(
                     summary = summary
                 ),
                 triggers = triggers,
+                putBack = json.has("putBack") && json.requireBoolean("putBack"),
                 conditions = conditions,
                 permissions = permissions,
                 settings = settings,
@@ -264,11 +269,17 @@ class AutomatonPackage(
             is Trigger.Wifi -> JSONObject().put("type", "wifi").put("connected", trigger.connected)
             is Trigger.DailyTime ->
                 JSONObject().put("type", "dailyTime").put("hour", trigger.hour).put("minute", trigger.minute)
-                    .apply { if (trigger.exact) put("exact", true) }
+                    .apply {
+                        if (trigger.exact) put("exact", true)
+                        trigger.until?.let { put("until", "%02d:%02d".format(Locale.ROOT, it / 60, it % 60)) }
+                    }
             is Trigger.Interval -> JSONObject().put("type", "interval").put("minutes", trigger.minutes)
             // Without the location, which is where the user lives
             is Trigger.Sun -> JSONObject().put("type", "sun").put("event", trigger.event.name.lowercase(Locale.ROOT))
-                .apply { if (trigger.offset != 0) put("offset", trigger.offset) }
+                .apply {
+                    if (trigger.offset != 0) put("offset", trigger.offset)
+                    trigger.untilOffset?.let { put("untilOffset", it) }
+                }
             is Trigger.PhoneStart -> JSONObject().put("type", "start")
             is Trigger.BatteryLevel -> JSONObject().put("type", "battery")
                 .put("condition", trigger.condition.label)
@@ -291,6 +302,15 @@ class AutomatonPackage(
                 .apply { if (trigger.offset != 0) put("minutes", trigger.offset) }
         }
 
+        /** "HH:mm" as minutes past midnight. */
+        private fun JSONObject.until(): Int {
+            val match = requireNotNull(CLOCK.matchEntire(requireString("until"))) {
+                "\"until\" must be a time such as 07:00"
+            }
+            val (hour, minute) = match.destructured
+            return hour.toInt() * 60 + minute.toInt()
+        }
+
         private fun trigger(json: JSONObject): Trigger = when (val type = json.requireString("type")) {
             "manual" -> Trigger.Manual
             "share" -> Trigger.Share
@@ -298,7 +318,8 @@ class AutomatonPackage(
             "wifi" -> Trigger.Wifi(json.optionalSsid(), json.requireBoolean("connected"))
             "dailyTime" -> Trigger.DailyTime(
                 json.requireInt("hour", 0..23), json.requireInt("minute", 0..59),
-                exact = json.has("exact") && json.requireBoolean("exact")
+                exact = json.has("exact") && json.requireBoolean("exact"),
+                until = if (json.has("until")) json.until() else null
             )
             "interval" -> Trigger.Interval(json.requireInt("minutes"))
             "start" -> Trigger.PhoneStart
@@ -310,7 +331,8 @@ class AutomatonPackage(
                         "Unknown sun event: $event. Use sunrise or sunset"
                     },
                     if (json.has("offset")) json.requireInt("offset", -max..max) else 0,
-                    latitude = null, longitude = null
+                    latitude = null, longitude = null,
+                    untilOffset = if (json.has("untilOffset")) json.requireInt("untilOffset", -max..max) else null
                 )
             }
             "battery" ->

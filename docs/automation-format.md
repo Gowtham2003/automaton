@@ -74,6 +74,7 @@ A function that fails throws an error. A script that catches it goes on, and onl
 | `version` | yes | Whole number, increased with each release |
 | `triggers` | yes | One or more; the script runs when any of them fires |
 | `conditions` | no | What must also be true when a trigger fires. See below |
+| `putBack` | no | `true` to put back, when a trigger ends, the sound, volume, Do Not Disturb, brightness, screen timeout and torch the script changed. The user can switch it off |
 | `main` | no | The script to run, `main.js` by default |
 | `minApi` | no | The version of the script API the script needs, 1 today. An older Automaton refuses the package |
 | `summary` | no | What it does in a few words, at most 40 characters on one line. Shown in Explore instead of the start of `description` |
@@ -104,8 +105,8 @@ Every run has `type`, `label` (the trigger in words) and `time` in `atm.context.
 | `share` | none. Runs when the user shares text or a link to Automaton from another app and chooses the routine | `text`, `url` (the first link in the text), `title` |
 | `network` | none | `connected`, `network`: `"wifi"`, `"cellular"`, `"other"` or `"none"` |
 | `wifi` | `connected` (`true` when joining, `false` when leaving), optional `ssid` (any network if missing) | `connected`, `name` (the network set in the trigger) |
-| `dailyTime` | `hour`, `minute`, optional `exact` (`true` to run on time on phones that delay alarms; Android then shows it as the user's next alarm) | `hour`, `minute` (as set), `scheduledTime` |
-| `sun` | `event` (`"sunrise"` or `"sunset"`), optional `offset` (minutes after it, negative for before, from -720 to 720). The location is not part of the package: the user adds theirs before turning it on | `sunEvent`, `offsetMinutes`, `sunTime` (of the sunrise or sunset), `scheduledTime` |
+| `dailyTime` | `hour`, `minute`, optional `exact` (`true` to run on time on phones that delay alarms; Android then shows it as the user's next alarm), optional `until` (`"07:00"`, when it ends, for `putBack`) | `hour`, `minute` (as set), `scheduledTime` |
+| `sun` | `event` (`"sunrise"` or `"sunset"`), optional `offset` (minutes after it, negative for before, from -720 to 720). The location is not part of the package: the user adds theirs before turning it on. Optional `untilOffset` (as `offset`, from the other sun event, which ends it, for `putBack`) | `sunEvent`, `offsetMinutes`, `sunTime` (of the sunrise or sunset), `scheduledTime` |
 | `interval` | `minutes`: 15, 30, 60, 120, 180, 240, 360, 480 or 720. Counted from midnight, so 30 runs at :00 and :30 | `intervalMinutes`, `scheduledTime` |
 | `start` | none. Runs after the phone was turned on or restarted, once the user has unlocked it | nothing more |
 | `battery` | `condition` (`"below"` or `"above"`), `threshold` | `level`, `threshold`, `direction`: `"below"` or `"above"` |
@@ -120,6 +121,8 @@ Every run has `type`, `label` (the trigger in words) and `time` in `atm.context.
 | `calendar` | `on`: `"start"` or `"end"`. Optional `minutes` (0 to 30: early for a start, late for an end), `words` (text the title must contain, ignoring case), `calendar` and `account` (its name and account on the phone; any calendar if missing). All-day, declined, cancelled and free events are ignored. Needs the `readCalendar` permission | `on`, `offsetMinutes` (negative is early), `scheduledTime`, `title`, `location`, `startTime`, `endTime` |
 
 The user can start any routine with "Run now", a Quick Settings tile or a widget, whatever its triggers. Those with the `manual` trigger can also appear when the user presses and holds the Automaton icon. Then the `type` is `"manual"` and there is nothing more, so scripts should check the `type`. It is `"routine"` when another routine ran this one.
+
+With `putBack`, a trigger ends at its opposite: leaving the network, unplugging, the screen turning off (on, for `"off"`), the battery level no longer past the threshold, the calendar event ending, or `until`. A `dailyTime` or `sun` trigger needs its `until`. Others have no end, and their runs are not put back.
 
 These are defaults: the user can change times, thresholds and network names after installing. Recognising a Wi-Fi network by name needs location access, so leave out `ssid` unless the plugin is for one well-known network, such as `eduroam`. New trigger types are added to this table.
 
